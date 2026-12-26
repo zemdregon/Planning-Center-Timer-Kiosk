@@ -100,6 +100,7 @@ Only on Linux:
 
 | Method | Path | Purpose |
 | --- | --- | --- |
+| `GET`, `POST` | `/api/cues`, `/connections`, `/enabled`, `/test` | [ProPresenter cues](docs/CUES-PLAN.md#remote-api) |
 | `POST` | `/api/settings` | TV, restart and update settings |
 | `POST` | `/api/tv/on`, `/api/tv/off` | TV power over HDMI-CEC |
 | `GET`, `POST` | `/api/network`, `/api/network/join` | [Network setup](docs/NETWORK-SETUP.md) |
@@ -115,6 +116,7 @@ Only on Linux:
 | [WINDOWS.md](docs/WINDOWS.md) | Windows kiosk and remote |
 | [TV.md](docs/TV.md) | Apple TV and Android TV |
 | [ACCOUNTS.md](docs/ACCOUNTS.md) | Pairing, roles and Planning Center sign-in |
+| [CUES-PLAN.md](docs/CUES-PLAN.md) | ProPresenter automation and MIDI plans |
 | [COUNTDOWN-MODES.md](docs/COUNTDOWN-MODES.md) | How the countdown is worked out |
 | [DEPLOYMENT.md](docs/DEPLOYMENT.md) | Checks before you depend on a kiosk |
 
@@ -128,7 +130,6 @@ Only on Linux:
 | Plans, not built | |
 | --- | --- |
 | [SAAS-PLAN.md](docs/SAAS-PLAN.md) | Optional cloud management, and kiosks sold ready to use |
-| [CUES-PLAN.md](docs/CUES-PLAN.md) | MIDI and ProPresenter cues |
 
 Old plans and test records are in [docs/history](docs/history/README.md).
 

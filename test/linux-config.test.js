@@ -41,6 +41,22 @@ test('a config from an older kiosk keeps accounts, services, TVs and schedules',
   assert.deepEqual(normalize(config), config);
 });
 
+test('only a private connection and well-formed per-service cues survive normalization', () => {
+  const cue = { id: 'welcome', itemId: '45', when: 'start', action: 'stage', value: 'Welcome' };
+  const proPresenter = { address: '172.31.0.1', port: 1025 };
+  const saved = normalize({ proPresenter: { ...proPresenter, path: '/other' }, cuesRevision: 'abc',
+    services: [{ id: 'a', serviceId: '1', cues: [{ ...cue, extra: true }] }] });
+  assert.deepEqual(saved.proPresenter, proPresenter);
+  assert.equal(saved.cuesRevision, 'abc');
+  assert.deepEqual(saved.services[0].cues, [cue]);
+  assert.deepEqual(normalize(saved), saved);
+  saved.proPresenter.address = '172.32.0.1';
+  saved.services[0].cues.push(cue);
+  const restored = normalize(saved);
+  assert.equal(restored.proPresenter, undefined);
+  assert.deepEqual(restored.services[0].cues, []);
+});
+
 test('cron expressions match the minutes they name', () => {
   // 2026-08-09 is a Sunday.
   const at = (expression, date) => parseCron(expression)(new Date(date));

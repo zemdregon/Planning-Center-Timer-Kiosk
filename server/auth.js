@@ -120,9 +120,9 @@ function clearSessionCookie(res) {
 
 // The default for new routes is administrator-only. Each lower role receives
 // only the existing and explicitly supported live-operation endpoints.
-const viewerReads = new Set(['/state', '/health', '/timer', '/timer/events', '/timer/history', '/timer/history/summary', '/timer/plan', '/timer/plan/check']);
+const viewerReads = new Set(['/cues', '/state', '/health', '/timer', '/timer/events', '/timer/history', '/timer/history/summary', '/timer/plan', '/timer/plan/check']);
 const operatorReads = new Set([...viewerReads, '/pco/status', '/pco/plans', '/tv/status']);
-const operatorWrites = new Set(['/timer', '/deselect', '/pco/import', '/timer/plan', '/timer/plan/check', '/pairing/showqr']);
+const operatorWrites = new Set(['/cues/enabled', '/timer', '/deselect', '/pco/import', '/timer/plan', '/timer/plan/check', '/pairing/showqr']);
 function requireRole(req, res, next) {
   const role = req.actor?.role;
   if (role === 'admin') return next();

@@ -194,10 +194,11 @@ async function listItems(plan, type, opts) {
     if (!page.meta?.next) break;
     if (!page.data.length || offset >= 9900) throw new PcoError('Unable to read the full service order');
   }
-  return rows.map(row => ({ ...row.attributes, excluded: exclusions.get(row.id) }))
+  return rows.map(row => ({ ...row.attributes, id: row.id, excluded: exclusions.get(row.id) }))
     .filter(a => a.item_type !== 'header')
     .sort((a,b) => a.sequence - b.sequence)
     .map(a => ({
+      ...(a.id != null && { id: String(a.id) }),
       title: a.title || 'Untitled', seconds: Math.max(0, Number(a.length) || 0),
       ...(a.service_position === 'pre' && { pre: true }),
       ...(a.service_position === 'post' && { post: true }),
