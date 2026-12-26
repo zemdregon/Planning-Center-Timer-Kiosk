@@ -37,8 +37,8 @@ private fun notificationsAllowed(context: Context): Boolean = notificationManage
     (Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
 private fun channels(context: Context) {
     val manager = notificationManager(context)
-    manager.createNotificationChannel(NotificationChannel(COUNTDOWN_CHANNEL, "Service countdown", NotificationManager.IMPORTANCE_LOW))
-    manager.createNotificationChannel(NotificationChannel(REMINDER_CHANNEL, "Service reminders", NotificationManager.IMPORTANCE_DEFAULT))
+    manager.createNotificationChannel(NotificationChannel(COUNTDOWN_CHANNEL, context.getString(R.string.countdown_channel), NotificationManager.IMPORTANCE_LOW))
+    manager.createNotificationChannel(NotificationChannel(REMINDER_CHANNEL, context.getString(R.string.reminder_channel), NotificationManager.IMPORTANCE_DEFAULT))
 }
 private fun openApp(context: Context): PendingIntent = PendingIntent.getActivity(context, 0,
     Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
@@ -51,7 +51,7 @@ class ProductionBridge(private val activity: Activity, messenger: BinaryMessenge
     private var listening = false
 
     init {
-        channels(activity)
+        channels(activity.operatorContext())
         channel.setMethodCallHandler { call, result ->
             try {
                 when (call.method) {
@@ -63,13 +63,18 @@ class ProductionBridge(private val activity: Activity, messenger: BinaryMessenge
                     "updateCompanion" -> { updateCompanion(call.arguments as? Map<*, *>); result.success(null) }
                     "shareDiagnostics" -> {
                         val share = Intent(Intent.ACTION_SEND).setType("application/json").putExtra(Intent.EXTRA_TEXT, call.arguments as String)
-                        activity.startActivity(Intent.createChooser(share, "Share diagnostic report")); result.success(null)
+                        activity.startActivity(Intent.createChooser(share, activity.operatorContext().getString(R.string.share_report))); result.success(null)
                     }
                     else -> result.notImplemented()
                 }
-            } catch (e: Exception) { result.error("production", "Could not complete this platform action", null) }
+            } catch (e: Exception) { result.error("production", activity.operatorContext().getString(R.string.action_failed), null) }
         }
         try { Wearable.getMessageClient(activity).addListener(this); listening = true } catch (_: Exception) {}
+    }
+
+    fun refreshLanguage() {
+        channels(activity.operatorContext())
+        TimerWidgetProvider.refresh(activity)
     }
 
     private fun requestNotifications(result: MethodChannel.Result) {
@@ -109,14 +114,20 @@ class ProductionBridge(private val activity: Activity, messenger: BinaryMessenge
         if (data == null || !notificationsAllowed(activity)) { manager.cancel(COUNTDOWN_ID); return }
         val running = data["running"] == true
         val held = data["held"] == true
-        val title = if (held) "Emergency hold · ${data["title"]}" else data["title"]?.toString() ?: "Service Timer"
+        val strings = activity.operatorContext()
+        val item = data["title"]?.toString() ?: strings.getString(R.string.app_name)
+        val title = if (held) strings.getString(R.string.hold_title, item) else item
         val remaining = (data["remainingMs"] as? Number)?.toLong() ?: 0L
         val deadline = (data["deadlineMs"] as? Number)?.toLong()
         val synced = (data["synchronizedAtMs"] as? Number)?.toLong() ?: System.currentTimeMillis()
-        val sync = DateFormat.getTimeFormat(activity).format(Date(synced))
+        val sync = DateFormat.getTimeFormat(strings).format(Date(synced))
         val next = data["next"] as? String
         val cue = data["cue"] as? String
-        val body = listOfNotNull(if (!running) formatTime(remaining) else null, cue ?: next?.let { "Next: $it" }, "Synced $sync · Open to refresh").joinToString(" · ")
+        val body = listOfNotNull(
+            if (!running) formatTime(remaining) else null,
+            cue ?: next?.let { strings.getString(R.string.countdown_next, it) },
+            strings.getString(R.string.countdown_sync, sync)
+        ).joinToString(" · ")
         val builder = Notification.Builder(activity, COUNTDOWN_CHANNEL).setSmallIcon(R.drawable.ic_service_notification)
             .setContentTitle(title).setContentText(body).setStyle(Notification.BigTextStyle().bigText(body))
             .setContentIntent(openApp(activity)).setOnlyAlertOnce(true).setOngoing(true).setVisibility(Notification.VISIBILITY_PRIVATE)
@@ -147,8 +158,11 @@ class ProductionBridge(private val activity: Activity, messenger: BinaryMessenge
         handler.post {
             channel.invokeMethod("companionCommand", data, object : MethodChannel.Result {
                 override fun success(result: Any?) = reply(event.sourceNodeId, result as? Map<*, *> ?: mapOf("ok" to false))
-                override fun error(code: String, message: String?, details: Any?) = reply(event.sourceNodeId,mapOf("ok" to false,"message" to "Open Service Timer on the phone"))
-                override fun notImplemented() = reply(event.sourceNodeId,mapOf("ok" to false,"message" to "Open Service Timer on the phone"))
+                private fun unavailable() = reply(event.sourceNodeId, mapOf(
+                    "ok" to false, "message" to activity.operatorContext().getString(R.string.open_on_phone)
+                ))
+                override fun error(code: String, message: String?, details: Any?) = unavailable()
+                override fun notImplemented() = unavailable()
             })
         }
     }
@@ -196,9 +210,10 @@ class ServiceReminderReceiver : BroadcastReceiver() {
         val id = intent.getStringExtra("id") ?: return
         reminderStore(context).edit().remove(id).apply()
         if (!notificationsAllowed(context)) return
-        channels(context)
+        val strings = context.operatorContext()
+        channels(strings)
         val notification = Notification.Builder(context, REMINDER_CHANNEL)
-            .setSmallIcon(R.drawable.ic_service_notification).setContentTitle("Upcoming service")
+            .setSmallIcon(R.drawable.ic_service_notification).setContentTitle(strings.getString(R.string.upcoming_service))
             .setContentText(title).setContentIntent(openApp(context)).setAutoCancel(true).setVisibility(Notification.VISIBILITY_PRIVATE).build()
         notificationManager(context).notify(id,0,notification)
     }

@@ -38,7 +38,7 @@ final class Connection {
             throw new IllegalArgumentException("Enter the 64-character server fingerprint.");
         this.token = token;
     }
-    JSONObject request(String path, JSONObject body) throws Exception {
+    JSONObject request(String path, JSONObject body, String language) throws Exception {
         X509TrustManager trust = new X509TrustManager() {
             public X509Certificate[] getAcceptedIssuers() {
                 return new X509Certificate[0];
@@ -77,6 +77,7 @@ final class Connection {
         connection.setConnectTimeout(3500);
         connection.setReadTimeout(4000);
         connection.setRequestProperty("Cache-Control", "no-store");
+        connection.setRequestProperty("Accept-Language", language);
         if (token != null)
             connection.setRequestProperty("Authorization", "Bearer " + token);
         try {
