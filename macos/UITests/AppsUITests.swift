@@ -11,10 +11,10 @@ final class AppsUITests: XCTestCase {
   override func setUp() { continueAfterFailure = false }
   override func tearDown() { try? FileManager.default.removeItem(at: folder) }
 
-  private func launch(_ name: String, _ arguments: [String] = [], data: String? = nil) -> XCUIApplication {
+  private func launch(_ name: String, _ arguments: [String] = [], data: String? = nil, language: String = "en") -> XCUIApplication {
     let products = Bundle(for: Self.self).bundleURL.pathComponents.prefix { !$0.hasSuffix("-Runner.app") }
     let app = XCUIApplication(url: URL(fileURLWithPath: NSString.path(withComponents: Array(products))).appendingPathComponent(name + ".app"))
-    app.launchArguments = arguments
+    app.launchArguments = arguments + ["-AppleLanguages", "(\(language))"]
     app.launchEnvironment = [
       "SERVICE_TIMER_QA_DATA": folder.appendingPathComponent(data ?? name).path, "SERVICE_TIMER_QA_SYNTHETIC_PCO": "1",
     ]
@@ -28,6 +28,20 @@ final class AppsUITests: XCTestCase {
     add(attachment)
   }
   private func fill(_ field: XCUIElement, _ text: String) { field.click(); field.typeText(text) }
+
+  func testSpanishKioskAndRemote() {
+    let kiosk = launch("Service Timer", ["--windowed"], language: "es")
+    defer { kiosk.terminate() }
+    XCTAssert(kiosk.staticTexts["Configurar Service Timer"].firstMatch.waitForExistence(timeout: 30))
+    kiosk.buttons["Iniciar sesión en esta Mac"].firstMatch.click()
+    XCTAssert(kiosk.staticTexts["Crear la cuenta de administrador"].firstMatch.waitForExistence(timeout: 10))
+    let remote = launch("Service Timer Remote", language: "es")
+    defer { remote.terminate() }
+    let local = remote.buttons["Continuar solo en modo local"].firstMatch
+    XCTAssert(local.waitForExistence(timeout: 20))
+    local.click()
+    XCTAssert(remote.buttons["Introducir enlace…"].firstMatch.waitForExistence(timeout: 10))
+  }
 
   func testKioskAndRemote() throws {
     let kiosk = launch("Service Timer", ["--windowed"])
