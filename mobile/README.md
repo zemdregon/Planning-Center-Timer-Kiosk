@@ -85,7 +85,7 @@ A computer that is only a kiosk offers this when it has no network. The rules an
 - **Without a screen:** tap **Set up a kiosk without a screen** next to the kiosk. A new kiosk accepts this for 15 minutes after it starts. For a kiosk with an administrator, the app asks for that account first, and only on a phone that has used the kiosk before.
 - **A paired kiosk that does not answer:** tap it in the list to scan its code or to find it nearby.
 
-`BluetoothBridge.swift` and `BluetoothBridge.kt` carry bytes to and from the kiosk and decide nothing. `lib/src/bluetooth.dart` opens a listener on `127.0.0.1` and passes its bytes through, so the ordinary pinned TLS client in `api.dart` does the rest. That address is never saved. `lib/src/network_setup.dart` has the flow. When the phone can reach the kiosk on its network, the app closes Bluetooth.
+`BluetoothBridge.swift` and `BluetoothBridge.kt` carry bytes to and from the kiosk and decide nothing. `lib/src/bluetooth.dart` opens a listener on `127.0.0.1` and passes its bytes through, so the ordinary pinned TLS client in `api.dart` does the rest. That address is never saved. `lib/src/network_setup.dart` has the flow. When the phone can reach the kiosk on its network, the app closes Bluetooth. If a Bluetooth transfer fails or notifications stop on iPhone, the app drops that connection and tries to reconnect on the next request.
 
 The phone asks for Bluetooth permission at the first use. Android 11 and older ask for the location instead, because they allow no Bluetooth search without it. The app never reads the location. Bluetooth hardware is optional. The app does not log or save Wi-Fi passwords or the tokens in a code.
 
