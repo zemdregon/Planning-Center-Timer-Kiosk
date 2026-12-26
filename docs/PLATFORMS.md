@@ -88,64 +88,79 @@ pages.
 
 ## NixOS
 
-Enable the module to run the kiosk without a screen of its own. Phones control
-it, and an Apple TV or Android TV can [follow it](TV.md#follow-another-kiosk).
+Add the kiosk to an existing NixOS host flake. Use `x86_64-linux` or
+`aarch64-linux`. Keep the host's hardware, boot, graphics and network settings.
+On a Raspberry Pi, use `aarch64-linux` and your board's hardware module.
 
-For a TV connected to this computer, also set
-`services.planningcenter-timer-kiosk.localDisplay = true`. The app then fills
-that screen under Cage.
+### Configure the host
 
-**Upgrading?** The option names stay the same, and so do the accounts and paired
-phones. The kiosk now answers on 8443 as well as on `panelPort`. Caddy and the
-web panel are gone. Remove your own settings for them, if any.
-
-**Releases:** pin a published GitHub release tag (same tags as Windows/Linux). Use
-one that is newer than 2026.8.5-beta.2, the last with the older kiosk.
-There is no separate Nix binary — the tag *is* the flake ref. CI runs
-`nix flake check` on `x86_64-linux` and `aarch64-linux` for every PR, push to
-`main`, and published release.
+Add this input to your flake. Replace `OWNER` and `REVISION` with the repository
+owner and a commit or tag containing the native kiosk. Versions through
+`2026.8.5-beta.2` use the older web panel.
 
 ```nix
-{
-  # Prefer a release tag in production:
-  inputs.kiosk.url = "github:Paperboypaddy/Planning-Center-Timer-Kiosk/YYYY.M.DNN";
-  # Or follow main while developing:
-  # inputs.kiosk.url = "github:Paperboypaddy/Planning-Center-Timer-Kiosk";
-
-  outputs = { nixpkgs, kiosk, ... }: {
-    nixosConfigurations.my-kiosk = nixpkgs.lib.nixosSystem {
-      system = "x86_64-linux"; # or aarch64-linux
-      modules = [
-        kiosk.nixosModules.default
-        {
-          services.planningcenter-timer-kiosk.enable = true;
-        }
-      ];
-    };
-  };
-}
+inputs.kiosk.url = "github:OWNER/Planning-Center-Timer-Kiosk/REVISION";
 ```
 
-See [`nix/example-configuration.nix`](../nix/example-configuration.nix).
+Include `kiosk` in the arguments to `outputs`. Copy
+[`nix/example-configuration.nix`](../nix/example-configuration.nix) beside the
+host's `flake.nix`. In your host's `nixosSystem`, keep the existing modules
+and add these two entries. Track the new file if the flake uses Git.
 
-For a Raspberry Pi, set the host system to `aarch64-linux` and include the
-hardware configuration for your Pi model. The host configuration supplies the
-bootloader, storage, networking, and graphics support.
+```nix
+modules = [
+  ./configuration.nix
+  kiosk.nixosModules.default
+  ./example-configuration.nix
+];
+```
 
-After switching, scan the code on the screen with the phone app. Without a
-screen, open Service Timer on a phone on the same network and choose the kiosk.
+The example starts with a **local screen**. Connect a display, or set
+`localDisplay = false` first if using the screenless setup below. Run these
+commands in the host flake directory, replacing `my-kiosk` with the name in
+`nixosConfigurations`.
 
 ```sh
-journalctl -b -u planningcenter-timer-kiosk -u cage-tty1
+nixos-rebuild build --flake .#my-kiosk
+sudo nixos-rebuild switch --flake .#my-kiosk
+journalctl -b -u cage-tty1 -u planningcenter-timer-kiosk
 ```
 
-| | |
-| --- | --- |
-| State | `/var/lib/planningcenter-timer-kiosk` |
-| Updates | Change the flake input, then `nixos-rebuild switch` (not from the app) |
+### First setup
 
-Packaging under `nix/` is shaped for a future nixpkgs PR (`package.nix` +
-module).
+- **With a screen**, `localDisplay = true` starts Cage on tty1. Scan the code in
+  Service Timer or choose **Sign In on This Computer** to use Chromium. If this
+  host will run without the screen, pair a desktop remote now or
+  [enroll a following TV](TV.md#follow-another-kiosk) under **Settings › Phones
+  and displays › Add…**. Check that it is online. Set `localDisplay = false` and
+  rebuild with the same `stateDir`. Sign back in on the remote after the restart.
+- **Without a screen** (the module default), discovering a new kiosk on the LAN
+  alone cannot create the administrator. Stand next to it and choose **Set up a
+  kiosk without a screen** in the phone app within 15 minutes of startup. With
+  Bluetooth LE and a working cable connection, choose **Keep this network**.
+  For [setup over the kiosk's hotspot](NETWORK-SETUP.md#a-kiosk-without-a-screen),
+  the kiosk needs to be offline with Wi-Fi managed by NetworkManager. Join its
+  **Service Timer XXXX** Wi-Fi on the phone first. If neither route is available
+  or you need to enroll the first TV, use a temporary local screen as above.
+  Plugging in a monitor alone leaves the headless service running.
+
+### Check the installation
+
+The journal should say `Service Timer … is ready on port …`. With
+`localDisplay = false`, check `planningcenter-timer-kiosk.service`. Otherwise
+check `cage-tty1.service`. If a port is busy, the app tries the next one, then
+a free port. Check the port it actually reports against your firewall.
+
+| Option under `services.planningcenter-timer-kiosk` | What to check |
+| --- | --- |
+| `panelPort` | The kiosk tries TCP 8443 first and 443 by default for older pairings. Use `8443` for a single port. Leave 3001 free for local sign-in. |
+| `openFirewall` | By default the module opens the configured TCP ports, UDP 5353 for discovery, and UDP 53 and 67 when hotspot setup is enabled with NetworkManager. |
+| `setup` | Defaults to `"auto"`. Use `"bluetooth"`, `"hotspot"` or `"off"` to limit setup. Check rebuild warnings for disabled Bluetooth or NetworkManager. |
+| `stateDir` | Defaults to `/var/lib/planningcenter-timer-kiosk`. Keep the same private directory for settings, accounts and certificate when changing modes or updating. |
+
+For updates, change the pinned revision in the host flake and repeat the build
+and switch. If migrating from the older web panel, retire any custom Caddy rules
+for the kiosk so the app can listen on the old port itself.
 
 ---
 

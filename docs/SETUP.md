@@ -5,9 +5,10 @@ a Service Timer kiosk. For NixOS, Windows, macOS and TVs, see
 [PLATFORMS.md](PLATFORMS.md). Pairing and sign-in are the same everywhere.
 
 > [!IMPORTANT]
-> This kiosk is not in a published release yet. Releases 2026.8.4 and
-> 2026.8.5-beta.2 are the older kiosk and have no `install.sh` to download, so the
-> commands below work only after the next release.
+> Use the installer and package from the same native build. Older releases
+> such as 2026.8.4 and 2026.8.5-beta.2 use a web panel and have no standalone
+> `install.sh`. If the latest release has no native package, use a
+> [local build](#use-a-local-package) or wait for a native release.
 
 ## Display language
 
@@ -31,12 +32,34 @@ The app needs GTK 4.14 and libadwaita 1.5, which older versions do not have. A
 
 ## 1. Install
 
-**A computer that is only a kiosk.** The kiosk starts by itself and replaces the
-login screen:
+**A computer that is only a kiosk.** Run the installer from a text console
+(Ctrl+Alt+F2) or an existing SSH session. Save your work first. Installation
+stops the desktop login manager, which can end a graphical terminal session.
+The kiosk takes over the screen and starts at boot. Keep the name of your
+login manager in case you want to [bring it back](#restore-the-login-screen).
+
+For a release install, first confirm the [latest stable release](https://github.com/Paperboypaddy/Planning-Center-Timer-Kiosk/releases/latest)
+has `install.sh`, `checksums-linux.txt` and the `.deb` for your architecture.
+Download its installer into an empty directory. You need internet, `curl` and
+`ca-certificates`.
 
 ```bash
 curl -fsSLO https://github.com/Paperboypaddy/Planning-Center-Timer-Kiosk/releases/latest/download/install.sh
 ```
+
+Check the target computer with this version of the installer. Run the check
+without sudo. Include any
+[installer options](#installer-options) you intend to use.
+
+```bash
+bash install.sh --check
+```
+
+This checks the OS, architecture, local tools and systemd. It reports enabled
+login managers the installer would disable and warns if `nmcli` is missing.
+It makes no changes and cannot verify release availability, package contents,
+Wi-Fi hardware or TV support. If a check fails, correct the problem and repeat it.
+When ready, repeat your options on the actual installation command.
 
 ```bash
 sudo bash install.sh
@@ -50,11 +73,32 @@ and install it. **Service Timer** then appears with your other apps.
 sudo apt install ./service-timer_*.deb
 ```
 
+### Use a local package
+
+If you already have the native `.deb`, use the matching source tree and
+a trusted package for this computer. Put just that package in `out/`.
+From the repository root on the dedicated kiosk, run the check first.
+
+```bash
+deb="$(echo out/service-timer_*_"$(dpkg --print-architecture)".deb)"
+KIOSK_DEB="$deb" bash kiosk/install.sh --check
+```
+
+After a successful check, run `sudo KIOSK_DEB="$deb" bash kiosk/install.sh`
+in the same shell. This skips the release download and checksum lookup.
+The installer still uses apt to install required packages. For a desktop
+use only the `apt install` step above with the path to the local package.
+
+### Installer options
+
+Use `bash install.sh --help` for a summary. Only the dedicated installer
+uses these options.
+
 | Option for `install.sh` | Effect |
 | --- | --- |
 | `KIOSK_PANEL_PORT=443` | Request a second HTTPS port (1–65535, no leading zeros). Leave unset to keep a detected legacy port |
 | `KIOSK_SETUP=hotspot` | How a phone gives the kiosk its Wi-Fi: `auto`, `bluetooth`, `hotspot` or `off`. See [below](#give-the-kiosk-a-network) |
-| `KIOSK_VERSION=2026.12.2500` | Install this release if available |
+| `KIOSK_VERSION` | Specify a native release version without the leading `v`. A script run from the source tree otherwise prefers its own version |
 | `KIOSK_STAGE_IMAGE=1` | Prepare a disk image. See [below](#prepare-a-disk-image) |
 
 Put the option before `bash`, for example `sudo KIOSK_PANEL_PORT=443 bash install.sh`.
@@ -72,7 +116,8 @@ pass different options. Edit the file to change those settings.
 | `KIOSK_PCO_API_KEY` | — | Only from an older setup. Used until someone signs in to Planning Center |
 
 Restart with `sudo systemctl restart service-timer-kiosk` between services.
-If you add or remove the last port below 1024, rerun the installer with the
+If you add your first port below 1024 or remove your last one, rerun the
+installer with the
 same version to update the systemd permission for low ports. Keep port 3001
 free for signing in on this computer.
 
@@ -271,7 +316,11 @@ journalctl -b -u service-timer-kiosk
 | The kiosk cannot load `config.json` or its administrator | Restore a valid settings file from a private backup, then restart the kiosk. A damaged file stays in place so you can repair it. |
 | The kiosk cannot load its identity | Restore the original certificate and key together in `/var/lib/kiosk/tls` as regular files owned by `kiosk`. Service Timer makes saved settings and key files private on startup. |
 
-To get the login screen back, and stop the kiosk:
+## Restore the login screen
+
+Only do this if the computer previously had a login manager. Use the name
+printed during installation in place of `gdm3` (for example `lightdm` or
+`sddm`). Run from a text console or SSH between services.
 
 ```bash
 sudo systemctl disable --now service-timer-kiosk && sudo systemctl enable --now gdm3

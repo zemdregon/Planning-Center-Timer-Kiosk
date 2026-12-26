@@ -11,9 +11,14 @@ Once a service is loaded, the timer runs without internet. No cloud account is
 needed.
 
 > [!IMPORTANT]
-> These guides describe the native apps, which are not in a published release yet.
-> The published releases, 2026.8.4 and 2026.8.5-beta.2, are the older kiosk with a
-> web panel. Follow the README of that release to install one of them.
+> These instructions are for the native apps in this branch. Check that you
+> have the matching apps before you start. Releases 2026.8.4 and
+> 2026.8.5-beta.2 use the older web panel. For those, use the guide at
+> the release tag.
+
+**Running a service?** Open the [operator guide](docs/OPERATIONS.md).
+For connection, sign-in or display problems, use
+[troubleshooting](docs/TROUBLESHOOTING.md).
 
 ## Choose a kiosk
 
@@ -30,25 +35,26 @@ iPhones and Android phones control every kiosk. See
 
 ## Start
 
-1. Start the kiosk. A Linux kiosk without a network can
-   [get its Wi-Fi from a phone](docs/SETUP.md#give-the-kiosk-a-network).
-2. Join the kiosk's network with a phone. In Service Timer, choose **Scan kiosk
-   QR**, scan the screen and create the administrator. Planning Center sign-in then
-   opens by itself. On Linux, Windows and macOS you can also do this on the
-   kiosk itself.
-3. Choose **Choose service**, select an upcoming plan and load it. The first item
-   starts paused.
-4. Choose how the timer runs:
-   - **Follow scheduled time** runs by itself. The first item of the service starts at
-     the chosen time, and each timed item starts when the one before it ends.
-     Items before the service count back from that time. Joining late goes
-     straight to the current item.
-   - **Start** leaves every step to you.
+1. Start the kiosk and join its network on the phone. A dedicated Linux
+   kiosk can [get Wi-Fi from a phone](docs/SETUP.md#give-the-kiosk-a-network).
+   Have internet access on both devices for Planning Center.
+2. On a new phone, **Continue local only** is enough to set up a kiosk.
+   [Signing in to the phone app](docs/ACCOUNTS.md#first-launch-of-a-remote)
+   is optional. To practice on the phone alone, choose **Try the demo**.
+3. Choose **Scan kiosk QR** in Service Timer and scan the kiosk screen.
+   Create the kiosk administrator. Save this separate username and password
+   for offline use. You can also set up Linux, Windows or Mac on the computer.
+4. Connect the kiosk to Planning Center in the browser that opens. If you
+   stopped earlier, use **Sign in to Planning Center** on the phone. Check
+   that the kiosk shows the right church and **Ready for service**.
+5. In **Choose service**, tap **Import from Planning Center**. Select the
+   upcoming plan, tap it again in the saved list and review it. **Load on TV**
+   replaces the current run and leaves the first item paused.
 
-Pausing, adjusting or jumping takes over from the schedule. Choose the same time to
-join it again. See [countdown modes](docs/COUNTDOWN-MODES.md).
+Use **Start** for manual control or **Follow scheduled time** to advance
+automatically. See [which mode to choose](docs/OPERATIONS.md#decide-who-advances-the-items).
+Additional phones [match five symbols](docs/ACCOUNTS.md#pairing) and sign in.
 
-More phones pair by matching five symbols with the kiosk screen, and then sign in.
 A restart of the kiosk brings the timer back. Showing the idle screen ends it.
 Load the plan again to get changes from Planning Center. If the kiosk cannot
 read the new plan or its times, the current countdown keeps running. Try loading
@@ -102,8 +108,9 @@ page on that computer only.
 
 ## API for paired apps
 
-Every kiosk answers the same routes over TLS. All need a login, except those for
-signing in, pairing and connecting a TV.
+Kiosks answer over HTTPS. Most routes require a signed-in account with the
+[appropriate role](docs/ACCOUNTS.md). Sign-in, pairing and TV enrollment
+have their own checks. Linux also supports [nearby network setup](docs/NETWORK-SETUP.md).
 
 | Method | Path | Purpose |
 | --- | --- | --- |
@@ -117,7 +124,11 @@ signing in, pairing and connecting a TV.
 | `GET` | `/api/state`, `/api/health` | Saved services, settings and what the kiosk can do |
 | `POST` | `/api/services/remove` | Remove a saved service |
 | `GET`, `POST`, `DELETE` | `/api/pco/*` | Planning Center status, sign-in, plans, import |
-| `GET`, `POST` | `/api/operators`, `/api/displays` | Accounts, and TVs that follow this kiosk |
+| `GET`, `POST` | `/api/operators` | List or create kiosk accounts |
+| `GET` | `/api/displays` | List following TVs |
+| `POST` | `/api/displays/enroll`, `/api/displays/revoke` | Create a one-time code or revoke a TV |
+| `POST` | `/api/tv-display/enroll` | Exchange a code for a TV credential |
+| `GET` | `/api/tv-display/snapshot` | Read the display with the TV credential |
 | `GET` | `/api/tv/status` | TV power, where the kiosk can read it |
 
 On kiosks with `capabilities.cues`, see the [ProPresenter API](docs/CUES-PLAN.md#remote-api).
@@ -130,13 +141,16 @@ Only on Linux:
 | `POST` | `/api/tv/on`, `/api/tv/off` | TV power over HDMI-CEC |
 | `GET`, `POST` | `/api/network`, `/api/network/join` | [Network setup](docs/NETWORK-SETUP.md) |
 | `GET`, `POST` | `/api/wifi/status`, `/networks`, `/connect` | Wi-Fi, where NetworkManager runs it |
-| `GET`, `POST` | `/api/update/status`, `/progress`, `/api/update` | Look for an update and install it |
+| `GET` | `/api/update/status`, `/api/update/progress` | Check for updates and read installation progress |
+| `POST` | `/api/update` | Start an update on a dedicated kiosk with the updater installed |
 
 ## Docs
 
 | For using it | |
 | --- | --- |
-| [SETUP.md](docs/SETUP.md) | Set up a Linux kiosk, its network and its options |
+| [OPERATIONS.md](docs/OPERATIONS.md) | Rehearse, run the timer, hand off and finish |
+| [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Recover a phone, plan or TV connection during a service |
+| [SETUP.md](docs/SETUP.md) | Check and set up a Linux kiosk, its network and its options |
 | [PLATFORMS.md](docs/PLATFORMS.md) | Every kiosk and remote, NixOS and macOS |
 | [WINDOWS.md](docs/WINDOWS.md) | Windows kiosk and remote |
 | [TV.md](docs/TV.md) | Apple TV and Android TV |
