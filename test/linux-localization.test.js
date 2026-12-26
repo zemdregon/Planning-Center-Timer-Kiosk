@@ -9,7 +9,8 @@ const src = join(__dirname, '..', 'linux', 'src');
 const read = file => readFileSync(join(src, file), 'utf8').split(/#\[cfg\(test\)\]\s*(?:pub )?mod tests\b/)[0];
 const catalog = read('i18n.rs');
 const ui = readdirSync(join(src, 'ui'), { recursive: true }).filter(file => file.endsWith('.rs')).map(file => ['ui/' + file, read('ui/' + file)]);
-const literals = [...catalog.matchAll(/^\s*"([^"]+)"\s*=>\s*"([^"]*)",/gm)].map(([, en, es]) => [en, es]);
+// rustfmt wraps long match arms in braces and long macro calls over several lines.
+const literals = [...catalog.matchAll(/^\s*"([^"]+)"\s*=>\s*(?:\{\s*)?"([^"]*)"\s*[,}]/gm)].map(([, en, es]) => [en, es]);
 const messages = new Map(literals);
 
 test('Linux has Spanish for every app label and native error', () => {
@@ -35,7 +36,7 @@ test('Linux has Spanish for every app label and native error', () => {
 });
 
 test('Linux translated templates keep all named values', () => {
-  const templates = [...catalog.matchAll(/message!\((\w+)\(([^)]+)\),\s*"([^"]*)",\s*"([^"]*)"\);/g)];
+  const templates = [...catalog.matchAll(/message!\(\s*(\w+)\(([^)]+)\),\s*"([^"]*)",\s*"([^"]*)"\s*\);/g)];
   assert.ok(templates.length);
   assert.equal(templates.length, catalog.match(/message!\(/g).length, 'Malformed translation template');
   for (const [, name, args, en, es] of templates) {
