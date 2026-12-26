@@ -242,6 +242,38 @@ void main() {
     await tester.pump();
   });
 
+  for (final (action, label) in [
+    ('timerStart', 'Start timer'),
+    ('timerStop', 'Stop timer'),
+  ]) {
+    testWidgets('$label validates and sends a ProPresenter timer ID', (
+      tester,
+    ) async {
+      api.role = 'admin';
+      await open(tester);
+      await press(tester, find.text('ProPresenter cues'));
+      await press(tester, find.text('Edit cue').first);
+      await press(tester, find.text('Run macro'));
+      await press(tester, find.text(label).last);
+      final field = find.byType(TextField);
+      expect(tester.widget<TextField>(field).controller!.text, isEmpty);
+      expect(find.text('Timer ID'), findsOneWidget);
+      await tester.enterText(field, 'bad/id');
+      await press(tester, find.text('Save'));
+      expect(api.writes, isEmpty);
+      await tester.enterText(field, 'Message_2-A');
+      await press(tester, find.text('Save'));
+      expect(api.writes.single.$1, 'cues');
+      expect(api.writes.single.$2['cues'][0], {
+        ..._macro,
+        'action': action,
+        'value': 'Message_2-A',
+      });
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+    });
+  }
+
   testWidgets('connection validation and stale settings require a refresh', (
     tester,
   ) async {

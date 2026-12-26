@@ -1,7 +1,6 @@
 using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
-using System.Text.RegularExpressions;
 
 namespace ServiceTimer.Host;
 
@@ -30,7 +29,10 @@ internal sealed class PresenterOutput(HttpMessageHandler? handler = null) : IDis
         var body = args.Text("body");
         var method = args.Text("method") switch
         {
-            "GET" when body == "" && path != null && Regex.IsMatch(path, @"\A/v1/macro/[a-zA-Z0-9_-]{1,80}/trigger\z") => HttpMethod.Get,
+            "GET" when body == "" && path?.Split('/') is ["", "v1", "macro", var macro, "trigger"] &&
+                PresenterCues.ValidId(macro) => HttpMethod.Get,
+            "GET" when body == "" && path?.Split('/') is ["", "v1", "timer", var timer, "start" or "stop"] &&
+                PresenterCues.ValidId(timer) => HttpMethod.Get,
             "PUT" when path == "/v1/stage/message" && !string.IsNullOrWhiteSpace(body) &&
                 !body.Contains('\0') && body.EnumerateRunes().Count() <= 180 => HttpMethod.Put,
             "DELETE" when path == "/v1/stage/message" && body == "" => HttpMethod.Delete,

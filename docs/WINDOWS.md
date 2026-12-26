@@ -89,7 +89,9 @@ for an updated timer before it becomes available again.
 
 Administrators can open **ProPresenter cues** in the sidebar. Save the private
 IPv4 address and port from ProPresenter’s network settings. Load a service on
-**Timer**, then add cues for its items. A missing item stays marked as unmatched
+**Timer**, then add cues for its items. To start or stop a ProPresenter timer,
+choose that action and enter the **Timer ID** from ProPresenter.
+A missing item stays marked as unmatched
 until you edit or remove its cue. **Send now** runs the saved action immediately
 after confirmation, even with automatic cues off. Saving changes turns cues off,
 so turn them on again when ready.

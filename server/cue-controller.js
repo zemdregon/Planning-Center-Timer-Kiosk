@@ -146,7 +146,7 @@ function mountCues(api, { config, save, cueHttp, read, persist, scheduled }) {
       return res.status(400).json({ error: 'Use up to 50 cues for items on this service.' });
     }
     const checked = presenter.rules(list.map(cue => ({ ...cue, id: cue.id ?? randomUUID() })));
-    if (!checked) return res.status(400).json({ error: 'Check the cue timing, macro ID or stage message.' });
+    if (!checked) return res.status(400).json({ error: 'Check the cue timing, macro or timer ID, or stage message.' });
     save({ services: config().services.map(s => s === active ? { ...s, cues: checked } : s), cuesRevision: randomUUID() });
     respond(req, res);
   });

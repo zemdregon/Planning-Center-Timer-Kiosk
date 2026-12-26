@@ -38,10 +38,15 @@ public sealed class PresenterCues(JsonObject data)
     public static string ActionLabel(JsonObject? cue) => cue.Text("action") switch
     {
         "macro" => "Macro " + cue.Text("value"),
+        "timerStart" => "Start timer " + cue.Text("value"),
+        "timerStop" => "Stop timer " + cue.Text("value"),
         "stage" => "Stage message · " + cue.Text("value"),
         "clear" => "Clear stage message",
         _ => "Unknown action",
     };
+
+    public static bool ValidId(string id) => id.Length is >= 1 and <= 80 &&
+        id.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
 
     public JsonObject Connection(string? address, int port = 0) => new()
     {

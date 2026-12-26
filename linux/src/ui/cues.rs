@@ -411,12 +411,9 @@ async fn edit(parent: &gtk::Button, data: &Value, at: Option<usize>) -> Option<V
             let Some(&(name, _)) = ACTION.get(action.selected() as usize) else {
                 return;
             };
-            value.set_title(if name == "stage" {
-                "Stage message"
-            } else {
-                "Macro ID"
-            });
-            value.set_visible(name != "clear");
+            let title = model::value_title(name);
+            value.set_title(title.unwrap_or_default());
+            value.set_visible(title.is_some());
         }
     );
     show_value(&action);
@@ -446,7 +443,7 @@ async fn edit(parent: &gtk::Button, data: &Value, at: Option<usize>) -> Option<V
     if change["when"] == "remaining" {
         change["seconds"] = (seconds.value() as u32).into();
     }
-    if change["action"] != "clear" {
+    if model::value_title(change["action"].as_str()?).is_some() {
         change["value"] = value.text().as_str().into();
     }
     Some(change)

@@ -140,9 +140,12 @@ private struct CueEditor: View {
       }
       Picker("Action", selection: $cue.action) {
         ForEach(PresenterCue.Action.allCases, id: \.self) { Text($0.title).tag($0) }
-      }.onChange(of: cue.action) { _, _ in cue.value = nil }
+      }.onChange(of: cue.action) { old, new in
+        if !old.usesTimerID || !new.usesTimerID { cue.value = nil }
+      }
       if cue.action != .clear {
-        TextField(cue.action == .macro ? "Macro ID" : "Stage message (180 characters)",
+        let label = cue.action == .stage ? "Stage message (180 characters)" : cue.action == .macro ? "Macro ID" : "Timer ID"
+        TextField(label,
           text: Binding(get: { cue.value ?? "" }, set: { cue.value = $0 }))
       }
       HStack {

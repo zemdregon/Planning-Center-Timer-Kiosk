@@ -11,6 +11,8 @@ const STAGE: &str = "/v1/stage/message";
 
 enum Action<'a> {
     Macro(&'a str),
+    TimerStart(&'a str),
+    TimerStop(&'a str),
     Show(&'a str),
     Clear,
 }
@@ -24,7 +26,8 @@ fn request(args: &Value) -> Option<(SocketAddrV4, Action<'_>)> {
     let body = args["body"].as_str()?;
     let action = match (args["method"].as_str()?, args["path"].as_str()?) {
         ("GET", path) if body.is_empty() => {
-            let id = path.strip_prefix("/v1/macro/")?.strip_suffix("/trigger")?;
+            let (kind, rest) = path.strip_prefix("/v1/")?.split_once('/')?;
+            let (id, verb) = rest.split_once('/')?;
             if !(1..=80).contains(&id.len())
                 || !id
                     .bytes()
@@ -32,9 +35,18 @@ fn request(args: &Value) -> Option<(SocketAddrV4, Action<'_>)> {
             {
                 return None;
             }
-            Action::Macro(id)
+            match (kind, verb) {
+                ("macro", "trigger") => Action::Macro(id),
+                ("timer", "start") => Action::TimerStart(id),
+                ("timer", "stop") => Action::TimerStop(id),
+                _ => return None,
+            }
         }
-        ("PUT", STAGE) if !body.trim().is_empty() && body.len() <= 720 => Action::Show(body),
+        ("PUT", STAGE)
+            if !body.trim().is_empty() && !body.contains('\0') && body.chars().count() <= 180 =>
+        {
+            Action::Show(body)
+        }
         ("DELETE", STAGE) if body.is_empty() => Action::Clear,
         _ => return None,
     };
@@ -56,6 +68,12 @@ fn deliver(target: SocketAddrV4, action: Action<'_>) -> Result<(), &'static str>
     let response = match action {
         Action::Macro(id) => agent
             .get(format!("http://{target}/v1/macro/{id}/trigger"))
+            .call(),
+        Action::TimerStart(id) => agent
+            .get(format!("http://{target}/v1/timer/{id}/start"))
+            .call(),
+        Action::TimerStop(id) => agent
+            .get(format!("http://{target}/v1/timer/{id}/stop"))
             .call(),
         Action::Show(text) => agent
             .put(format!("http://{target}{STAGE}"))
@@ -123,19 +141,33 @@ mod tests {
     }
 
     #[test]
-    fn only_macros_and_stage_messages() {
+    fn only_macros_timers_and_stage_messages() {
         let mut args = example();
-        for id in ["", "a/b", "..", "a?b", "%2F", "a\r\n", "ä", &"a".repeat(81)] {
-            args["path"] = format!("/v1/macro/{id}/trigger").into();
-            assert!(request(&args).is_none());
+        for (kind, verb) in [("macro", "trigger"), ("timer", "start"), ("timer", "stop")] {
+            args["path"] = format!("/v1/{kind}/{}/{verb}", "a".repeat(80)).into();
+            assert!(request(&args).is_some());
+            for id in ["", "a/b", "..", "a?b", "%2F", "a\r\n", "ä", &"a".repeat(81)] {
+                args["path"] = format!("/v1/{kind}/{id}/{verb}").into();
+                assert!(request(&args).is_none());
+            }
         }
         for (method, path, body) in [
             ("GET", STAGE, ""),
             ("GET", "/v1/macro/123/trigger", "data"),
             ("GET", "/v1/macro/123/trigger?x", ""),
+            ("GET", "/v1/timer/123/start", "data"),
+            ("GET", "/v1/timer/123/stop?x", ""),
+            ("GET", "/v1/timer/123/start/", ""),
+            ("GET", "/v1/macro/123/start", ""),
+            ("GET", "/v1/timer/123/trigger", ""),
+            ("GET", "/v1/timer/123/reset", ""),
+            ("PUT", "/v1/timer/123/start", ""),
+            ("DELETE", "/v1/timer/123/stop", ""),
             ("PUT", "/v1/macro/123/trigger", "Hello"),
             ("PUT", STAGE, "  "),
             ("PUT", STAGE, &"💬".repeat(181)),
+            ("PUT", STAGE, "a\0b"),
+            ("PUT", STAGE, &"a".repeat(181)),
             ("POST", STAGE, "Hello"),
             ("DELETE", STAGE, "data"),
         ] {
@@ -153,6 +185,9 @@ mod tests {
     fn fake_presenter_receives_only_the_action_and_must_return_success() {
         for (method, path, body, status, ok) in [
             ("GET", "/v1/macro/Intro_1-A/trigger", "", 204, true),
+            ("GET", "/v1/timer/Timer_1-A/start", "", 200, true),
+            ("GET", "/v1/timer/Timer_1-A/stop", "", 204, true),
+            ("GET", "/v1/timer/unknown/start", "", 404, false),
             ("PUT", STAGE, "Act II 🎭", 200, true),
             ("DELETE", STAGE, "", 202, true),
             ("GET", "/v1/macro/Intro_1-A/trigger", "", 302, false),

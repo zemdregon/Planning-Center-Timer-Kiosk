@@ -29,6 +29,18 @@ public class PresenterCueTests
     }
 
     [Fact]
+    public void Timer_actions_identify_the_timer_in_the_list_and_predictions()
+    {
+        var data = Snapshot();
+        var cue = data.Child("automation").Child("next").Child("cue")!;
+        cue["value"] = "Countdown_1";
+        cue["action"] = "timerStart";
+        Assert.Contains("Welcome · Start timer Countdown_1", new TimerState(data).Automation!.Next);
+        cue["action"] = "timerStop";
+        Assert.Equal("Stop timer Countdown_1", PresenterCues.ActionLabel(cue));
+    }
+
+    [Fact]
     public void Operators_can_switch_during_a_hold_but_viewers_and_older_kiosks_cannot()
     {
         var data = Snapshot();

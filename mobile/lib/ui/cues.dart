@@ -10,8 +10,16 @@ const _cueTriggers = {
 
 const _cueActions = {
   'macro': 'Run macro',
+  'timerStart': 'Start timer',
+  'timerStop': 'Stop timer',
   'stage': 'Show stage message',
   'clear': 'Clear stage message',
+};
+
+const _cueIdLabels = {
+  'macro': 'Macro ID',
+  'timerStart': 'Timer ID',
+  'timerStop': 'Timer ID',
 };
 
 String _cueDescription(BuildContext context, Json cue) => [
@@ -399,7 +407,7 @@ class _CueEditorState extends State<_CueEditor> {
       setState(() => error = 'Enter 1–86400 seconds.');
     } else if (action == 'stage' && (text.isEmpty || text.runes.length > 180)) {
       setState(() => error = 'Enter 1–180 characters.');
-    } else if (action == 'macro' &&
+    } else if (_cueIdLabels.containsKey(action) &&
         !RegExp(r'^[A-Za-z0-9_-]{1,80}$').hasMatch(text)) {
       setState(
         () => error = 'Use 1–80 letters, numbers, hyphens or underscores.',
@@ -457,7 +465,13 @@ class _CueEditorState extends State<_CueEditor> {
           decoration: InputDecoration(labelText: context.tr('Seconds left')),
         ),
       _selector('Action', _cueActions, action, (key) {
-        if (key != action) value.clear();
+        // Starting and stopping the same timer use the same ID.
+        if (key != action &&
+            (_cueIdLabels[key] == null ||
+                _cueIdLabels[key] != _cueIdLabels[action])) {
+          value.clear();
+        }
+        error = null;
         action = key;
       }),
       if (action != 'clear')
@@ -466,9 +480,7 @@ class _CueEditorState extends State<_CueEditor> {
           autocorrect: false,
           enableSuggestions: false,
           decoration: InputDecoration(
-            labelText: context.tr(
-              action == 'macro' ? 'Macro ID' : 'Stage message',
-            ),
+            labelText: context.tr(_cueIdLabels[action] ?? 'Stage message'),
           ),
         ),
       if (error != null)

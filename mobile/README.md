@@ -155,7 +155,7 @@ Tap **Release control** to hand over to another operator, then have that operato
 After loading a service on a [kiosk with cue output](../docs/CUES-PLAN.md), open **ProPresenter cues** below the timer. The kiosk sends the cues, so you can close the app during a service.
 
 1. As an administrator, open **ProPresenter connection**. Save the private IPv4 address and port shown in ProPresenter’s network settings. Only use a trusted network because these messages travel unencrypted.
-2. Choose **Add cue**, a service item, a trigger and an action. Save a macro ID or stage message, or choose **Clear stage message**. After a plan change, **Edit cue** can match a missing item to a new one or remove the cue.
+2. Choose **Add cue**, a service item, a trigger and an action. To start or stop a timer in ProPresenter, choose **Start timer** or **Stop timer** and enter its **Timer ID**. You can also run a macro by ID, show a stage message or clear it. After a plan change, **Edit cue** can match a missing item to a new one or remove the cue.
 3. During rehearsal, **Send now** asks for confirmation and runs that saved action once, even with automatic cues off. Emergency hold blocks this test.
 4. An operator or administrator can switch **Automatic cues** on or off directly on the timer, including in focus mode. With **One controller at a time**, take control before enabling or testing cues. Check the switch after loading a service or saving changes. Both turn it off. Viewers can see the next cue and recent results.
 

@@ -14,10 +14,13 @@ struct PresenterCue: Codable, Identifiable, Equatable {
     }
   }
   enum Action: String, Codable, CaseIterable {
-    case macro, stage, clear
+    case macro, stage, clear, timerStart, timerStop
+    var usesTimerID: Bool { self == .timerStart || self == .timerStop }
     var title: String {
       switch self {
       case .macro: "Run macro"
+      case .timerStart: "Start timer"
+      case .timerStop: "Stop timer"
       case .stage: "Show stage message"
       case .clear: "Clear stage message"
       }
@@ -38,7 +41,7 @@ struct PresenterCue: Codable, Identifiable, Equatable {
     guard !itemId.isEmpty, when != .remaining || (1...86400).contains(seconds ?? 0) else { return false }
     let text = value ?? ""
     switch action {
-    case .macro:
+    case .macro, .timerStart, .timerStop:
       return (1...80).contains(text.utf8.count) && text.utf8.allSatisfy {
         (65...90).contains($0) || (97...122).contains($0) || (48...57).contains($0) || $0 == 45 || $0 == 95
       }

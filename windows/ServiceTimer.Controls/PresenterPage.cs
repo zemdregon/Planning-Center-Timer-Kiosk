@@ -15,7 +15,10 @@ public sealed partial class PresenterPage : CardPage
         ("hold", "Hold starts"), ("release", "Hold ends")
     ];
     private static readonly (string Id, string Name)[] Actions =
-        [("macro", "Run a macro"), ("stage", "Show a stage message"), ("clear", "Clear the stage message")];
+    [
+        ("macro", "Run a macro"), ("stage", "Show a stage message"), ("clear", "Clear the stage message"),
+        ("timerStart", "Start a ProPresenter timer"), ("timerStop", "Stop a ProPresenter timer")
+    ];
     private readonly StackPanel cards = Group();
     private (string Revision, bool CanTest, bool Held)? drawn;
     private int request;
@@ -105,18 +108,21 @@ public sealed partial class PresenterPage : CardPage
         var action = Choice("Action", Actions, cue.Text("action"));
         var seconds = Dialogs.Text("Seconds remaining", cue.Number("seconds")?.ToString(CultureInfo.InvariantCulture) ?? "60", max: 5);
         var macro = Dialogs.Text("Macro ID", cue.Text("action") == "macro" ? cue.Text("value") ?? "" : "");
+        var timer = Dialogs.Text("Timer ID", cue.Text("action") is "timerStart" or "timerStop" ? cue.Text("value") ?? "" : "");
         var message = Dialogs.Text("Stage message", cue.Text("action") == "stage" ? cue.Text("value") ?? "" : "", max: 180);
         void Fields()
         {
+            var selected = action.SelectedIndex < 0 ? null : Actions[action.SelectedIndex].Id;
             seconds.Visibility = Ui.Visible(when.SelectedIndex == 1);
-            macro.Visibility = Ui.Visible(action.SelectedIndex == 0);
-            message.Visibility = Ui.Visible(action.SelectedIndex == 1);
+            macro.Visibility = Ui.Visible(selected == "macro");
+            timer.Visibility = Ui.Visible(selected is "timerStart" or "timerStop");
+            message.Visibility = Ui.Visible(selected == "stage");
         }
         when.SelectionChanged += (_, _) => Fields();
         action.SelectionChanged += (_, _) => Fields();
         Fields();
         if (await Dialogs.FormAsync(this, cue == null ? "Add a cue" : "Edit a cue", "", "Save",
-            [item, when, seconds, action, macro, message], () =>
+            [item, when, seconds, action, macro, timer, message], () =>
             {
                 if (item.SelectedIndex < 0 || when.SelectedIndex < 0 || action.SelectedIndex < 0)
                     throw new KioskException(400, "Choose a service item, time and action.");
@@ -127,8 +133,15 @@ public sealed partial class PresenterPage : CardPage
                     ["action"] = Actions[action.SelectedIndex].Id,
                 };
                 if (when.SelectedIndex == 1) update["seconds"] = Number(seconds, 86400);
-                if (action.SelectedIndex == 0) update["value"] = macro.Text.Trim();
-                if (action.SelectedIndex == 1) update["value"] = message.Text;
+                var selected = Actions[action.SelectedIndex].Id;
+                if (selected is "macro" or "timerStart" or "timerStop")
+                {
+                    var id = (selected == "macro" ? macro.Text : timer.Text).Trim();
+                    if (!PresenterCues.ValidId(id))
+                        throw new KioskException(400, "Use 1–80 letters A–Z or a–z, digits, hyphens or underscores for the ID.");
+                    update["value"] = id;
+                }
+                if (selected == "stage") update["value"] = message.Text;
                 return Session.Kiosk.PostAsync("cues", settings.Change(cue.Text("id"), update));
             })) await RefreshAsync();
     }
