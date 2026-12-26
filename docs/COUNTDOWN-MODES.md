@@ -20,6 +20,25 @@ Every kiosk screen, remote and watch shows the selected mode and uses the kiosk'
 During automatic playback the TV previews the next timed item, skipping untimed notes.
 The event log records the item on screen when the command takes effect, even after a restart.
 
+## Service history
+
+Actual time includes overtime and excludes pauses and emergency holds. Loading
+another plan or choosing the idle screen closes the current run. The history
+summary counts only closed runs.
+
+When an older kiosk has a timer but no history, the first start after the
+upgrade saves a partial run. Measurement begins then and survives restarts
+even if nobody touches the controls. If storage is temporarily unavailable,
+the timer keeps running and the next successful command saves the partial run.
+The countdown keeps its original deadline.
+
+## Finish estimates
+
+The expected finish is the published start plus the in-service items for that
+time. Pre-service and post-service items do not extend the service. When following
+the clock, the finish stays fixed once post-service playback starts. Without a
+post-service item, overtime on the last service item still counts as time behind.
+
 ## Verification
 
 `test/timer.test.js` and `test/production-suite.test.js` cover early, on-time and late starts, missed deadlines, deliberate backward/forward navigation, pauses/resumes, exclusion and pre-service mapping, mode switching, hold/release, restart, service replacement and automatic follow.

@@ -42,7 +42,7 @@ public class MainActivity extends Activity {
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private Connection connection;
     private JSONObject snapshot;
-    private long received, generation;
+    private long sampledAt, generation;
     private boolean active, busy;
     private float unit;
     private TextView eyebrow, title, clock, message, cue, next, symbolsLabel, symbols, detail, status;
@@ -319,6 +319,9 @@ public class MainActivity extends Activity {
         });
     }
     private void screen() {
+        // A restored pairing may never receive its first response. Start timing
+        // when this screen opens, independently of failed attempts and retries.
+        sampledAt = SystemClock.elapsedRealtime();
         base();
         eyebrow = label("Service Timer", 3, KioskColors.MUTED, false);
         eyebrow.setSingleLine(true);
@@ -472,12 +475,12 @@ public class MainActivity extends Activity {
                 JSONObject result = local ? HostRuntime.display() : current.request("snapshot", null);
                 if (result.optJSONObject("view") == null)
                     result.put("view", legacyView(result));
-                long stamp = sent + (SystemClock.elapsedRealtime() - sent) / 2;
+                long stamp = DisplayTime.midpoint(sent, SystemClock.elapsedRealtime());
                 runOnUiThread(() -> {
                     if (attempt != generation || !active)
                         return;
                     snapshot = result;
-                    received = stamp;
+                    sampledAt = stamp;
                     busy = false;
                     render();
                 });
@@ -505,16 +508,22 @@ public class MainActivity extends Activity {
         }
     };
     private void render() {
-        if (snapshot == null || clock == null)
+        DisplayTime time = new DisplayTime(hostMode, sampledAt, SystemClock.elapsedRealtime());
+        if (snapshot == null) {
+            if (time.lost) {
+                show(title, "Connection lost");
+                show(message, "Reconnecting to kiosk…");
+                show(clock, "--:--");
+                show(detail, "");
+            }
             return;
-        long age = Math.max(0, SystemClock.elapsedRealtime() - received);
+        }
+        long age = time.age;
         JSONObject view = snapshot.optJSONObject("view");
-        boolean lost = age > 10000 && !hostMode;
+        boolean lost = time.lost;
         boolean timing = !lost && "timer".equals(view.optString("screen"));
-        boolean running = !snapshot.isNull("deadline");
-        long remaining = !timing ? 0
-            : running        ? snapshot.optLong("deadline") - snapshot.optLong("now") - age
-                             : snapshot.optLong("remaining");
+        Long deadline = snapshot.isNull("deadline") ? null : snapshot.optLong("deadline");
+        long remaining = timing ? time.remaining(deadline, snapshot.optLong("now"), snapshot.optLong("remaining")) : 0;
         boolean over = timing && remaining < 0;
         boolean danger = timing && (over || snapshot.optBoolean("hold"));
         boolean warning = timing && remaining <= snapshot.optLong("warning", 60) * 1000;
@@ -544,13 +553,13 @@ public class MainActivity extends Activity {
         clock.setTextColor(danger ? KioskColors.DANGER : warning ? KioskColors.WARNING
                 : timing ? KioskColors.ACCENT : KioskColors.STROKE);
 
-        String size = lost ? "" : view.optString("qr"), source = size.isEmpty() ? "" : codeSource(age);
+        String size = lost ? "" : view.optString("qr"), source = size.isEmpty() ? "" : codeSource(time);
         showCode(largeCode, 44, "large".equals(size) ? source : "");
         showCode(smallCode, 14, "small".equals(size) ? source : "");
         JSONObject pairing = snapshot.optJSONObject("pairing");
         String emojis = hostMode ? string(snapshot, "symbols") : pairing == null ? "" : string(pairing, "emojis");
         long ttl = hostMode ? snapshot.optLong("symbolsTtl") : pairing == null ? 0 : pairing.optLong("ttl");
-        show(symbols, !lost && ttl > age ? emojis : "");
+        show(symbols, time.visible(ttl) ? emojis : "");
         symbolsLabel.setVisibility(symbols.getVisibility());
     }
     private static void show(TextView view, String text) {
@@ -577,11 +586,11 @@ public class MainActivity extends Activity {
     }
 
     // This TV's own code is text to encode. An external kiosk sends finished rows of 0 and 1.
-    private String codeSource(long age) {
+    private String codeSource(DisplayTime time) {
         if (hostMode)
             return string(snapshot, "locator");
         JSONObject data = snapshot.optJSONObject("qr");
-        JSONArray rows = data == null || data.optLong("ttl") <= age ? null : data.optJSONArray("rows");
+        JSONArray rows = data == null || !time.visible(data.optLong("ttl")) ? null : data.optJSONArray("rows");
         if (rows == null)
             return "";
         StringBuilder text = new StringBuilder();
