@@ -109,6 +109,19 @@ public class TimerTests
     }
 
     [Fact]
+    public void Paused_time_only_moves_a_full_length_estimate()
+    {
+        var estimated = Timer(""","variance":{"predictedFinishAt":100000,"varianceMs":20000,"estimated":true}""");
+        var finished = Timer(""","variance":{"predictedFinishAt":100000,"varianceMs":20000,"estimated":false}""");
+        var anchored = new TimerState(Json.ParseObject("""
+            {"timingMode":"schedule","variance":{"predictedFinishAt":100000,"varianceMs":20000,"estimated":true}}
+            """)!);
+        Assert.NotEqual(estimated.VarianceText(0), estimated.VarianceText(60_000));
+        Assert.Equal(finished.VarianceText(0), finished.VarianceText(60_000));
+        Assert.Equal(anchored.VarianceText(0), anchored.VarianceText(60_000));
+    }
+
+    [Fact]
     public void Repeated_local_hours_and_weekly_starts_have_distinct_labels()
     {
         var zone = TimeZoneInfo.FindSystemTimeZoneById("Eastern Standard Time");

@@ -314,15 +314,27 @@ function mountPlanningCenter(api, host) {
   return { status };
 }
 
-// unload(service, actor) takes the service off the screens first. It returns
-// false while an emergency hold protects the running timer.
-function mountServices(api, { services, unload, staleTimer }) {
+function mountServices(api, { services, timer, staleTimer }) {
   api.post('/api/services/remove', guard((req, res) => {
-    const service = services.list().find(item => item.id === req.body?.id);
+    const previous = services.list();
+    const service = previous.find(item => item.id === req.body?.id);
     if (!service) return res.status(404).json({ error: 'Service not found.' });
     if (staleTimer(req, res)) return;
-    if (!unload(service, req.actor)) return res.status(409).json({ error: 'Release the emergency hold first.', code: 'held' });
-    services.save(services.list().filter(item => item !== service));
+    const active = timer.activeId() === service.id;
+    if (active && timer.holding()) return res.status(409).json({ error: 'Release the emergency hold first.', code: 'held' });
+
+    // Both writes are synchronous. Keep playback intact until the catalog
+    // accepts the deletion, then undo it if the timer cannot save history.
+    try { services.save(previous.filter(item => item !== service)); }
+    catch { throw new SetupError(500, 'Could not remove the saved service. Check kiosk storage and try again.'); }
+    if (active) {
+      try { timer.close(req.actor, 'deleted'); }
+      catch {
+        try { services.save(previous); }
+        catch { throw new SetupError(500, 'The timer is still loaded but the saved service was removed. Check kiosk storage before importing again.'); }
+        throw new SetupError(500, 'Could not save timer history. The service is still loaded. Check kiosk storage and try again.');
+      }
+    }
     res.json({ ok: true });
   }));
 }

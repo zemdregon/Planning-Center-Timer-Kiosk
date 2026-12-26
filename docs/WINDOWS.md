@@ -128,8 +128,8 @@ after confirmation, even with automatic cues off. Saving changes turns cues off,
 so turn them on again when ready.
 
 The timer page says **On schedule** when the estimated finish matches the
-planned finish. While paused, the item countdown stays still and the
-estimated finish moves later.
+planned finish. Between updates, the predicted finish moves forward while a full-length
+countdown is paused. A published deadline or recorded finish stays fixed.
 
 ## Network
 

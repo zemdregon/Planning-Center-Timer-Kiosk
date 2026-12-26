@@ -93,7 +93,7 @@ function createHost({ store, credentials, tokens, randomToken, challenge, equal,
     res.status(409).json({ error: 'The timer changed. Refresh and retry.' });
     return true;
   }
-  mountServices(api, { ...host, staleTimer, unload: (service, actor) => timer.activeId() !== service.id || timer.close(actor, 'deleted') });
+  mountServices(api, { services: host.services, staleTimer, timer });
   let addresses = [], displays;
   // Without its own screen, a Linux kiosk counts the TVs that follow it.
   function connected() { return !linux?.headless || displays.connected(); }

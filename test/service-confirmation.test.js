@@ -54,3 +54,48 @@ test('a second operator cannot clear or replace a timer after a new hold is rele
   assert.equal((await local('state')).data.activeServiceId, 'saved');
   assert.equal((await local('deselect', { revision: released })).status, 200);
 });
+
+for (const failedFile of ['host.config', 'host.timer.json.tmp']) {
+  test('failed removal keeps the running service and history intact when writing ' + failedFile, async () => {
+    const f = fixture();
+    const { local } = f.boot();
+    const loaded = await local('timer', { action: 'load', id: 'saved', revision: (await local('timer')).data.revision });
+    const { data: running } = await local('timer', { action: 'start', revision: loaded.data.revision });
+    const remove = { id: 'saved', revision: running.revision };
+    const write = f.storage.set.bind(f.storage);
+    f.storage.set = (name, value) => {
+      if (name === failedFile) throw new Error('Synthetic disk error');
+      return write(name, value);
+    };
+    const reply = await local('services/remove', remove);
+    assert.ok(reply.status >= 500);
+    assert.equal((await local('timer')).data.deadline, running.deadline);
+    f.storage.set = write;
+    const rebooted = f.boot();
+    const { data } = await rebooted.local('state');
+    assert.deepEqual(data.services.map(s => s.id), ['saved', 'other']);
+    assert.equal(data.activeServiceId, 'saved');
+    assert.equal((await rebooted.local('timer')).data.revision, running.revision);
+    assert.equal((await rebooted.local('timer/history')).data.runs.length, 0);
+    assert.equal((await rebooted.local('services/remove', remove)).status, 200);
+    assert.equal((await rebooted.local('timer/history')).data.runs.length, 1);
+  });
+}
+
+test('failure to restore the list reports the partial removal and leaves playback alone', async () => {
+  const f = fixture();
+  const { local } = f.boot();
+  const loaded = await local('timer', { action: 'load', id: 'saved', revision: (await local('timer')).data.revision });
+  const write = f.storage.set.bind(f.storage);
+  let failed = false;
+  f.storage.set = (name, value) => {
+    if (name === 'host.timer.json.tmp') failed = true;
+    if (failed) throw new Error('Synthetic disk error');
+    return write(name, value);
+  };
+  const reply = await local('services/remove', { id: 'saved', revision: loaded.data.revision });
+  assert.equal(reply.status, 500);
+  assert.match(reply.data.error, /saved service was removed/);
+  assert.equal((await local('timer')).data.revision, loaded.data.revision);
+  assert.deepEqual((await local('state')).data.services.map(s => s.id), ['other']);
+});

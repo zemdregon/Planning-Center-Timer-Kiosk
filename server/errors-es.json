@@ -1,4 +1,7 @@
 {
+  "Could not remove the saved service. Check kiosk storage and try again.": "No se pudo eliminar el servicio guardado. Revisa el almacenamiento del quiosco y vuelve a intentarlo.",
+  "The timer is still loaded but the saved service was removed. Check kiosk storage before importing again.": "El temporizador sigue cargado, pero se eliminó el servicio guardado. Revisa el almacenamiento del quiosco antes de volver a importar.",
+  "Could not save timer history. The service is still loaded. Check kiosk storage and try again.": "No se pudo guardar el historial del temporizador. El servicio sigue cargado. Revisa el almacenamiento del quiosco y vuelve a intentarlo.",
   "A Planning Center operation is already running.": "Ya hay una operación de Planning Center en curso.",
   "Account limit reached.": "Se alcanzó el límite de cuentas.",
   "Account not found.": "No se encontró la cuenta.",
