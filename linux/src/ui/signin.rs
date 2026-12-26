@@ -228,7 +228,7 @@ impl SignIn {
 
         const NO_BROWSER: &str = "Could not open a browser. Install one, or scan the code on the kiosk screen with your phone.";
         let mut browser = None;
-        if self.synthetic {
+        if cfg!(any(test, debug_assertions, feature = "qa")) && self.synthetic {
             let state = state.clone();
             thread::spawn(move || {
                 let mut stream = TcpStream::connect((Ipv4Addr::LOCALHOST, PORT))?;
