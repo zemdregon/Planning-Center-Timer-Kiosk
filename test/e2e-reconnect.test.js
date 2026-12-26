@@ -12,7 +12,7 @@ async function connectedKiosk(t) {
   t.after(() => mock.close());
   let now = Date.parse('2030-01-06T09:00:00Z');
   let refreshFailure;
-  const church = { organization_name: 'Example', exp: now / 1000 + 3600 };
+  const church = { organization_name: 'Example' };
   const kiosk = createKiosk({
     now: () => now, pcoBase: 'http://127.0.0.1:' + mock.port + '/services/v2',
     people: { sample: church }, refreshReply: () => refreshFailure,
@@ -24,7 +24,6 @@ async function connectedKiosk(t) {
   async function connect() {
     const { data } = await local('pco/oauth/start', {});
     const state = new URL(data.url).searchParams.get('state');
-    church.exp = now / 1000 + 3600;
     assert.equal((await local('pco/oauth/finish', { state, code: 'sample' })).data.connected, true);
   }
   await connect();
