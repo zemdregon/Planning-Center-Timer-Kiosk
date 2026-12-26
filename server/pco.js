@@ -96,17 +96,21 @@ function nextOffset(page, offset) {
   return next;
 }
 
-// Fetch every page of a collection up to maxPages (offset pagination).
-async function pagingGet(path, { apiKey, signal, pageSize = 100, maxPages = 3 } = {}) {
+// Catalogue results are bounded for browsing. A loaded plan needs every
+// item and time, or the schedule and its fingerprint would be incomplete.
+const PLAN_PAGE_LIMIT = 100;
+async function pagingGet(path, { apiKey, signal, pageSize = 100, complete = false } = {}) {
   const items = [];
   let offset = 0;
+  const maxPages = complete ? PLAN_PAGE_LIMIT : 3;
   for (let page = 0; page < maxPages; page += 1) {
     const sep = path.includes('?') ? '&' : '?';
     const data = await pcoFetch(`${path}${sep}per_page=${pageSize}&offset=${offset}`, { apiKey, signal });
-    items.push(...(data.data || []));
+    items.push(...data.data);
     offset = nextOffset(data, offset);
-    if (offset === null) break;
+    if (offset === null) return items;
   }
+  if (complete) throw new PcoError('Unable to read the full Planning Center list', { code: 'invalid_response' });
   return items;
 }
 
@@ -194,7 +198,7 @@ async function listPlans(opts = {}) {
 
 // Service + rehearsal times for one plan (used by the auto-on scheduler).
 async function listPlanTimes(planId, serviceTypeId, { apiKey, signal } = {}) {
-  const data = await pagingGet(`/service_types/${serviceTypeId}/plans/${planId}/plan_times`, { apiKey, signal });
+  const data = await pagingGet(`/service_types/${serviceTypeId}/plans/${planId}/plan_times`, { apiKey, signal, complete: true });
   return data.map((t) => {
     const a = t.attributes || {};
     return { id: t.id, timeType: a.time_type || null, startsAt: a.starts_at || null };
@@ -230,7 +234,7 @@ async function listItems(plan, type, opts) {
     }
     offset = nextOffset(page, offset);
     if (offset === null) break;
-    if (pageNumber >= 100) throw new PcoError('Unable to read the full service order');
+    if (pageNumber >= PLAN_PAGE_LIMIT) throw new PcoError('Unable to read the full service order');
   }
   // The plan fingerprint should be stable if only the included records move.
   for (const ids of exclusions.values()) ids.sort();

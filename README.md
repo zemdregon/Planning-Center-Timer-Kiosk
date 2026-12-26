@@ -55,8 +55,9 @@ read the new plan or its times, the current countdown keeps running. Try loading
 again when Planning Center is available. A plan without published times can
 still be run manually.
 
-The kiosk follows the page offsets Planning Center returns for items and
-service times. Reordering an item’s list of excluded times alone does not
+The countdown and Linux TV wake schedule use every page of service times.
+If either the service order or its times exceed 100 pages, the kiosk refuses
+the incomplete plan. Reordering an item’s list of excluded times alone does not
 count as a plan change.
 
 ## Features
