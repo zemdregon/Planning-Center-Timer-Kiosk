@@ -108,8 +108,8 @@ test('demo schedule starts shortly after launch and stays fixed through preview 
   await operator('auth/login', {});
   const initial = (await operator('timer')).data;
   assert.deepEqual(initial.items.slice(0, 2), [
-    { title: 'Welcome and announcements', seconds: 180 },
-    { title: 'Opening song', seconds: 240 },
+    { id: '1', title: 'Welcome and announcements', seconds: 180 },
+    { id: '2', title: 'Opening song', seconds: 240 },
   ]);
   const time = initial.times.find(entry => entry.id === initial.planTimeId);
   const startsAt = Date.parse(time.startsAt);
@@ -117,6 +117,7 @@ test('demo schedule starts shortly after launch and stays fixed through preview 
   const review = (await operator('timer/plan', { id: initial.id })).data;
   assert.equal(review.changed, false);
   assert.deepEqual(review.times, initial.times);
+  assert.deepEqual(review.items, initial.items);
   const following = await operator('timer', { action: 'schedule', timeId: time.id, revision: initial.revision });
   assert.equal(following.status, 200);
   assert.equal(following.data.index, -1);
