@@ -83,6 +83,15 @@ def press(name, exact=True):
     click(look(name, BUTTONS, exact=exact))
 
 
+def confirm(name):
+    """Activate the button even while the dialog is moving into place."""
+    button = look(name, BUTTONS)
+    action = button.get_action_iface()
+    if action and action.get_n_actions() and action.do_action(0):
+        return
+    click(button)
+
+
 BUTTONS = ("button", "push button", "toggle button")
 
 
@@ -176,6 +185,16 @@ try:
         look(expect)
         picture(f"{number:02}-{name.lower().replace(' ', '-')}")
 
+    # Save a cue without configuring a connection or sending anything.
+    page("ProPresenter")
+    look("No cues saved for this service.")
+    press("Add cue…")
+    macro = look("Macro ID", ("text", "entry"))
+    macro.get_editable_text_iface().set_text_contents("Welcome")
+    confirm("Save")
+    look("Item starts · Run macro · Welcome")
+    picture("13a-propresenter")
+
     page("Services")
     press("Add from Planning Center")
     look("Choose a service")
@@ -222,7 +241,8 @@ try:
     # The network goes away while a service runs.
     page("Timer")
     press("Release Hold…")
-    press("Release Hold")
+    confirm("Release Hold")
+    look("Emergency Hold", BUTTONS)
     press("Start")
     look("Pause", BUTTONS)
     settings("windowminimize")
