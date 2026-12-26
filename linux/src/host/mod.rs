@@ -9,6 +9,7 @@ mod network;
 mod server;
 mod storage;
 
+use crate::i18n::tr;
 use crate::options::{Options, VERSION};
 use js::{Bridge, Message, Reply};
 use serde_json::{Map, Value, json};
@@ -185,10 +186,11 @@ impl Host {
         match reply.as_deref().and_then(reply_parts) {
             Some((status, body, _)) if status < 400 => Ok(body),
             Some((status, body, _)) => {
-                let message = body["error"].as_str().unwrap_or("The kiosk could not complete this request.").into();
+                let reason = body["localizedError"].as_str().or_else(|| body["error"].as_str());
+                let message = tr(reason.unwrap_or("The kiosk could not complete this request.")).into();
                 Err(Refusal { status, message })
             }
-            None => Err(Refusal { status: 503, message: STARTING.into() }),
+            None => Err(Refusal { status: 503, message: tr(STARTING).into() }),
         }
     }
 
@@ -259,8 +261,11 @@ pub mod tests {
         let screen = |host: &Host| wait(host.display()).unwrap();
 
         assert_eq!(screen(&host)["view"]["screen"], "setup");
+        assert_eq!(screen(&host)["view"]["title"], tr("Set up Service Timer"));
         assert_eq!(get(&host, "auth/status")["setupRequired"], true);
-        assert_eq!(post(&host, "auth/setup", json!({ "username": "owner", "password": "short" })).unwrap_err().status, 400);
+        let refusal = post(&host, "auth/setup", json!({ "username": "owner", "password": "short" })).unwrap_err();
+        assert_eq!(refusal.status, 400);
+        assert!(refusal.message.contains(if crate::i18n::language() == "es" { "contraseña" } else { "password" }));
         post(&host, "auth/setup", json!({ "username": "owner", "password": "synthetic-password" })).unwrap();
         assert_eq!(screen(&host)["view"]["screen"], "signin");
         let url = post(&host, "pco/oauth/start", json!({})).unwrap()["url"].as_str().unwrap().to_owned();

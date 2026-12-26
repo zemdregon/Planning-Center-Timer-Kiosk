@@ -1,5 +1,6 @@
 //! The kiosk screen. Wording comes from the shared host, and the sizes match
 //! apple/Shared/KioskScreen.swift and the Android TV and Windows layouts.
+use crate::i18n::{self, tr};
 use crate::colors;
 use gtk::{gdk, glib, graphene, gsk, pango, prelude::*, subclass::prelude::*};
 use qrcodegen::{QrCode, QrCodeEcc};
@@ -78,16 +79,16 @@ fn picture(snapshot: Option<&Value>, age: Duration, starting: &str) -> Picture {
         cue: text("cue"),
         next: text("next"),
         symbols: s["symbols"].as_str().filter(|_| shows_symbols).unwrap_or_default().into(),
-        status: if age_ms > 2500.0 { format!("Reconnecting · {}s ago", age.as_secs()) } else { text("detail") },
+        status: if age_ms > 2500.0 { i18n::reconnecting(age.as_secs()) } else { text("detail") },
     }
 }
 
 impl Picture {
     /// For a screen reader.
     fn spoken(&self) -> String {
-        let clock = self.clock.as_ref().filter(|_| self.timing).map(|(clock, _)| format!("Countdown {clock}"));
-        let symbols = (!self.symbols.is_empty()).then(|| format!("Pairing symbols {}", self.symbols));
-        let code = self.codes.iter().chain(&self.small_codes).next().map(|_| "Code to scan in Service Timer".into());
+        let clock = self.clock.as_ref().filter(|_| self.timing).map(|(clock, _)| i18n::spoken_clock(clock));
+        let symbols = (!self.symbols.is_empty()).then(|| i18n::spoken_symbols(&self.symbols));
+        let code = self.codes.iter().chain(&self.small_codes).next().map(|_| tr("Code to scan in Service Timer").into());
         let lines = [Some(self.eyebrow.clone()), Some(self.title.clone()), clock, Some(self.message.clone()), Some(self.cue.clone()), Some(self.next.clone()),
             symbols, code, Some(self.status.clone())];
         lines.into_iter().flatten().filter(|line| !line.is_empty()).collect::<Vec<_>>().join(". ")
@@ -257,7 +258,7 @@ mod imp {
 
             let mut bottom = Vec::new();
             if !shown.symbols.is_empty() {
-                bottom.push(self.line("Match on phone", 3.0 * u, Weight::Normal, colors::TEXT, full, 1, 1.0));
+                bottom.push(self.line(tr("Match on phone"), 3.0 * u, Weight::Normal, colors::TEXT, full, 1, 1.0));
                 bottom.push(self.line(&shown.symbols, 5.0 * u, Weight::Normal, colors::TEXT, full, 1, 1.0));
             }
             let status = (!shown.status.is_empty()).then(|| self.line(&shown.status, 2.3 * u, Weight::Medium, muted, full, 1, 0.6));
@@ -329,7 +330,7 @@ glib::wrapper! {
 impl KioskScreen {
     pub fn new() -> Self {
         let screen: Self = glib::Object::builder().property("hexpand", true).property("vexpand", true).build();
-        screen.start_with("Starting…");
+        screen.start_with(tr("Starting…"));
         let weak = screen.downgrade();
         glib::timeout_add_local(Duration::from_millis(100), move || match weak.upgrade() {
             Some(screen) => {
@@ -373,7 +374,7 @@ mod tests {
         assert_eq!(at(&timer, 0).symbols, "🦊 🎩");
         let later = at(&timer, 10);
         assert_eq!(later.clock, Some(("00:55".into(), colors::WARNING)));
-        assert_eq!((later.symbols.as_str(), later.status.as_str()), ("", "Reconnecting · 10s ago"));
+        assert_eq!((later.symbols.as_str(), later.status.as_str()), ("", i18n::reconnecting(10).as_str()));
         let over = at(&timer, 70);
         assert_eq!((over.clock, over.message.as_str(), over.danger), (Some(("+00:05".into(), colors::DANGER)), "Overtime", true));
         assert!(at(&timer, 0).small_codes.is_empty());
@@ -381,7 +382,7 @@ mod tests {
         assert_eq!(at(&timer, 0).small_codes, ["servicetimer://pair"]);
         timer["hold"] = true.into();
         assert_eq!(at(&timer, 0).clock.unwrap().1, colors::DANGER);
-        assert!(at(&timer, 0).spoken().contains("Countdown 01:05"));
+        assert!(at(&timer, 0).spoken().contains(&i18n::spoken_clock("01:05")));
     }
 
     #[test]

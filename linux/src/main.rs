@@ -2,6 +2,7 @@
 //! phones connect to, in one program. See docs/DEVELOPMENT.md.
 mod colors;
 mod host;
+mod i18n;
 mod options;
 mod ui;
 
