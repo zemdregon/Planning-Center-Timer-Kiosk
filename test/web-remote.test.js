@@ -81,11 +81,45 @@ test('sample kiosk supports viewer, operator, review, loading and running withou
   const { groups } = (await operator('pco/plans')).data;
   const planIds = groups.flatMap(g => g.serviceTypes.flatMap(type => type.plans.map(plan => plan.id)));
   const imported = (await operator('pco/import', { planIds })).data;
-  assert.ok(imported.created.length);
-  const { id } = imported.created[0];
-  const plan = (await operator('timer/plan', { id })).data;
-  assert.ok(plan.planHash);
-  const loaded = await operator('timer', { action: 'load', revision: idle.revision, id, planHash: plan.planHash });
-  assert.equal(loaded.data.id, id);
-  assert.equal(loaded.data.deadline, null);
+  assert.equal(imported.created.length, 2);
+  const orders = [];
+  let { revision } = idle;
+  for (const { id } of imported.created) {
+    const plan = (await operator('timer/plan', { id })).data;
+    assert.ok(plan.planHash);
+    orders.push(plan.items);
+    const loaded = await operator('timer', { action: 'load', revision, id, planHash: plan.planHash });
+    assert.equal(loaded.data.id, id);
+    assert.equal(loaded.data.deadline, null);
+    assert.deepEqual(loaded.data.times, plan.times);
+    assert.ok(Date.parse(plan.times[0].startsAt) > Date.parse(initial.times[0].startsAt));
+    revision = loaded.data.revision;
+  }
+  assert.notDeepEqual(orders[0], orders[1]);
+  assert.ok(orders.flat().some(item => item.pre));
+  assert.ok(orders.flat().some(item => !item.seconds));
+});
+
+test('demo schedule starts shortly after launch and stays fixed through preview and automatic follow', async t => {
+  const before = Date.now();
+  const remote = await startRemote(await demoKiosk());
+  t.after(() => remote.close());
+  const operator = tab(remote.base);
+  await operator('auth/login', {});
+  const initial = (await operator('timer')).data;
+  assert.deepEqual(initial.items.slice(0, 2), [
+    { title: 'Welcome and announcements', seconds: 180 },
+    { title: 'Opening song', seconds: 240 },
+  ]);
+  const time = initial.times.find(entry => entry.id === initial.planTimeId);
+  const startsAt = Date.parse(time.startsAt);
+  assert.ok(startsAt >= before + 120000 && startsAt <= initial.now + 180000);
+  const review = (await operator('timer/plan', { id: initial.id })).data;
+  assert.equal(review.changed, false);
+  assert.deepEqual(review.times, initial.times);
+  const following = await operator('timer', { action: 'schedule', timeId: time.id, revision: initial.revision });
+  assert.equal(following.status, 200);
+  assert.equal(following.data.index, -1);
+  assert.equal(following.data.deadline, startsAt);
+  assert.ok(following.data.remaining > 0);
 });

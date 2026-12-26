@@ -9,7 +9,7 @@
   <script type="module" src="/panel.mjs"></script>
 </head>
 <body>
-  <a class="skip" href="#main">Skip to timer</a>
+  <a class="skip" href="#main">Skip to main content</a>
   <header>
     <div class="bar">
       <div class="brand">
@@ -38,7 +38,7 @@
           <input id="password" type="password" autocomplete="current-password" required>
         </div>
         <button id="enter" class="primary">Sign in</button>
-        <button id="watch" hidden>View as viewer</button>
+        <button id="watch" hidden>Watch as viewer</button>
       </form>
       <p id="login-error" role="alert" class="error"></p>
       <button id="reload" hidden>Try again</button>
@@ -46,7 +46,7 @@
 
     <div id="panel" hidden>
       <div id="notice" hidden>
-        <span id="message" role="alert"></span>
+        <div class="notice-body"><span id="message" role="alert"></span><div id="retry-time"></div></div>
         <button id="retry">Retry now</button>
         <button id="dismiss">Dismiss</button>
       </div>
@@ -67,7 +67,7 @@
             <section class="card" id="timer" aria-labelledby="title">
               <div class="meta"><span id="mode"></span><span id="position"></span></div>
               <h2 id="title"></h2>
-              <div id="clock" role="timer" aria-live="off"></div>
+              <div id="clock" role="timer" aria-live="off" tabindex="0"></div>
               <strong id="status"></strong>
               <p id="up-next"></p>
               <div id="playback">

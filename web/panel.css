@@ -77,7 +77,10 @@ main { padding-block: clamp(1rem, 3.5vw, 2.5rem) 3rem; }
 #signin { max-width: 26rem; margin: 8vh auto; }
 #login button { width: 100%; margin-top: 1rem; }
 #notice { position: sticky; top: .4rem; z-index: 1; background: var(--surface); padding: .65rem 1rem; border: 1px solid; border-radius: .85rem; color: var(--warning); margin-bottom: 1rem; }
-#message { flex: 1 1 16rem; }
+.notice-body { flex: 1 1 16rem; }
+#retry-time { color: var(--muted); font-size: .9rem; }
+#panel:has(#notice:not([hidden])) :focus { scroll-margin-top: 11rem; }
+#console[aria-busy="true"] button { cursor: progress; }
 .toolbar, .meta, #safety { justify-content: space-between; }
 .toolbar { margin-bottom: 1.4rem; gap: 1rem; }
 .toolbar > div:first-child { flex: 1 1 50%; }
@@ -98,6 +101,9 @@ main { padding-block: clamp(1rem, 3.5vw, 2.5rem) 3rem; }
   margin: .35rem auto;
 }
 #clock.long { font-size: 16cqi; }
+#clock.extra-long { font-size: 12cqi; }
+#clock:focus-visible { border-radius: .65rem; }
+#timer[data-tone="stale"] :is(#clock, #status) { color: var(--muted); }
 #timer[data-tone="warning"] :is(#clock, #status) { color: var(--warning); }
 #timer[data-tone="danger"] :is(#clock, #status) { color: var(--danger); }
 #status { color: var(--accent); }
@@ -135,6 +141,9 @@ table { border-collapse: collapse; font-variant-numeric: tabular-nums; width: 10
 caption { margin-block: .8rem; color: var(--muted); text-align: left; }
 td, th { text-align: end; padding: .55rem .25rem; border-bottom: 1px solid var(--stroke); }
 :is(th,td):first-child { text-align: start; }
+@media (max-height: 32rem) {
+  #notice { position: static; }
+}
 @media (max-width: 53rem) {
   #live { grid-template-columns: minmax(0, 1fr); }
   .bar { gap: .5rem; }

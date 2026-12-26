@@ -48,7 +48,10 @@ test('poll failures freeze the last snapshot, back off and recover without sendi
   const p = await panel(timer, ...delays.map(() => new Error()), started, new Error(), timer);
   assert.equal(p.states[0].phase, 'connecting');
   await p.next(1000);
+  let deadline = 1000;
   for (const delay of delays) {
+    deadline += delay;
+    assert.equal(p.state.retryAt, deadline);
     assert.equal(p.state.phase, 'offline');
     assert.equal(p.state.retrying, true);
     assert.equal(p.state.timer, timer);
@@ -59,11 +62,61 @@ test('poll failures freeze the last snapshot, back off and recover without sendi
   assert.equal(p.state.phase, 'online');
   assert.equal(p.state.timer, started);
   assert.equal(p.state.receivedAt, 46000);
+  assert.equal(p.state.retryAt, null);
   assert.equal(p.state.message, '');
   await p.next(1000);
   await p.next(1000);
   assert.equal(p.state.phase, 'online');
   assert.ok(p.calls.every(call => !call.body));
+});
+
+test('retry deadlines clear during a reconnect and manual retry replaces automatic backoff', async () => {
+  let fail;
+  const p = await panel(failure(0, 'remote_unavailable'), new Promise((_, reject) => { fail = reject; }), timer);
+  assert.match(p.state.message, /local remote.+new link/);
+  assert.equal(p.state.retryAt, 1000);
+  await p.next(1000);
+  assert.equal(p.state.phase, 'offline');
+  assert.equal(p.state.retrying, true);
+  assert.equal(p.state.retryAt, null);
+  fail(failure(502, 'kiosk_unavailable'));
+  await tick();
+  assert.match(p.state.message, /kiosk.+power and network/);
+  assert.equal(p.state.retryAt, 3000);
+  const retry = p.retry();
+  assert.equal(p.state.phase, 'connecting');
+  assert.equal(p.state.retryAt, null);
+  await retry;
+  assert.equal(p.state.phase, 'online');
+  assert.equal(p.state.message, '');
+  assert.equal(p.pending, 1);
+});
+
+test('both kinds of interrupted connection preserve unconfirmed commands without replay', async () => {
+  for (const code of ['remote_unavailable', 'kiosk_unavailable']) {
+    const p = await panel(timer, failure(code === 'remote_unavailable' ? 0 : 502, code), started);
+    assert.equal(await p.command({ action: 'load', id: 'morning' }), false);
+    assert.equal(p.state.phase, 'offline');
+    assert.equal(p.state.code, code);
+    assert.match(p.state.message, /did not confirm/);
+    await p.next(1000);
+    assert.equal(p.state.code, 'unconfirmed');
+    assert.equal(p.state.timer, started);
+    assert.equal(p.calls.filter(call => call.body).length, 1);
+  }
+});
+
+test('a kiosk-reported load failure refreshes the timer and keeps its explanation', async () => {
+  const error = failure(502, 'load_failed');
+  error.message = 'Check the Planning Center connection.';
+  const p = await panel(timer, error, started);
+  assert.equal(await p.command({ action: 'load', id: 'morning' }), false);
+  assert.equal(p.state.phase, 'online');
+  assert.equal(p.state.timer, started);
+  assert.equal(p.state.message, error.message);
+  assert.equal(p.state.code, 'load_failed');
+  assert.ok(!p.states.some(state => state.phase === 'offline'));
+  assert.deepEqual(p.calls.map(call => call.body?.action), [undefined, 'load', undefined]);
 });
 
 test('a late poll cannot overwrite a command, including while a tab resumes', async () => {
@@ -176,6 +229,7 @@ test('certificate changes stop automatic retries until an explicit reconnect', a
   const p = await panel(failure(502, 'certificate_changed'), timer);
   assert.equal(p.state.phase, 'offline');
   assert.equal(p.state.retrying, false);
+  assert.equal(p.state.retryAt, null);
   p.resume();
   assert.equal(p.pending, 0);
   await p.retry();
@@ -187,6 +241,7 @@ test('a malformed snapshot leaves the last good one frozen and controls locked',
     const p = await panel(timer, { ...timer, ...invalid });
     await p.next(1000);
     assert.equal(p.state.phase, 'offline');
+    assert.equal(p.state.code, 'invalid_timer');
     assert.equal(p.state.timer, timer);
     assert.equal(await p.command({ action: 'start' }), false);
   }

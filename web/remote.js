@@ -86,12 +86,15 @@ async function startRemote(kiosk) {
       if (url === '/api/state' && result.status === 200) {
         return json(200, { services: result.body.services.map(({ id, name, serviceId }) => ({ id, name, serviceId })) });
       }
+      if (url === '/api/timer' && body?.action === 'load' && result.status === 502) {
+        return json(502, { error: result.body.error, code: 'load_failed' });
+      }
       json(result.status, result.body);
     } catch (error) {
       if (error.code === 'certificate_changed') {
         return json(502, { code: error.code, error: 'Certificate does not match. Verify the kiosk address and fingerprint before restarting the remote.' });
       }
-      json(502, { error: 'Cannot reach the kiosk. Check its power and network connection.' });
+      json(502, { code: 'kiosk_unavailable', error: 'Cannot reach the kiosk. Check its power and network connection.' });
     } finally { clearTimeout(timeout); }
   });
   server.listen(0, '127.0.0.1');
