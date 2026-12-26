@@ -521,8 +521,8 @@ public class MainActivity extends Activity {
         DisplayTime time = new DisplayTime(hostMode, requested, sampledAt, SystemClock.elapsedRealtime());
         if (snapshot == null) {
             if (time.lost) {
-                show(title, "Connection lost");
-                show(message, "Reconnecting to kiosk…");
+                show(title, getString(R.string.connection_lost));
+                show(message, getString(R.string.reconnecting_kiosk));
                 show(clock, "--:--");
                 show(detail, "");
             }

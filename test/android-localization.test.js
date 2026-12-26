@@ -65,6 +65,7 @@ for (const module of ['app', 'tv', 'wear']) {
       } else {
         assert.doesNotMatch(text, /\b(?:setText|setHint|setContentTitle|setContentText|setContentDescription|input|button|control|label|sheet|setup)\(\s*"[A-Z]/, file);
         assert.doesNotMatch(text, /(?:\.text|\bstatus)\s*=\s*"[A-Z]/, file);
+        if (module === 'tv') assert.doesNotMatch(text, /\bshow\(\w+,\s*"[A-Z]/, file);
       }
     }
   });
@@ -86,7 +87,9 @@ test('Android TV selects the display language for both the host and external kio
   const tv = [...files(source('tv'))].filter(f => /\.(kt|java)$/.test(f)).map(read).join('\n');
   assert.match(tv, /globalThis\.TVNativeLanguage = \$language/);
   assert.match(tv, /setLanguage\(engine, app\)\s+engine\.evaluate<Any\?>\(app\.assets/);
-  assert.match(tv, /request\("snapshot", null, getString\(R\.string\.display_language\)\)/);
+  // Enrollment and snapshot requests carry a language and a cancellation check.
+  assert.match(tv, /request\("enroll",[^;]*?getString\(R\.string\.display_language\),\s*\(\) ->/);
+  assert.match(tv, /request\("snapshot", null,\s*getString\(R\.string\.display_language\),\s*\(\) ->[^;]*?DisplayResponse\.expired\(/);
   assert.match(tv, /setRequestProperty\("Accept-Language", language\)/);
 });
 
