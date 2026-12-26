@@ -172,6 +172,8 @@ journalctl -b -u service-timer-kiosk
 | No browser opens for sign-in | Install one, for example `sudo apt install chromium`, or sign in with a phone |
 | Planning Center asks for sign-in again | Someone disconnected it, or the kiosk was off for months. Sign in again |
 | An update stopped | `journalctl -u 'service-timer-update@*'`. The installed version keeps working |
+| The kiosk cannot load `config.json` or its administrator | Restore a valid settings file from a private backup, then restart the kiosk. A damaged file stays in place so you can repair it. |
+| The kiosk cannot load its identity | Restore the original certificate and key together in `/var/lib/kiosk/tls` as regular files owned by `kiosk`. Service Timer makes saved settings and key files private on startup. |
 
 To get the login screen back, and stop the kiosk:
 

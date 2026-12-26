@@ -8,8 +8,14 @@ const { cronFromTime, parseCron } = require('../tv-host/linux/cron');
 const empty = { admin: null, operators: [], services: [], nativeDisplays: [], organization: null, church: null, pco: { apiKey: null },
   tv: { autoOn: false, leadMinutes: 30 }, reboot: { cron: null }, update: { includePrereleases: false } };
 
-test('a missing or unreadable config starts a new kiosk', () => {
+test('a missing config or empty legacy administrator allows first setup', () => {
   for (const value of [undefined, null, 'junk', 7, [], { services: 'x', operators: {}, admin: { username: null, passwordHash: null } }]) assert.deepEqual(normalize(value), empty);
+});
+
+test('a partial administrator does not reset the kiosk to first setup', () => {
+  for (const admin of ['owner', [], { username: 'owner' }, { username: '', passwordHash: 'saved' }, { passwordHash: 'saved' }]) {
+    assert.throws(() => normalize({ admin }), /Restore the administrator/);
+  }
 });
 
 test('a config from an older kiosk keeps accounts, services, TVs and schedules', () => {
