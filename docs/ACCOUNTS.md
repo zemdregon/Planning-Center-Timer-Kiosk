@@ -120,6 +120,9 @@ An administrator does this from a phone or remote, or on the kiosk itself.
   a time, and saves the new refresh token before it uses the access token.
 - After 90 days without a refresh, someone must sign in again. A kiosk that is
   switched on refreshes by itself.
+- If a plan preview or load finds that the connection has expired, idle
+  screens prompt for sign-in. A loaded timer keeps running and its screen
+  stops showing **Connected**. Sign in again to check for plan changes.
 - **Disconnect** (`DELETE /api/pco/oauth`) revokes the tokens and deletes them.
 - An API key from an older setup works until someone signs in. The kiosk can
   read both a single token and an `app_id:secret` pair.

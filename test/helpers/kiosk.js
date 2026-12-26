@@ -76,12 +76,13 @@ function nativeCalls({ storage, identity, other }) {
 //   commands  { [name]: args => ({ ok, out, error }) } for the app's commands
 //   pcoBase   a mock Planning Center Services API; releases(url) mocks GitHub
 //   people    { [code]: identity claims }. Without it every code signs in.
+//   refreshReply()  optional [status, body] for a synthetic OAuth refresh
 //   now       the clock
 //   radio     the network cards, which a test may change at any time:
 //               addresses  [{ device, address, prefix }], up now
 //               bluetooth  whether the adapter works; `running` and `phone` follow
 //               uptime     milliseconds; a kiosk that sleeps moves it on
-function createKiosk({ config, device, commands = {}, pcoBase, releases, people, accessToken = 'synthetic-access', now = Date.now, radio } = {}) {
+function createKiosk({ config, device, commands = {}, pcoBase, releases, people, refreshReply, accessToken = 'synthetic-access', now = Date.now, radio } = {}) {
   const storage = new Map(config ? [['host.config', config]] : []);
   const identity = certificate();
   const ran = [], tokenRequests = [];
@@ -110,7 +111,7 @@ function createKiosk({ config, device, commands = {}, pcoBase, releases, people,
       tokenRequests.push({ path: url.slice(PCO.length), form });
       if (url.endsWith('/revoke')) return reply(200, {});
       const result = { access_token: accessToken, refresh_token: 'synthetic-refresh-' + tokenRequests.length, expires_in: 3600 };
-      if (form.grant_type === 'refresh_token') return reply(200, result);
+      if (form.grant_type === 'refresh_token') return reply(...(refreshReply?.() ?? [200, result]));
       const claims = people ? people[form.code] : { organization_name: 'Example Church' };
       return claims ? reply(200, { ...result, id_token: idToken(form.code_verifier, text => sha256(text).digest('base64url'), claims) })
         : reply(400, { error: 'invalid_grant' });
