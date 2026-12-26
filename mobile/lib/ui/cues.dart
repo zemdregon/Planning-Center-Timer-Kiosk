@@ -79,7 +79,9 @@ class _CueControls extends StatelessWidget {
             ),
           ),
           value: enabled,
-          onChanged: c.canSendProductionCommand && (enabled || configured)
+          onChanged:
+              c.canUseOperatorControls &&
+                  (enabled || (configured && c.canSendProductionCommand))
               ? c.enableCues
               : null,
         ),
@@ -185,7 +187,7 @@ class _CueListState extends State<_CueList> {
       final stale =
           settings.serviceId != c.timer?.data['id'] ||
           settings.revision != status?['revision'];
-      final edit = !stale && c.canAdminister && c.canSendProductionCommand;
+      final edit = !stale && c.canAdminister && c.canUseOperatorControls;
       final connection = settings.connection;
       final recent = jsonList(status?['recent']);
       return Column(
@@ -247,7 +249,10 @@ class _CueListState extends State<_CueList> {
                   ),
                   TextButton(
                     onPressed:
-                        edit && connection != null && c.timer?.held == false
+                        edit &&
+                            c.canSendProductionCommand &&
+                            connection != null &&
+                            c.timer?.held == false
                         ? () => _test(cue)
                         : null,
                     child: Text(context.tr('Send now')),

@@ -144,6 +144,12 @@ The [Mobile workflow](../.github/workflows/mobile.yml) runs the analyzer and tes
 
 Use **Production tools** for the grouped multi-kiosk dashboard, pre-service readiness checks, operator activity, service history, reminders, control layout, diagnostic export and companion preferences. Set each saved kiosk's custom name and group from the connection screen. The matching kiosk version adds administrator, operator and viewer accounts, schedule variance, exact countdowns, emergency hold, stage messages, revision-checked undo and plan-change detection. Review a plan before loading it or start an isolated rehearsal that leaves the live kiosk untouched. The idle kiosk screen shows a pairing QR code. On a kiosk that already has an administrator, a new phone still compares the five symbols after scanning it.
 
+### One controller at a time
+
+On a [kiosk with this option](../docs/ACCOUNTS.md), an administrator can turn on **Settings › One controller at a time**. Tap **Take control** before choosing a service or running the timer. The timer shows who has control, including in focus mode.
+
+Tap **Release control** to hand over to another operator, then have that operator tap **Take control**. Release before using Observer mode or locking the controls if someone else needs to run the timer. An administrator can also release another controller. Operators can put the service on emergency hold or switch off automatic cues even when someone else has control.
+
 ### ProPresenter cues
 
 After loading a service on a [kiosk with cue output](../docs/CUES-PLAN.md), open **ProPresenter cues** below the timer. The kiosk sends the cues, so you can close the app during a service.
@@ -151,7 +157,7 @@ After loading a service on a [kiosk with cue output](../docs/CUES-PLAN.md), open
 1. As an administrator, open **ProPresenter connection**. Save the private IPv4 address and port shown in ProPresenter’s network settings. Only use a trusted network because these messages travel unencrypted.
 2. Choose **Add cue**, a service item, a trigger and an action. Save a macro ID or stage message, or choose **Clear stage message**. After a plan change, **Edit cue** can match a missing item to a new one or remove the cue.
 3. During rehearsal, **Send now** asks for confirmation and runs that saved action once, even with automatic cues off. Emergency hold blocks this test.
-4. An operator or administrator can switch **Automatic cues** on or off directly on the timer, including in focus mode. Check the switch after loading a service or saving changes. Both turn it off. Viewers can see the next cue and recent results.
+4. An operator or administrator can switch **Automatic cues** on or off directly on the timer, including in focus mode. With **One controller at a time**, take control before enabling or testing cues. Check the switch after loading a service or saving changes. Both turn it off. Viewers can see the next cue and recent results.
 
 ### Notifications and companion apps
 

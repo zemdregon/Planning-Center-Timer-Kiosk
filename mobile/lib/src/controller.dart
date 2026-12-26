@@ -76,13 +76,15 @@ class TimerController extends ChangeNotifier {
   bool supportsProduction = false;
   bool get canOperate => role != 'viewer';
   bool get canAdminister => role == 'admin';
-  bool get canSendProductionCommand =>
+  bool get canUseOperatorControls =>
       canOperate &&
       !_restricted &&
       !busy &&
       !reconnecting &&
       _available &&
       page == Page.timer;
+  bool get canSendProductionCommand =>
+      canUseOperatorControls && timer?.needsControl != true;
   final Map<String, KioskOverview> overviews = {};
   Json? _lastSurface;
   DateTime? _lastSurfaceAt;
@@ -1094,6 +1096,9 @@ class TimerController extends ChangeNotifier {
       }
       return result.json;
     } on ApiException catch (e) {
+      if (stamp == _generation && e.code == 'control_required') {
+        _needsRevalidation = true;
+      }
       if (stamp == _generation &&
           supportsPcoSignIn &&
           e.code == 'unauthorized') {
@@ -1222,8 +1227,42 @@ class TimerController extends ChangeNotifier {
     }
   }
 
+  Future<void> changeControl(TimerControl reviewed, String action) async {
+    final current = timer?.control;
+    if (demoMode || !canUseOperatorControls || current == null) return;
+    if (current.revision != reviewed.revision) {
+      _notice('Timer control changed. Refresh and try again.');
+      return;
+    }
+    final allowed = switch (action) {
+      'enable' => canAdminister && !current.enabled,
+      'disable' => canAdminister && current.enabled,
+      'take' => current.enabled && current.holder == null,
+      'release' =>
+        current.enabled &&
+            current.holder != null &&
+            (canAdminister || current.mine),
+      _ => false,
+    };
+    if (!allowed) return;
+    await _action(() async {
+      // Refresh even on an ambiguous result. The control reply alone doesn't
+      // include any timer changes made by the previous holder.
+      _needsRevalidation = true;
+      await _request(
+        'timer/control',
+        body: {'action': action, 'revision': reviewed.revision},
+      );
+      _acceptTimer(await _request('timer'));
+    });
+  }
+
   Future<void> command(String name, [Json args = const {}]) async {
     if (_restricted || reconnecting) return;
+    if (timer?.needsControl == true && name != 'hold') {
+      _notice('Take control of the timer before making this change.');
+      return;
+    }
     if (timer?.held == true &&
         ![
           'releaseHold',
@@ -1267,6 +1306,7 @@ class TimerController extends ChangeNotifier {
         if (current == null ||
             current.index != original.index ||
             current.name != original.name ||
+            current.needsControl ||
             _restricted ||
             !_available) {
           return;
@@ -1433,7 +1473,7 @@ class TimerController extends ChangeNotifier {
   }
 
   Future<CueSettings?> _changeCues(String path, Json body) async {
-    if (!supportsCues || !canSendProductionCommand) return null;
+    if (!supportsCues || !canUseOperatorControls) return null;
     CueSettings? result;
     await _action(() async {
       result = CueSettings(await _request(path, body: body));
@@ -1446,7 +1486,9 @@ class TimerController extends ChangeNotifier {
 
   Future<CueSettings?> enableCues(bool enabled) async {
     final status = timer?.automation;
-    if (enabled && status?['configured'] != true) return null;
+    if (enabled && (!canSendProductionCommand || status?['configured'] != true)) {
+      return null;
+    }
     return _changeCues('cues/enabled', {
       'enabled': enabled,
       if (enabled) 'revision': status?['revision'],
@@ -1475,6 +1517,7 @@ class TimerController extends ChangeNotifier {
 
   Future<CueSettings?> testCue(CueSettings settings, String id) async {
     if (!canAdminister ||
+        !canSendProductionCommand ||
         timer?.held == true ||
         settings.serviceId != timer?.data['id']) {
       return null;
@@ -1637,7 +1680,7 @@ class TimerController extends ChangeNotifier {
   }
 
   Future<void> idle() async {
-    if (_restricted || reconnecting) return;
+    if (!canSendProductionCommand) return;
     await _action(() async {
       await _request(
         'deselect',

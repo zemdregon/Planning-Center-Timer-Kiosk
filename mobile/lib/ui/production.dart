@@ -671,6 +671,41 @@ Future<String?> _reviewPlan(BuildContext context, PlanPreview plan) =>
       ),
     );
 
+class _EmergencyHold extends StatelessWidget {
+  const _EmergencyHold(this.c, this.t);
+  final app.TimerController c;
+  final TimerSnapshot t;
+
+  @override
+  Widget build(BuildContext context) {
+    final allowed = t.held
+        ? c.canSendProductionCommand
+        : c.canUseOperatorControls;
+    return OutlinedButton.icon(
+      style: OutlinedButton.styleFrom(foregroundColor: context.rose),
+      onPressed: !allowed
+          ? null
+          : () async {
+              if (!t.held ||
+                  await _confirm(
+                    context,
+                    'Release emergency hold?',
+                    'Playback will remain paused until you start it.',
+                    action: 'Release',
+                  )) {
+                await c.command(t.held ? 'releaseHold' : 'hold');
+              }
+            },
+      icon: Icon(
+        t.held ? Icons.play_circle_outline : Icons.pause_circle_outline,
+      ),
+      label: Text(
+        context.tr(t.held ? 'Release emergency hold' : 'Emergency hold'),
+      ),
+    );
+  }
+}
+
 class _ProductionControls extends StatelessWidget {
   const _ProductionControls(this.c, this.t);
   final app.TimerController c;
@@ -740,28 +775,7 @@ class _ProductionControls extends StatelessWidget {
             ),
           ),
         if (c.canOperate) ...[
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(foregroundColor: context.rose),
-            onPressed: !allowed
-                ? null
-                : () async {
-                    if (!t.held ||
-                        await _confirm(
-                          context,
-                          'Release emergency hold?',
-                          'Playback will remain paused until you start it.',
-                          action: 'Release',
-                        )) {
-                      await c.command(t.held ? 'releaseHold' : 'hold');
-                    }
-                  },
-            icon: Icon(
-              t.held ? Icons.play_circle_outline : Icons.pause_circle_outline,
-            ),
-            label: Text(
-              context.tr(t.held ? 'Release emergency hold' : 'Emergency hold'),
-            ),
-          ),
+          if (t.control?.enabled != true) _EmergencyHold(c, t),
           Wrap(
             spacing: 8,
             runSpacing: 4,

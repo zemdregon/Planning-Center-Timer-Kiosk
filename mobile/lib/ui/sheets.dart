@@ -258,6 +258,7 @@ Future<void> _schedule(
 }
 
 Future<void> _services(BuildContext context, app.TimerController c) async {
+  if (c.timer?.needsControl == true) return;
   await c.refreshServices();
   while (c.page == app.Page.timer && c.message == null) {
     if (!context.mounted) return;
@@ -329,6 +330,36 @@ Future<void> _settings(BuildContext context, app.TimerController c) async {
     Builder(
       builder: (sheet) => Column(
         children: [
+          if (c.canAdminister && !c.demoMode && c.timer?.control != null)
+            ListenableBuilder(
+              listenable: c,
+              builder: (context, _) {
+                final control = c.timer?.control;
+                if (!c.canAdminister || control == null) {
+                  return const SizedBox();
+                }
+                return SwitchListTile(
+                  title: Text(context.tr('One controller at a time')),
+                  subtitle: Text(
+                    context.tr(
+                      'Operators must take control before running the timer.',
+                    ),
+                  ),
+                  value: control.enabled,
+                  onChanged: c.canUseOperatorControls
+                      ? (enabled) {
+                          Navigator.pop(sheet);
+                          unawaited(
+                            c.changeControl(
+                              control,
+                              enabled ? 'enable' : 'disable',
+                            ),
+                          );
+                        }
+                      : null,
+                );
+              },
+            ),
           for (final (id, title, icon) in [
             if (!context.restricted &&
                 !c.reconnecting &&
