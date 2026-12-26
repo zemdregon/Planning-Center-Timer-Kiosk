@@ -8,13 +8,31 @@ A kiosk accepts two kinds of account.
 | Planning Center account | Anyone in the church that the kiosk belongs to | What [an administrator chose for them](#what-each-person-can-do) |
 
 Setup always creates one kiosk administrator. It keeps working when Planning
-Center or the internet does not.
+Center or the internet does not. An administrator can add up to 100 more kiosk
+accounts. Administrators cannot remove themselves or change their own role.
 
 | Role | Can do |
 | --- | --- |
 | Viewer | See the timer, its history and the loaded plan |
 | Operator | Also run the timer, load services from Planning Center and show the pairing code |
 | Administrator | Everything, including accounts, displays, Planning Center and the kiosk's settings |
+
+Viewers read the loaded items from `GET /api/timer`. Their service list contains
+only the current service and is empty when idle. Checking Planning Center status,
+previewing plans and checking for changes require an operator or administrator.
+
+Only administrators can remove a saved service. Removing the loaded service
+ends its run and keeps its history. Release an emergency hold first.
+
+## Kiosk passwords and sessions
+
+New passwords need at least eight characters and can use up to 72 bytes in UTF-8.
+Every role can sign out on one device without signing out the others. Sessions
+end after 24 hours or when the kiosk restarts.
+
+Removing a kiosk account or changing its role or password ends its sessions.
+When the first administrator changes their own password, the kiosk signs that
+device back in. A Planning Center account with the same name stays separate.
 
 ## Pairing
 
@@ -52,7 +70,8 @@ stores that church's id. From then on:
 
 - People from another church cannot sign in, even with a pairing code.
 - Connecting again with an account from another church is refused.
-- **Disconnect** clears the church, forgets its people and ends every Planning Center session.
+- **Disconnect** clears the church, forgets its people, cancels pending sign-ins
+  and ends every Planning Center session. Kiosk accounts stay signed in.
 
 A kiosk that was connected before this existed must be connected once more
 before people can use their Planning Center accounts.
@@ -64,12 +83,13 @@ Planning Center. An administrator gives each of them a role from the table above
 **No access**. **New people** says what somebody new can do before anyone has chosen.
 
 - New people are operators unless this is changed. Nobody can be made an
-  administrator that way. The person who connected the kiosk is one.
+  administrator that way. Connecting the kiosk makes that person an administrator
+  immediately, even if already signed in. An individually assigned role takes
+  precedence when reconnecting.
 - With **No access** for new people, they try to sign in once, and then an
   administrator finds them in the list and lets them in.
 - A change applies at once, also to people who are signed in. With **No access**
   they are signed out.
-- Administrators cannot change their own access, so they cannot lock themselves out.
 - The kiosk keeps the name and Planning Center id of up to 500 people, and nothing
   else about them.
 
@@ -91,7 +111,8 @@ An administrator does this from a phone or remote, or on the kiosk itself.
 2. The app listens on its own `127.0.0.1:3001` and opens the address in the system
    browser.
 3. `POST /api/pco/oauth/finish` with `{ code, state }`, from the same account and
-   within ten minutes. The kiosk trades the code for tokens itself.
+   within ten minutes. The kiosk identifies a Planning Center account by its
+   person ID, even if the name changes. The kiosk trades the code for tokens itself.
 
 - The Planning Center app is a public one, so there is no client secret. The code is
   useless without the kiosk's verifier.
