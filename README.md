@@ -96,6 +96,11 @@ signing in, pairing and connecting a TV.
 | `GET`, `POST` | `/api/operators`, `/api/displays` | Accounts, and TVs that follow this kiosk |
 | `GET` | `/api/tv/status` | TV power, where the kiosk can read it |
 
+When clearing the screen or removing a saved service, send the `timerRevision`
+from `GET /api/state` as `revision` in the request body. If the timer has
+changed, the kiosk returns HTTP 409. Refresh and confirm the action again.
+Older clients can still omit the field.
+
 Only on Linux:
 
 | Method | Path | Purpose |

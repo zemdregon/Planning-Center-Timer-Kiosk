@@ -297,10 +297,11 @@ function mountPlanningCenter(api, host) {
 
 // unload(service, actor) takes the service off the screens first. It returns
 // false while an emergency hold protects the running timer.
-function mountServices(api, { services, unload }) {
+function mountServices(api, { services, unload, staleTimer }) {
   api.post('/api/services/remove', guard((req, res) => {
     const service = services.list().find(item => item.id === req.body?.id);
     if (!service) return res.status(404).json({ error: 'Service not found.' });
+    if (staleTimer(req, res)) return;
     if (!unload(service, req.actor)) return res.status(409).json({ error: 'Release the emergency hold first.', code: 'held' });
     services.save(services.list().filter(item => item !== service));
     res.json({ ok: true });

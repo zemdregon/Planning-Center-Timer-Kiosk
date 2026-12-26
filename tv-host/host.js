@@ -70,7 +70,14 @@ function createHost({ store, credentials, tokens, randomToken, challenge, equal,
     pcoApiKey: host.credential, connectionVersion: setup.connectionVersion, connected, activate() {} });
   mountAuth(api, host);
   mountOperators(api, host);
-  mountServices(api, { ...host, unload: (service, actor) => timer.activeId() !== service.id || timer.close(actor, 'deleted') });
+  // Older clients omit the revision. New confirmations carry the version
+  // the operator was looking at, even across a slow import or a restart.
+  function staleTimer(req, res) {
+    if (req.body?.revision === undefined || req.body.revision === timer.revision()) return false;
+    res.status(409).json({ error: 'The timer changed. Refresh and retry.' });
+    return true;
+  }
+  mountServices(api, { ...host, staleTimer, unload: (service, actor) => timer.activeId() !== service.id || timer.close(actor, 'deleted') });
   let addresses = [], displays;
   // Without its own screen, a Linux kiosk counts the TVs that follow it.
   function connected() { return !linux?.headless || displays.connected(); }
@@ -105,13 +112,14 @@ function createHost({ store, credentials, tokens, randomToken, challenge, equal,
   api.post('/api/pairing/finish', pairing.finish);
   api.post('/api/pairing/showqr', (req, res) => { pairing.showQr(); res.json({ ok: true, ttl: 60000 }); });
   api.get('/api/state', (req, res) => res.json({ services: config.services, adminConfigured: !!config.admin,
-    activeServiceId: timer.active() ? timer.activeId() : null, kiosk: { connected: connected() }, capabilities, ...device?.state() }));
+    activeServiceId: timer.active() ? timer.activeId() : null, timerRevision: timer.revision(),
+    kiosk: { connected: connected() }, capabilities, ...device?.state() }));
   api.get('/api/health', (req, res) => res.json({ ok: true, kiosk: { connected: connected() } }));
   api.get('/api/tv/status', (req, res) => res.json({ supported: true, connected: true, power: 'on' }));
   const device = linux?.mount(api, { config: () => config, save: changes => save({ ...config, ...changes }),
     credential: host.credential, claimed: () => !!config.admin });
   api.post('/api/deselect', (req, res) => {
-    if (req.body?.revision && req.body.revision !== timer.revision()) return res.status(409).json({ error: 'The timer changed. Refresh and retry.' });
+    if (staleTimer(req, res)) return;
     if (!timer.close(req.actor)) return res.status(409).json({ error: 'Release emergency hold first.', code: 'held' });
     res.json({ ok: true });
   });
