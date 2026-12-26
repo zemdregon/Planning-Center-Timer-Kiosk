@@ -586,7 +586,7 @@ Future<void> _followLocator(
     final result = await c.verifyPairingLocator(locator);
     if (context.mounted && result != null) {
       if (c.saved.containsKey(result.id)) {
-        await c.select(result);
+        await c.select(result, automatic: true);
       } else {
         await _pair(context, c, result, scanned: true);
       }
