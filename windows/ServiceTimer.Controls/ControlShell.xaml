@@ -22,6 +22,11 @@
                     <FontIcon Glyph="&#xE787;" />
                 </NavigationViewItem.Icon>
             </NavigationViewItem>
+            <NavigationViewItem x:Name="PresenterItem" Content="ProPresenter cues" Tag="presenter" Visibility="Collapsed">
+                <NavigationViewItem.Icon>
+                    <FontIcon Glyph="&#xE7F4;" />
+                </NavigationViewItem.Icon>
+            </NavigationViewItem>
             <NavigationViewItem x:Name="PlanningCenterItem" Content="Planning Center" Tag="planning-center">
                 <NavigationViewItem.Icon>
                     <FontIcon Glyph="&#xE753;" />

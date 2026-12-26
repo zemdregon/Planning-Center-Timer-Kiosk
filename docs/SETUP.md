@@ -45,10 +45,13 @@ sudo apt install ./service-timer_*.deb
 | --- | --- |
 | `KIOSK_PANEL_PORT=443` | Also answer on this port. The kiosk always answers on 8443. An update from an older kiosk keeps its port by itself |
 | `KIOSK_SETUP=hotspot` | How a phone gives the kiosk its Wi-Fi: `auto`, `bluetooth`, `hotspot` or `off`. See [below](#give-the-kiosk-a-network) |
-| `KIOSK_VERSION=2026.8.5` | Install this release and not the newest |
+| `KIOSK_VERSION=2026.12.2500` | Install this release if available |
 | `KIOSK_STAGE_IMAGE=1` | Prepare a disk image. See [below](#prepare-a-disk-image) |
 
 Put the option before `bash`, for example `sudo KIOSK_PANEL_PORT=443 bash install.sh`.
+Before it installs anything, the installer checks the download against the
+release's checksum and checks the package name, version and architecture.
+
 The choices are kept in `/etc/default/service-timer`:
 
 | Variable | Default | Purpose |
@@ -87,6 +90,66 @@ On the phone, tap **Choose service**. On the kiosk, press Escape or move the
 mouse, then open **Settings › Services**. A loaded service keeps running without
 internet. Phones still need the local network.
 
+### Turn the TV on before a service
+
+With HDMI-CEC, open **Settings › This computer › TV over HDMI** and turn on
+**Turn the TV on before a service**. Choose 0 to 600 minutes before the next
+service or rehearsal. Zero means at the start.
+
+The kiosk checks saved plans in Planning Center every five minutes. Adding or
+removing a plan takes effect on the next check of the clock, usually within
+30 seconds. If the TV command fails, the kiosk tries again until one minute
+after the start. Each distinct start time gets one successful command.
+
+### Schedule a restart
+
+On a dedicated kiosk, go to **Settings › This computer › Restart schedule**.
+Use `04:00` for a daily restart at 4 am local time, or enter a five-field cron
+schedule. Leave it blank to disable restarts. The schedule works even while
+the kiosk is waiting for Planning Center.
+
+If the day of the month or the weekday starts with a wildcard, both fields
+must match. For example, `0 6 */2 * MON` restarts at 6 am on Mondays with an
+odd date. With two explicit fields, either matches. For example,
+`0 6 1 * MON` restarts on the first of each month and every Monday.
+
+### Change settings from a paired app
+
+An administrator can send a JSON object to `POST /api/settings` with just the
+fields to change. Use JSON booleans for `tvAutoOn` and `updatePrereleases`,
+a whole number of minutes for `tvLeadMinutes`, and a time or cron string for
+`rebootCron`. Send `null` for `rebootCron` to disable restarts. An invalid
+value returns HTTP 400 and leaves all settings unchanged.
+
+## Optional single controller
+
+In **Settings › Accounts**, enable **One controller at a time**. **Timer**
+and **Services** show who has control even before a service is loaded.
+Choose **Take control** to load or run a service. Choose **Release control**
+to hand it over. If another device still holds control, the kiosk asks for
+confirmation before releasing it. Taking control is a separate step.
+
+Keep Settings open while controlling the timer from the kiosk. Closing
+Settings stops timer polling. See [One controller at a time](ACCOUNTS.md#one-controller-at-a-time)
+for the timeout and the emergency controls that remain available.
+
+## Optional ProPresenter cues
+
+1. Open **Settings › ProPresenter** and choose **Set up…**. Enter the private
+   IPv4 address and port from ProPresenter's network settings. Use a trusted
+   network because these messages travel without encryption.
+2. With a service loaded, choose **Add cue…**. Pick an item and when to act.
+   Choose a macro, a stage message or a ProPresenter timer. For **Start timer**
+   or **Stop timer**, enter the timer ID from ProPresenter. These actions leave
+   the kiosk countdown alone. Unmatched cues stay available for editing.
+3. During rehearsal, choose **Send now…** to test a saved cue. Confirming runs
+   the action immediately, even when automatic cues are off.
+4. Choose **Turn on** for the current service. The **Timer** page also shows the
+   next timed cue, reports problems and lets you **Turn off** automatic cues.
+   After editing settings or loading a service, turn them on again when ready.
+
+See [ProPresenter cues](CUES-PLAN.md) for timing and emergency hold behavior.
+
 ## Move an older kiosk to this version
 
 Releases up to 2026.8.5-beta.2 used a web server and a Chromium window. To move, install
@@ -96,6 +159,8 @@ stops before it changes anything.
 
 - Accounts, saved services, the Planning Center sign-in, paired phones and TVs
   all stay. The certificate moves to the new app, so no phone has to pair again.
+  If the installer reports an incomplete certificate or key, restore the original
+  pair in the folder it names and run the installer again.
 - The kiosk still answers on its old port, and now also on 8443.
 - The web panel is gone. Use the kiosk's own **Settings**, a phone, or the
   remote control app for Windows or Mac.
@@ -141,6 +206,11 @@ nothing: set up the Wi-Fi there, or use a cable. To choose Bluetooth or the
 hotspot only, or neither, change `SERVICE_TIMER_SETUP` in
 `/etc/default/service-timer` to `bluetooth`, `hotspot` or `off`.
 
+On a kiosk without its own screen, the timer and TV status show a connected
+screen only while at least one [following TV](TV.md#follow-another-kiosk) has
+checked in within the last ten seconds. The countdown keeps running while
+the TVs sleep. HDMI power status is separate.
+
 ## Prepare a disk image
 
 On a fresh system, run the installer with `KIOSK_STAGE_IMAGE=1`. It installs
@@ -167,6 +237,8 @@ journalctl -b -u service-timer-kiosk
 | No browser opens for sign-in | Install one, for example `sudo apt install chromium`, or sign in with a phone |
 | Planning Center asks for sign-in again | Someone disconnected it, or the kiosk was off for months. Sign in again |
 | An update stopped | `journalctl -u 'service-timer-update@*'`. The installed version keeps working |
+| The kiosk cannot load `config.json` or its administrator | Restore a valid settings file from a private backup, then restart the kiosk. A damaged file stays in place so you can repair it. |
+| The kiosk cannot load its identity | Restore the original certificate and key together in `/var/lib/kiosk/tls` as regular files owned by `kiosk`. Service Timer makes saved settings and key files private on startup. |
 
 To get the login screen back, and stop the kiosk:
 

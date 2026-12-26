@@ -31,6 +31,8 @@ struct KioskScreen: View {
     let danger = over || snapshot?.hold == true
     let warning = timing && remaining <= (snapshot?.warning ?? 60) * 1000
     let clock = timing ? countdown(remaining) : "--:--"
+    let freshRows = (snapshot?.qr?.ttl ?? 0) > age * 1000
+    let showCode = showsCode && (snapshot?.locator != nil || freshRows)
 
     VStack(spacing: 1.7 * u) {
       Text([badge, view.eyebrow].filter { !$0.isEmpty }.joined(separator: " · "))
@@ -38,14 +40,16 @@ struct KioskScreen: View {
       Text(view.title).font(.system(size: 6 * u, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.6)
         .accessibilityAddTraits(.isHeader)
       Group {
-        if view.qr == "large" {
+        if showCode, view.qr == "large" {
           code.aspectRatio(1, contentMode: .fit).frame(maxWidth: 44 * u, maxHeight: 44 * u)
         } else if timing || view.screen == "ready" {
           Text(clock)
             .font(.system(size: (clock.count > 6 ? 21 : 26) * u, weight: .heavy).monospacedDigit())
             .lineLimit(1).minimumScaleFactor(0.4)
-            .foregroundStyle(!timing ? KioskColors.stroke : danger ? KioskColors.danger : warning ? KioskColors.warning : KioskColors.accent)
-            .accessibilityLabel(timing ? "Countdown \(clock)" : "No countdown")
+            .foregroundStyle(!timing ? KioskColors.muted : danger ? KioskColors.danger : warning ? KioskColors.warning : KioskColors.accent)
+            .accessibilityLabel(timing ? (over ? "Overtime" : "Countdown") : "No countdown")
+            .accessibilityValue(timing ? spokenDuration(remaining) : "")
+            .accessibilityAddTraits(.updatesFrequently)
         }
       }.frame(maxWidth: .infinity, maxHeight: .infinity)
       line(over && !view.overtime.isEmpty ? view.overtime : view.message, 3.3 * u, .semibold, danger ? KioskColors.danger : KioskColors.muted, 2)
@@ -56,7 +60,8 @@ struct KioskScreen: View {
           Text("Match on phone").font(.system(size: 3 * u))
           Text(symbols).font(.system(size: 5 * u)).accessibilityLabel("Pairing symbols \(symbols)")
         }
-        if showsCode, view.qr == "small" || snapshot?.qr.map({ $0.ttl > age * 1000 }) == true && view.qr != "large" {
+        // Older external kiosks send rows without a QR size.
+        if showCode, view.qr != "large", view.qr == "small" || freshRows {
           code.frame(width: 14 * u, height: 14 * u)
         }
         // No width limit here: it would push the code away from the centre.

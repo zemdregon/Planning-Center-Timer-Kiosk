@@ -17,6 +17,7 @@ import 'src/platform.dart';
 part 'ui/design.dart';
 part 'ui/connect.dart';
 part 'ui/console.dart';
+part 'ui/cues.dart';
 part 'ui/sheets.dart';
 part 'ui/preferences.dart';
 part 'ui/localization.dart';
@@ -223,11 +224,13 @@ class _Session extends InheritedWidget {
 extension _SessionAccess on BuildContext {
   _Session get session => dependOnInheritedWidgetOfExactType<_Session>()!;
   OperatorSettings get prefs => session.settings;
-  bool get restricted =>
+  bool get readOnly =>
       prefs.observerMode ||
       prefs.controlsLocked ||
       !session.controller.canOperate ||
       session.controller.timer?.held == true;
+  bool get restricted =>
+      readOnly || session.controller.timer?.needsControl == true;
 }
 
 KeyEventResult _handleProductionShortcut(
@@ -237,7 +240,7 @@ KeyEventResult _handleProductionShortcut(
 ) {
   if (event is! KeyDownEvent ||
       ModalRoute.of(context)?.isCurrent == false ||
-      !c.canSendProductionCommand ||
+      !c.canUseOperatorControls ||
       c.timer == null) {
     return KeyEventResult.ignored;
   }
@@ -251,7 +254,7 @@ KeyEventResult _handleProductionShortcut(
     unawaited(c.command('hold'));
     return KeyEventResult.handled;
   }
-  if (timer.held) return KeyEventResult.ignored;
+  if (timer.held || timer.needsControl) return KeyEventResult.ignored;
   if ([
     LogicalKeyboardKey.space,
     LogicalKeyboardKey.mediaPlayPause,

@@ -10,6 +10,21 @@ can work in two ways:
 Press OK or Select once to show **Settings**, and again to open it. To build the
 apps, see [DEVELOPMENT.md](DEVELOPMENT.md).
 
+On Apple TV, VoiceOver reads the timer in hours, minutes and seconds and
+distinguishes a countdown from overtime.
+
+## Try the Apple TV demo
+
+Choose **Try demo without an account** on the setup screen or in **Settings**
+while idle. Use the remote to play the sample service, skip to the next item,
+switch timing modes and practise holds and cues. The remote works offline.
+
+To share control, put a phone on the same network and choose **Pair demo phone**.
+Scan the code in Service Timer and create a temporary administrator. The phone
+can also import and load the sample rehearsal. If the phone clears the timer
+or removes the current plan, choose **Load sample** on the TV to start again.
+**Exit demo** discards the temporary account, plans and history.
+
 ## Use the TV as a kiosk
 
 1. Connect the TV and the phone to the same network. The TV uses its own network
@@ -27,6 +42,7 @@ history and accounts work as on every other kiosk.
 
 - **Leave the Apple TV app on the screen during a service.** It answers phones only
   while it is open. The Android TV app keeps answering in the background.
+  It accepts TLS 1.2 connections and supports TLS 1.3 when the device offers it.
 - Apple TV keeps the timer's files in a cache that tvOS may empty when storage is
   low. Accounts and the Planning Center sign-in are in the keychain and stay.
 
@@ -40,12 +56,20 @@ history and accounts work as on every other kiosk.
 3. Enter the address and the fingerprint, or choose **Find servers** to find the
    address. Then enter the code and choose **Connect**. The TV checks the
    certificate before it sends the code.
-4. Use a phone with the kiosk as usual. The TV also shows the code and the symbols
-   for pairing.
+4. After setup, the TV also shows the code and five symbols for pairing phones.
+   Only the kiosk's own screen shows the code for creating the first administrator
+   or setting up its network.
 
 The TV shows the current item and countdown, the next item, holds, overtime and
 stage cues. If it hears nothing from the kiosk for about ten seconds, it hides the
-countdown and says that the connection is lost.
+countdown and says that the connection is lost. This also happens if the saved
+kiosk is offline when Apple TV or Android TV starts. Both keep trying to
+reconnect and show the service again when the kiosk responds.
+
+Apple TV hides the pairing code when it expires. If the kiosk rejects a saved
+pairing, Apple TV returns to **Connect your TV**. Use a new setup code or
+choose **Use TV as kiosk**.
+
 
 A TV that follows a kiosk can only show the timer. It cannot control it, and it
 cannot read accounts, history or the Planning Center sign-in. The kiosk stores

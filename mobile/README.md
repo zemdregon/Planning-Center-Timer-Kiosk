@@ -8,6 +8,7 @@ Use `tool/build-release.sh` for device builds. It installs locked dependencies a
 
 - Use Flutter 3.50.1 (Dart 3.14), JDK 17, Android SDK 37, and Xcode for iOS. Dependencies are pinned in `pubspec.lock`.
 - Android supports API 26 and later; the target SDK is 36. iOS supports iOS 15 and later.
+- Run `android/test.sh` from this directory for the native Java unit tests. They need only JDK 17 or later.
 - From this directory run:
 
 ```sh
@@ -89,9 +90,9 @@ A computer that is only a kiosk offers this when it has no network. The rules an
 - **Without a screen:** tap **Set up a kiosk without a screen** next to the kiosk. A new kiosk accepts this for 15 minutes after it starts. For a kiosk with an administrator, the app asks for that account first, and only on a phone that has used the kiosk before.
 - **A paired kiosk that does not answer:** tap it in the list to scan its code or to find it nearby.
 
-`BluetoothBridge.swift` and `BluetoothBridge.kt` carry bytes to and from the kiosk and decide nothing. `lib/src/bluetooth.dart` opens a listener on `127.0.0.1` and passes its bytes through, so the ordinary pinned TLS client in `api.dart` does the rest. That address is never saved. `lib/src/network_setup.dart` has the flow. When the phone can reach the kiosk on its network, the app closes Bluetooth.
+`BluetoothBridge.swift` and `BluetoothBridge.kt` carry bytes to and from the kiosk and decide nothing. `lib/src/bluetooth.dart` opens a listener on `127.0.0.1` and passes its bytes through, so the ordinary pinned TLS client in `api.dart` does the rest. That address is never saved. `lib/src/network_setup.dart` has the flow. When the phone can reach the kiosk on its network, the app closes Bluetooth. If a Bluetooth transfer fails or notifications stop on iPhone, the app drops that connection and tries to reconnect on the next request.
 
-The phone asks for Bluetooth permission at the first use. Android 11 and older ask for the location instead, because they allow no Bluetooth search without it. The app never reads the location. Bluetooth hardware is optional. The app does not log or save Wi-Fi passwords or the tokens in a code.
+If Android cannot start a Bluetooth connection, the phone reports the failure immediately so you can retry. The phone asks for Bluetooth permission at the first use. Android 11 and older ask for the location instead, because they allow no Bluetooth search without it. The app never reads the location. Bluetooth hardware is optional. The app does not log or save Wi-Fi passwords or the tokens in a code.
 
 The tests cover the bridge with a fake radio and real TLS, and every step with fake kiosks. `tool/computer_contract_test.dart` runs each way against the real kiosk code, with stand-ins for its radios. The two native bridges can only be compiled on a runner. Test them with a phone and a Linux kiosk before a release.
 
@@ -147,7 +148,37 @@ The [Mobile workflow](../.github/workflows/mobile.yml) runs the analyzer and tes
 
 Use **Production tools** for the grouped multi-kiosk dashboard, pre-service readiness checks, operator activity, service history, reminders, control layout, diagnostic export and companion preferences. Set each saved kiosk's custom name and group from the connection screen. The matching kiosk version adds administrator, operator and viewer accounts, schedule variance, exact countdowns, emergency hold, stage messages, revision-checked undo and plan-change detection. Review a plan before loading it or start an isolated rehearsal that leaves the live kiosk untouched. The idle kiosk screen shows a pairing QR code. On a kiosk that already has an administrator, a new phone still compares the five symbols after scanning it.
 
+### One controller at a time
+
+On a [kiosk with this option](../docs/ACCOUNTS.md), an administrator can turn on **Settings › One controller at a time**. Tap **Take control** before choosing a service or running the timer. The timer shows who has control, including in focus mode.
+
+Tap **Release control** to hand over to another operator, then have that operator tap **Take control**. Release before using Observer mode or locking the controls if someone else needs to run the timer. An administrator can also release another controller. Operators can put the service on emergency hold or switch off automatic cues even when someone else has control.
+
+### ProPresenter cues
+
+After loading a service on a [kiosk with cue output](../docs/CUES-PLAN.md), open **ProPresenter cues** below the timer. The kiosk sends the cues, so you can close the app during a service.
+
+1. As an administrator, open **ProPresenter connection**. Save the private IPv4 address and port shown in ProPresenter’s network settings. Only use a trusted network because these messages travel unencrypted.
+2. Choose **Add cue**, a service item, a trigger and an action. To start or stop a timer in ProPresenter, choose **Start timer** or **Stop timer** and enter its **Timer ID**. You can also run a macro by ID, show a stage message or clear it. After a plan change, **Edit cue** can match a missing item to a new one or remove the cue.
+3. During rehearsal, **Send now** asks for confirmation and runs that saved action once, even with automatic cues off. Emergency hold blocks this test.
+4. An operator or administrator can switch **Automatic cues** on or off directly on the timer, including in focus mode. With **One controller at a time**, take control before enabling or testing cues. Check the switch after loading a service or saving changes. Both turn it off. Viewers can see the next cue and recent results.
+
+### Notifications and companion apps
+
+On iPhone, the widget and Live Activity use the same paused time as the phone, including hours and a plus sign for overtime. The widget keeps the timer value available to VoiceOver. The Dynamic Island icon identifies a running timer, a pause or an emergency hold for VoiceOver.
+
+Wear OS waits up to five seconds for a command reply. New countdown snapshots
+from the same kiosk keep the buttons disabled while a command is pending.
+Update both apps to match each reply to its command. If no reply arrives,
+check the phone before trying again.
+
+Android checks the saved reminder when an alarm arrives. Canceling a reminder
+silences a queued alarm. Moving the reminder to a later time keeps the new
+schedule even if the phone has already queued the earlier alarm.
+
 Phone notifications and companion apps require explicit enablement. The watch receives the last verified countdown from its paired phone through WatchConnectivity or Wear OS Data Layer. Its Start/Pause and Back/Next commands require a reachable, active and unlocked phone with a fresh matching timer snapshot and operator privileges. Lock-screen countdowns display the most recent synchronization time and estimate the remaining time locally in the background. The app refreshes when foregrounded. Android reminders are inexact wakeup alarms and are restored after reboot. iOS uses local notifications. Delivery follows operating-system notification settings.
+
+Wear OS, Android TV, and paused Android widgets and notifications round the countdown like the phone console. They show `00:01` through the last fraction of a second and `+00:01` after one full second of overtime.
 
 Build the phone and Wear OS bundles from the mobile directory:
 

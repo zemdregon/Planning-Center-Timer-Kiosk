@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const { randomUUID } = require('node:crypto');
 const pco = require('./pco');
+const { mountCues } = require('./cue-controller');
 const journal = require('./timer-history');
 
 // The published start anchors the first in-service item.
@@ -25,7 +26,10 @@ function planClock(state, timeId) {
 // Automatic following remains available independently of manually advancing
 // with planned item deadlines.
 function scheduled(state, now) {
-  if (!state.schedule) return state;
+  if (!state.schedule) {
+    // The saved remaining time is frozen only while paused or on hold.
+    return state.deadline == null ? state : { ...state, remaining: state.deadline - now };
+  }
   const clock = planClock(state, state.schedule);
   if (!clock) return state;
   const { items, starts } = clock;
@@ -73,6 +77,9 @@ function changeTimingMode(state, mode, timeId, now) {
   const slot = state.itemSlots?.[state.index] ?? state.index;
   const next = { ...state, timingMode: mode, preferredTimingMode: mode,
     schedule: null, starts: null };
+  // Only an active, schedule-aligned item needs a new duration. Preserve
+  // manual overrides and the countdown before the first item.
+  if (mode === 'duration' && (state.timingMode !== 'schedule' || state.index < 0)) return next;
   if (clock) {
     next.items = clock.items;
     next.itemSlots = clock.itemSlots;
@@ -138,13 +145,9 @@ function transition(state, { action, index, seconds, showNext, timeId, mode }, n
       break;
     case 'timingMode':
       return changeTimingMode(state, mode, timeId, now);
-    case 'schedule': {
-      const time = state.times.find(t => t.id === timeId);
-      if (!time || !state.order || !Number.isFinite(Date.parse(time.startsAt))) break;
-      const view = scheduled({ ...state, schedule: timeId }, now);
-      if (view.starts?.length && view.items.some(item => item.seconds)) return { schedule: timeId, planTimeId: timeId, timingMode: 'schedule', preferredTimingMode: 'schedule' };
-      break;
-    }
+    case 'schedule':
+      if (!timeId || !planClock(state, timeId)) break;
+      return { schedule: timeId, planTimeId: timeId, timingMode: 'schedule', preferredTimingMode: 'schedule' };
   }
   return null;
 }
@@ -168,14 +171,32 @@ function variance(state, now) {
   const view = scheduled(state, now);
   const remaining = view.deadline == null ? view.remaining : view.deadline - now;
   const future = view.items?.slice(Math.max(0, view.index + 1)).reduce((sum, item) => sum + (item.post ? 0 : (item.seconds || 0) * 1000), 0) || 0;
-  const predictedFinishAt = view.items?.[view.index]?.post ? Math.max(expectedFinishAt, now) : now + Math.max(0, remaining || 0) + future;
+  // Once automatic playback reaches walk-out music the service has already
+  // finished on the scheduled boundary, even if the music itself runs over.
+  const predictedFinishAt = view.items?.[view.index]?.post
+    ? (view.schedule ? expectedFinishAt : Math.max(expectedFinishAt, now))
+    : now + Math.max(0, remaining || 0) + future;
   return { timeId: time.id, expectedStartAt, expectedFinishAt, predictedFinishAt,
     varianceMs: predictedFinishAt - expectedFinishAt, estimated: !view.schedule, paused: view.deadline == null };
 }
 
 function timerFields(state) {
-  const { events, history, run, undo, revision, ...fields } = state;
+  const { events, history, run, undo, revision, automation, ...fields } = state;
   return fields;
+}
+
+function undoPoint(state, next, action, now) {
+  const point = { action, fields: timerFields(state) };
+  // A cue or settings change leaves playback running. A pause, reset or
+  // departure from a manually controlled item stops spending its time.
+  const slot = timer => timer.itemSlots?.[timer.index] ?? timer.index;
+  if (!state.schedule && state.deadline != null &&
+      (next.deadline == null || next.schedule || slot(state) !== slot(next))) {
+    point.interruptedAt = now;
+    // Automatic follow can keep playing this same item before advancing.
+    if (next.schedule) point.playedMs = next.run.items[slot(state)]?.actualMs;
+  }
+  return point;
 }
 
 class PlanError extends Error {
@@ -183,22 +204,48 @@ class PlanError extends Error {
 }
 
 // `connected` reports whether any screen is currently showing this timer.
-module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, connected, activate }) {
+module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, connected, activate, output, control }) {
   const file = configPath && configPath + '.timer.json';
   let state = { revision: randomUUID(), events: [], history: [] };
   if (file && fs.existsSync(file)) {
     state = { ...state, ...JSON.parse(fs.readFileSync(file, 'utf8')) };
-    if (state.items && !state.run) state.run = journal.makeRun(state, Date.now(), true);
-    if (state.items && !state.planTimeId) state.planTimeId = state.schedule || defaultTime(state.times || [], Date.now(), state.order || state.items);
+    if (state.items) {
+      const now = Date.now();
+      if (!state.planTimeId) state.planTimeId = state.schedule || defaultTime(state.times || [], now, state.order || state.items);
+      Object.assign(state, journal.legacySelection(state));
+      // A timer saved before history was introduced may keep running across
+      // several restarts without a command to persist its first checkpoint.
+      if (!state.run) {
+        state.run = journal.makeRun(state, now, true);
+        try { persist(state); }
+        catch {
+          // Keep displaying the old countdown if storage is temporarily
+          // unavailable. The next command saves this run along with its changes.
+        }
+      }
+    }
   }
 
-  function save(next) {
-    next.revision = randomUUID();
+  const cues = output && mountCues(app, { ...output, read: () => state, persist, scheduled });
+  function persist(next) {
     if (file) {
       fs.writeFileSync(file + '.tmp', JSON.stringify(next), { mode: 0o600 });
       fs.renameSync(file + '.tmp', file);
     }
     state = next;
+  }
+  function save(next, now) {
+    // Closing a run clears its playback and cue, but the screen settings
+    // belong to the kiosk and carry over just as they do on direct reload.
+    if (!next.items) {
+      next.warning = state.warning;
+      next.showNext = state.showNext;
+    }
+    // A manual takeover may follow a scheduled checkpoint still in the
+    // future after a clock correction. Start the new segment immediately.
+    if (!next.schedule && next.run?.checkpointAt > now) next.run = { ...next.run, checkpointAt: now };
+    next.revision = randomUUID();
+    persist(next);
   }
   function checkpoint(now) {
     return journal.accrue(state.run, state, now, scheduled);
@@ -208,16 +255,25 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
     return run ? [...(state.history || []), run].slice(-journal.MAX_RUNS) : state.history || [];
   }
   function commit(next, action, actor, now, detail = {}) {
-    next.events = journal.appendEvent(state.events, action, actor, now, next, detail);
-    save(next);
+    // Automatic playback advances between commands without rewriting state.index.
+    next.events = journal.appendEvent(state.events, action, actor, now, scheduled(next, now), detail);
+    const batch = cues?.reserve(next, action, now);
+    save(next, now);
+    cues?.committed(batch, now, action);
   }
   function close(actor, reason = 'deselect') {
-    if (!state.items) return true;
+    if (!state.items) {
+      // An operator may still be fetching the first plan. Invalidate that
+      // load without logging a run or a transition that never happened.
+      save({ ...state }, Date.now());
+      return true;
+    }
     if (state.hold) return false;
     const now = Date.now();
     const history = addHistory(now, reason);
-    const previous = state;
-    commit({ history, events: state.events, preferredTimingMode: state.preferredTimingMode || state.timingMode || 'duration' }, reason, actor, now, { runId: previous.run?.id || null, serviceId: previous.id, itemIndex: previous.index });
+    const previous = scheduled(state, now);
+    commit({ history, events: state.events,
+      preferredTimingMode: state.preferredTimingMode || state.timingMode || 'duration' }, reason, actor, now, { runId: previous.run?.id || null, serviceId: previous.id, itemIndex: previous.index });
     return true;
   }
   function send(res, actor) {
@@ -227,7 +283,9 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
     const lastAction = state.events?.at(-1) || null;
     res.set('Cache-Control', 'no-store').json({ ...visible, timingMode: view.timingMode || 'duration', revision: state.revision, canSchedule: !!order,
       now, connected: connected(), account: actor ? { username: actor.username, role: actor.role } : undefined,
-      canUndo: !!state.undo && !state.hold, lastAction, variance: variance(state, now), capabilities: { productionSuite: 1, timingModes: 1 } });
+      canUndo: !!state.undo && !state.hold, lastAction, variance: variance(state, now), capabilities: { productionSuite: 1, timingModes: 1, ...(cues && { cues: 1 }) },
+      ...(control && { control: control.snapshot(actor) }),
+      ...(cues && { automation: cues.status({ ...view, now }) }) });
   }
   async function readPlan(id) {
     const service = findService(id);
@@ -277,6 +335,7 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
     try {
       if (body.action === 'load') {
         const plan = await readPlan(body.id);
+        if (req.controlCurrent && !req.controlCurrent()) return conflict();
         if (stale() || findService(body.id)?.serviceId !== plan.serviceId || findService(body.id)?.name !== plan.name) return conflict();
         if (body.planHash && body.planHash !== plan.planHash) return res.status(409).json({ error: 'The Planning Center plan changed. Review the updated plan before loading.', code: 'plan_changed' });
         const now = Date.now();
@@ -315,6 +374,16 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
           if (!state.undo) return res.status(400).json({ error: 'No timer action to undo.' });
           const prior = state.undo.action;
           const restored = { ...state.undo.fields, run, history: state.history, undo: null };
+          const { interruptedAt, playedMs } = state.undo;
+          if (interruptedAt != null) {
+            const slot = restored.itemSlots?.[restored.index] ?? restored.index;
+            const played = playedMs == null ? 0 : run.items[slot].actualMs - playedMs;
+            restored.itemElapsedMs = elapsedItem(restored, interruptedAt) + played;
+            restored.itemRunStartedAt = now;
+            if (restored.timingMode !== 'schedule') {
+              restored.deadline = now + (restored.deadline - interruptedAt) - played;
+            }
+          }
           commit(restored, 'undo', actor, now, { undone: prior });
           return send(res, actor);
         } else if (body.action === 'cue' || body.action === 'clearCue') {
@@ -330,7 +399,8 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
           const change = transition(view, body, now);
           if (!change) return res.status(400).json({ error: 'Invalid command or start time.' });
           const base = body.action === 'settings' || body.action === 'schedule' ? state : { ...view, schedule: null, starts: view.timingMode === 'schedule' ? view.starts : null };
-          const next = { ...base, ...change, run, undo: state.hold ? null : { action: body.action, fields: timerFields(state) } };
+          const next = { ...base, ...change, run };
+          next.undo = state.hold ? null : undoPoint(state, next, body.action, now);
           commit(next, body.action, actor, now);
           return send(res, actor);
         }
@@ -345,12 +415,16 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
     const now = Date.now();
     const view = scheduled(state, now);
     if (!view.items) return { now, active: false };
+    let next = view.index + 1;
+    if (view.schedule) {
+      while (next < view.items.length && !view.items[next].seconds) next++;
+    }
     return { now, active: true, name: view.name, title: view.items[view.index]?.title || 'Service starts in',
-      next: view.showNext ? view.items[view.index + 1]?.title : null, deadline: view.deadline ?? null,
+      next: view.showNext ? view.items[next]?.title ?? null : null, deadline: view.deadline ?? null,
       remaining: view.remaining, warning: view.warning ?? 60, hold: !!view.hold, cue: view.cue?.text || null,
       mode: view.schedule ? 'Automatic schedule' : view.timingMode === 'schedule' ? 'End item on time' : 'Full item length' };
   }
-  return { displaySnapshot, revision: () => state.revision, active: () => !!state.items, activeId: () => state.items ? state.id : null, holding: () => !!state.hold, close };
+  return { displaySnapshot, cueTick: cues?.tick, revision: () => state.revision, active: () => !!state.items, activeId: () => state.items ? state.id : null, holding: () => !!state.hold, close };
 };
 module.exports.transition = transition;
 module.exports.scheduled = scheduled;

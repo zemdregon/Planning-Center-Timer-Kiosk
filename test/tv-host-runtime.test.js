@@ -3,6 +3,35 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { tvFixture } = require('./helpers/tv-fixture');
 
+test('desktop and Apple TV outputs use the serial host callback and stay disabled in demos', async () => {
+  const { boot, storage } = tvFixture();
+  const target = { address: '192.168.1.1', port: 1025 };
+  const cue = { id: '1', itemId: '88', when: 'start', action: 'stage', value: 'Ready' };
+  const items = [{ id: '88', title: 'Welcome', seconds: 30 }];
+  storage.set('host.config', { services: [{ id: 'a', cues: [cue] }], proPresenter: target, cuesRevision: 'v1' });
+  storage.set('host.timer.json', JSON.stringify({ id: 'a', items, index: 0, remaining: 30000, deadline: null }));
+  const calls = [];
+  function sendCue(raw, reply) {
+    calls.push(JSON.parse(raw));
+    reply(calls.length === 1);
+  }
+  const tv = boot({ sendCue });
+  assert.equal(tv.serviceTimerCueTick(), true);
+  const desktop = boot({ desktop: true, sendCue });
+  const local = async (path, body) => JSON.parse(await desktop.serviceTimerDispatchLocal(JSON.stringify({
+    path: '/api/' + path, method: body ? 'POST' : 'GET', body,
+  })));
+  const { automation, capabilities } = (await local('timer')).body;
+  assert.equal(capabilities.cues, 1);
+  const body = { serviceId: 'a', id: '1', revision: automation.revision };
+  assert.equal((await local('cues/test', body)).status, 200);
+  assert.equal((await local('cues/test', body)).status, 502);
+  assert.deepEqual(calls[0], { ...target, method: 'PUT', path: '/v1/stage/message', body: 'Ready' });
+  const demo = boot({ desktop: true, demo: true, sendCue });
+  assert.equal(demo.serviceTimerCueTick, undefined);
+  assert.equal(calls.length, 2);
+});
+
 // Exercise the exact bundled JavaScript evaluated by the TV runtime. The
 // bridge below simulates OS-backed storage and HTTPS with fixture data only.
 test('portable TV runtime: QR, admin, OAuth, plan, timer and restart', async () => {
@@ -123,6 +152,10 @@ test('desktop runtime: its own window needs no session, the network still does',
   const followed = (await network('GET', 'tv-display/snapshot', undefined, bearer)).body;
   assert.equal(followed.view.screen, 'timer');
   assert.equal(followed.locator, undefined);
+  const pairing = await network('POST', 'pairing/start', {});
+  const screen = (await network('GET', 'tv-display/snapshot', undefined, bearer)).body;
+  assert.equal(screen.pairing.emojis.split(' ').length, 5);
+  assert.equal((await network('POST', 'pairing/finish', { id: pairing.body.id, confirm: true })).status, 200);
   assert.equal((await network('GET', 'timer', undefined, bearer)).status, 401);
   assert.equal((await local('GET', 'displays')).body.displays[0].connected, true);
 

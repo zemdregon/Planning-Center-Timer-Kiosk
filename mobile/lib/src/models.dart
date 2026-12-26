@@ -91,13 +91,29 @@ class SavedKiosk {
       );
 }
 
+/// Control belongs to one kiosk session. Two phones may show the same name,
+/// so only the kiosk's "mine" flag determines who can send commands.
+class TimerControl {
+  TimerControl(Json data)
+    : revision = data['revision'] as String,
+      enabled = data['enabled'] == true,
+      holder = data['holder'] as String?,
+      mine = data['mine'] == true;
+  final String revision;
+  final String? holder;
+  final bool enabled, mine;
+}
+
 class TimerSnapshot {
   TimerSnapshot(this.data)
-    : items = List.unmodifiable(jsonList(data['items'])),
+    : control = data['control'] is Json ? TimerControl(data['control']) : null,
+      items = List.unmodifiable(jsonList(data['items'])),
       times = List.unmodifiable(jsonList(data['times'])),
       starts = List.unmodifiable(data['starts'] as List<dynamic>? ?? []),
       _elapsed = Stopwatch()..start();
   final Json data;
+  final TimerControl? control;
+  bool get needsControl => control?.enabled == true && control?.mine != true;
   final Stopwatch _elapsed;
   String get revision => data['revision'] as String? ?? '';
   int get index => (data['index'] as num?)?.toInt() ?? -1;
@@ -128,6 +144,12 @@ class TimerSnapshot {
   bool get supportsProduction =>
       data['capabilities'] is Map &&
       data['capabilities']['productionSuite'] == 1;
+  Json? get automation =>
+      data['capabilities'] is Map &&
+          data['capabilities']['cues'] == 1 &&
+          data['automation'] is Json
+      ? data['automation'] as Json
+      : null;
   int get warning => (data['warning'] as num?)?.toInt() ?? 60;
   bool get showNext => data['showNext'] != false;
   final List<Json> items, times;

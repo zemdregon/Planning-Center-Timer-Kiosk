@@ -60,6 +60,12 @@ struct ControlView<Device: View>: View {
       .navigationTitle(session.needsAdministrator ? "Set up Service Timer" : page.title)
       .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
+    .safeAreaInset(edge: .top) {
+      if page == .timer || page == .services, !session.needsAdministrator,
+        let timer = session.timer, let control = timer.control, control.enabled || session.isAdmin {
+        ControllerBar(session: session, control: control, role: timer.role)
+      }
+    }
     .safeAreaInset(edge: .bottom) {
       if !session.reachable {
         Label("Reconnecting to the kiosk…", systemImage: "wifi.exclamationmark")
@@ -79,6 +85,40 @@ extension View {
   }
 }
 
+private struct ControllerBar: View {
+  let session: KioskSession
+  let control: TimerControl
+  let role: String
+  @State private var releasing: TimerControl?
+
+  var body: some View {
+    HStack {
+      if session.isAdmin {
+        Toggle("One controller at a time", isOn: Binding(
+          get: { control.enabled },
+          set: { session.changeControl($0 ? "enable" : "disable", revision: control.revision) }
+        ))
+      }
+      Spacer()
+      Text(control.status).lineLimit(1).foregroundStyle(.secondary)
+      if let action = control.handoff(role: role) {
+        Button(action == "take" ? "Take control" : "Release control") {
+          if action == "release" && !control.mine { releasing = control }
+          else { session.changeControl(action, revision: control.revision) }
+        }
+      }
+    }
+    .padding(.horizontal).padding(.vertical, 8).background(.bar)
+    .confirmationDialog("Release another device?", isPresented: Binding(
+      get: { releasing != nil }, set: { if !$0 { releasing = nil } }
+    ), presenting: releasing) { previous in
+      Button("Release control", role: .destructive) {
+        session.changeControl("release", revision: previous.revision)
+      }
+    } message: { previous in Text("\(previous.status). The countdown will continue.") }
+  }
+}
+
 // MARK: - Timer
 
 struct TimerPage: View {
@@ -86,6 +126,7 @@ struct TimerPage: View {
   @State private var cue = ""
   @State private var replacing: Service?
   @State private var releasing = false
+  @State private var showingCues = false
 
   var body: some View {
     if let timer = session.timer, timer.loaded {
@@ -94,6 +135,7 @@ struct TimerPage: View {
         order(timer).frame(minWidth: 240, idealWidth: 300, maxWidth: 420)
       }
       .toolbar { serviceMenu }
+      .sheet(isPresented: $showingCues) { PresenterSheet(session: session) }
       .modifier(ReplaceService(session: session, service: $replacing))
       .confirmationDialog("Release the emergency hold?", isPresented: $releasing) {
         Button("Release Hold") { session.command("releaseHold") }
@@ -104,7 +146,7 @@ struct TimerPage: View {
       } description: {
         Text(session.services.isEmpty ? "Add a service from Planning Center first." : "Choose a saved service to show it on every screen.")
       } actions: {
-        if session.canOperate {
+        if session.canControl {
           ForEach(session.services.suffix(5)) { service in
             Button(service.name) { session.attempt { try await session.load(service) } }
           }
@@ -116,11 +158,11 @@ struct TimerPage: View {
   private var serviceMenu: some View {
     Menu("Service", systemImage: "calendar") {
       ForEach(session.services) { service in Button(service.name) { replacing = service } }
-    }.disabled(!session.canOperate || session.timer?.held == true)
+    }.disabled(!session.canControl || session.timer?.held == true)
   }
 
   @ViewBuilder private func controls(_ timer: TimerState) -> some View {
-    let locked = !session.canOperate || timer.held
+    let locked = !session.canControl || timer.held
     VStack(spacing: 24) {
       TimerFace(timer: timer, size: 88)
       HStack(spacing: 12) {
@@ -132,11 +174,20 @@ struct TimerPage: View {
       HStack {
         Button(timer.held ? "Release Hold…" : "Emergency Hold", systemImage: "hand.raised.fill", role: .destructive) {
           if timer.held { releasing = true } else { session.command("hold") }
-        }.tint(.red).disabled(!session.canOperate)
-        Button("Undo", systemImage: "arrow.uturn.backward") { session.command("undo") }.disabled(!timer.canUndo || !session.canOperate)
+        }.tint(.red).disabled(!session.canOperate || (timer.held && !session.canControl))
+        Button("Undo", systemImage: "arrow.uturn.backward") { session.command("undo") }.disabled(!timer.canUndo || !session.canControl)
       }
 
       Form {
+        if let cues = timer.automation {
+          HStack {
+            Toggle("Automatic cues", isOn: Binding(get: { cues.enabled }, set: { session.setCues($0, revision: cues.revision) }))
+              .disabled(!session.canOperate || (!cues.enabled && (!cues.configured || !session.canControl)))
+            Button("ProPresenter…") { showingCues = true }
+          }
+          if let next = cues.next { LabeledContent("Next cue", value: next) }
+          if let issue = cues.issue { Label(issue, systemImage: "exclamationmark.triangle").foregroundStyle(.orange) }
+        }
         LabeledContent("Adjust this item") {
           HStack {
             Button("−1 min") { session.command("adjust", ["seconds": -60]) }
@@ -150,7 +201,7 @@ struct TimerPage: View {
             Button("Send", action: sendCue).disabled(cue.trimmingCharacters(in: .whitespaces).isEmpty)
             Button("Clear") { session.command("clearCue") }.disabled(timer.cue == nil)
           }
-        }.disabled(!session.canOperate)
+        }.disabled(!session.canControl)
         Picker("Countdown", selection: mode(timer)) {
           Text("Full item length").tag("full")
           if timer.canSchedule {
@@ -165,9 +216,9 @@ struct TimerPage: View {
           ForEach(Array(Set([0, 30, 60, 120, 300, timer.warning])).sorted(), id: \.self) { seconds in
             Text(seconds == 0 ? "Off" : seconds < 60 ? "\(seconds) seconds left" : "\(countdown(Double(seconds) * 1000)) left").tag(seconds)
           }
-        }.disabled(!session.canOperate)
+        }.disabled(!session.canControl)
         Toggle("Show the next item", isOn: Binding(get: { timer.showNext }, set: { session.command("settings", ["seconds": timer.warning, "showNext": $0]) }))
-          .disabled(!session.canOperate)
+          .disabled(!session.canControl)
         if let variance = timer.variance, let finish = timer.finish {
           LabeledContent("Finishes about", value: Date(timeIntervalSince1970: finish / 1000).formatted(date: .omitted, time: .shortened)
             + " · \(countdown(abs(variance))) \(variance > 0 ? "behind" : "ahead")")
@@ -205,7 +256,7 @@ struct TimerPage: View {
           }.contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(!session.canOperate || timer.held)
+        .disabled(!session.canControl || timer.held)
         .listRowBackground(item.id == timer.index ? RoundedRectangle(cornerRadius: 6).fill(.tint.opacity(0.18)).padding(.horizontal, 6) : nil)
         .accessibilityAddTraits(item.id == timer.index ? .isSelected : [])
       }
@@ -259,8 +310,9 @@ struct ServicesPage: View {
         LabeledContent {
           Button("Load") {
             if session.timer?.loaded == true { replacing = service } else { session.attempt { try await session.load(service) } }
-          }.disabled(!session.canOperate || session.timer?.held == true)
-          if session.isAdmin { Button("Remove", systemImage: "trash", role: .destructive) { removing = service }.labelStyle(.iconOnly) }
+          }.disabled(!session.canControl || session.timer?.held == true)
+          if session.isAdmin { Button("Remove", systemImage: "trash", role: .destructive) { removing = service }.labelStyle(.iconOnly)
+            .disabled(session.timer?.serviceID == service.id && !session.canControl) }
         } label: {
           Text(service.name)
           if session.timer?.serviceID == service.id && session.timer?.loaded == true { Text("On the screens now") }
@@ -274,8 +326,8 @@ struct ServicesPage: View {
     }
     .toolbar {
       Button("Clear Screens", systemImage: "xmark.rectangle") { session.attempt { try await session.clear() } }
-        .disabled(session.timer?.loaded != true || session.timer?.held == true || !session.canOperate)
-      Button("Add from Planning Center", systemImage: "plus") { adding = true }.disabled(session.planningCenter?.connected != true)
+        .disabled(session.timer?.loaded != true || session.timer?.held == true || !session.canControl)
+      Button("Add from Planning Center", systemImage: "plus") { adding = true }.disabled(!session.canControl || session.planningCenter?.connected != true)
     }
     .sheet(isPresented: $adding) { PlanPicker(session: session).frame(width: 460, height: 480) }
     .modifier(ReplaceService(session: session, service: $replacing))
@@ -306,7 +358,7 @@ struct PlanPicker: View {
             Text(plan.type)
             Text([plan.title, plan.saved ? "Saved" : ""].filter { !$0.isEmpty }.joined(separator: " · "))
           }.padding(.vertical, 4).contentShape(Rectangle())
-        }.buttonStyle(.plain).disabled(busy)
+        }.buttonStyle(.plain).disabled(busy || !session.canControl)
       }
       .overlay {
         if let plans { if plans.isEmpty { ContentUnavailableView("No upcoming plans", systemImage: "calendar") } } else if message.isEmpty { ProgressView() }

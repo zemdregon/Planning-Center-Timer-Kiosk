@@ -14,6 +14,22 @@ function planSlots(state, scheduleId) {
     .filter(({ item }) => !scheduleId || !item.excluded?.includes(scheduleId));
 }
 
+// Early timers kept the filtered items after manual takeover, but did not
+// store their positions. Match the whole saved list, including exclusions:
+// two service times can have different readings with the same title.
+function legacySelection(state) {
+  if (state.schedule || state.itemSlots || !state.order || state.items.length >= state.order.length) return null;
+  const saved = JSON.stringify(state.items);
+  const times = new Set([state.planTimeId, ...(state.times || []).map(time => time.id)]);
+  for (const planTimeId of times) {
+    const slots = planSlots(state, planTimeId);
+    if (slots.length === state.items.length && JSON.stringify(slots.map(({ item }) => item)) === saved) {
+      return { planTimeId, itemSlots: slots.map(({ index }) => index) };
+    }
+  }
+  return null;
+}
+
 function makeRun(state, now, partial = false) {
   return {
     id: crypto.randomUUID(), serviceId: state.id, name: state.name,
@@ -24,9 +40,12 @@ function makeRun(state, now, partial = false) {
 
 function accrue(run, state, now, scheduled) {
   if (!run) return null;
-  const from = Math.min(now, run.checkpointAt);
+  // Automatic playback follows absolute slots. Avoid counting those twice
+  // during a clock correction. Manual playback can resume from any time.
+  const from = run.checkpointAt;
+  if (state.schedule && now < from) return run;
   const next = { ...run, checkpointAt: now, items: run.items.map(item => ({ ...item })) };
-  if (now === from || state.hold || !state.items) return next;
+  if (now <= from || state.hold || !state.items) return next;
   const add = (index, start, end) => {
     if (index < 0 || !next.items[index] || end <= start) return;
     next.items[index].actualMs += end - start;
@@ -75,4 +94,4 @@ function summarize(history) {
   return { ...total, varianceMs: total.actualMs - total.plannedSeconds * 1000 };
 }
 
-module.exports = { fingerprint, planSlots, makeRun, accrue, report, appendEvent, summarize, MAX_RUNS };
+module.exports = { fingerprint, planSlots, legacySelection, makeRun, accrue, report, appendEvent, summarize, MAX_RUNS };

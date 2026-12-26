@@ -91,7 +91,11 @@ pub fn plan_picker(session: &Rc<Session>, finished: Rc<dyn Fn()>) -> gtk::Widget
     });
     load();
     again.connect_clicked(move |_| load());
-    stack.upcast()
+    let picker = gtk::Box::builder().orientation(gtk::Orientation::Vertical).vexpand(true).build();
+    picker.append(&super::pages::control_banner(session));
+    picker.append(&stack);
+    session.watch(&stack, |stack, session| stack.set_sensitive(session.can_load()));
+    picker.upcast()
 }
 
 pub fn plan_dialog(session: &Rc<Session>, parent: &impl IsA<gtk::Widget>) {

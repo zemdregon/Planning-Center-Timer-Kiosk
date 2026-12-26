@@ -18,6 +18,10 @@ Both need Windows 10 version 2004 or later, or Windows 11. They bring their own
 
 Files that end in `-arm64` are for computers with an Arm processor.
 
+Setup leaves both apps closed, including after an upgrade. Open the kiosk
+from the Start menu as the user who will run it. Do not choose **Run as
+administrator**. Both installers leave unrelated files in place on upgrade.
+
 The kiosk installer replaces the older "Planning Center Kiosk" app. Accounts,
 services, the current timer and paired phones are taken over on the first start.
 Sign in to Planning Center once more: the older app encrypted that sign-in for
@@ -30,6 +34,10 @@ The installers are not signed yet, so Windows SmartScreen shows a warning.
 On the first start, choose **Sign in on this computer**, or scan the code with the
 Service Timer phone app. Both create the kiosk's administrator and then sign in to
 Planning Center in a browser.
+
+If another operator changes the timer while you import a plan during setup,
+the plan stays saved and their timer keeps running. Select the plan again
+when you are ready to load it.
 
 Move the mouse or press **Esc** to show the menu: start, pause, next item, hold,
 choose a service, show the phone code, **All settings** and **Close kiosk screen**.
@@ -59,11 +67,45 @@ On the timer page, **Space** starts and pauses and the **left** and **right**
 arrow keys change the item. These keys do nothing while you type. The button in
 the title bar keeps a small timer above other windows.
 
+The compact timer and the full page share one countdown. Late responses cannot
+replace a newer reading. If another operator changes the timer first, wait for
+the updated item to appear before trying your command again.
+
+On **Timer**, administrators can turn on **One controller at a time**. Choose
+**Take control** before loading a service or running the timer. Choose **Release
+control** to hand over. Administrators can also release another controller.
+The compact window shows who has control. Return to the full timer to change
+it. On the kiosk itself open **All settings › Timer** to take control before
+using the playback menu. **Send now** also needs control. Any operator can
+still start an emergency hold or turn cues off. See
+[Accounts](ACCOUNTS.md) for how control expires.
+
+When a kiosk supports [ProPresenter cues](CUES-PLAN.md), **Timer** shows the next
+timed cue and any recent failures or misses. Operators and administrators can
+turn cues on or off there, including during a hold. The compact timer also
+offers **Turn cues off** while cues are on. Both windows send the change
+immediately. If a playback command is in progress, the cue switch waits
+for an updated timer before it becomes available again.
+
+Administrators can open **ProPresenter cues** in the sidebar. Save the private
+IPv4 address and port from ProPresenter’s network settings. Load a service on
+**Timer**, then add cues for its items. To start or stop a ProPresenter timer,
+choose that action and enter the **Timer ID** from ProPresenter.
+A missing item stays marked as unmatched
+until you edit or remove its cue. **Send now** runs the saved action immediately
+after confirmation, even with automatic cues off. Saving changes turns cues off,
+so turn them on again when ready.
+
+The timer page says **On schedule** when the estimated finish matches the
+planned finish. While paused, the item countdown stays still and the
+estimated finish moves later.
+
 ## Network
 
 The kiosk listens on port 443 with HTTPS. If another program uses that port it
 takes 8443, or any free one, and shows the right address in its code. The
-installer allows the app through the Windows firewall. During Planning Center
+installer allows incoming TCP connections to the kiosk through Windows Firewall
+on private and domain networks only. During Planning Center
 sign-in only, the app that opened the browser listens on `127.0.0.1:3001`.
 
 If the kiosk is not found, check that Windows treats the network as private and
@@ -79,6 +121,16 @@ that the network lets devices see each other.
 Files that end in `.dat` are encrypted for this Windows account and cannot be
 copied to another computer. `service-timer.log` records problems. It never
 contains codes, tokens or passwords.
+
+The kiosk keeps its certificate across restarts and upgrades. If an upgrade
+stops partway through, start the kiosk again to finish the import. It keeps
+the settings and timer already copied. If the old settings or administrator
+are damaged, restore `config.json` from backup. An existing certificate needs
+both `kiosk-cert.pem` and its matching `kiosk-key.pem` to finish the import.
+
+If the log reports a certificate date problem, check the clocks on both
+computers. Service Timer Remote refuses
+expired certificates even when paired. The kiosk never replaces one automatically.
 
 ## Build
 
@@ -104,8 +156,10 @@ The installers are written to `installer\windows\output`.
 | `ServiceTimer.ScreenTests` | Uses both apps through UI Automation and takes pictures |
 
 The kiosk runs the same JavaScript host as the TV apps (`tv-host/`) in an embedded
-V8 engine. `HostRuntime.TimerChanged` is raised once for every change to the timer
-and is the place to connect outputs such as MIDI or ProPresenter cues.
+V8 engine. The Windows kiosk checks ProPresenter cues on the host thread every
+quarter second, including while the kiosk window is closed. A separate HTTP
+client sends each action with a two-second timeout. It uses the saved private
+address directly and never follows redirects.
 
 The `Qa` build configuration can run on sample plans. It reads two environment
 variables: `SERVICE_TIMER_QA_DATA` (a folder for all data) and

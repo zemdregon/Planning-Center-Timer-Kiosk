@@ -50,12 +50,24 @@ join it again. See [countdown modes](docs/COUNTDOWN-MODES.md).
 
 More phones pair by matching five symbols with the kiosk screen, and then sign in.
 A restart of the kiosk brings the timer back. Showing the idle screen ends it.
-Load the plan again to get changes from Planning Center.
+Load the plan again to get changes from Planning Center. If the kiosk cannot
+read the new plan or its times, the current countdown keeps running. Try loading
+again when Planning Center is available. A plan without published times can
+still be run manually.
+
+The countdown and Linux TV wake schedule use every page of service times.
+If either the service order or its times exceed 100 pages, the kiosk refuses
+the incomplete plan. Reordering an item’s list of excluded times alone does not
+count as a plan change.
 
 ## Features
 
 - **Roles:** administrators, operators and viewers, with kiosk accounts or
   [Planning Center accounts](docs/ACCOUNTS.md).
+- **Operator handoff:** [one controller at a time](docs/ACCOUNTS.md#one-controller-at-a-time)
+  on kiosks that choose it. Shared control is the default.
+- **[ProPresenter cues](docs/CUES-PLAN.md)** on Linux, Windows, Mac and Apple TV.
+  Trigger macros, stage messages or timers from the service countdown.
 - **During a service:** emergency hold, stage cues, exact times, undo, and planned
   against actual times.
 - **More screens:** a TV can [follow another kiosk](docs/TV.md#follow-another-kiosk).
@@ -77,6 +89,12 @@ Load the plan again to get changes from Planning Center.
 
 Go through [DEPLOYMENT.md](docs/DEPLOYMENT.md) before you depend on a kiosk.
 
+## Optional browser remote
+
+Run the [web remote](docs/WEB-REMOTE.md) on a computer with Node.js to
+control a configured kiosk or try a sample service. The remote serves the
+page on that computer only.
+
 ## API for paired apps
 
 Every kiosk answers the same routes over TLS. All need a login, except those for
@@ -87,6 +105,7 @@ signing in, pairing and connecting a TV.
 | `GET`, `POST` | `/api/auth/*` | Status, setup, login, logout. See [ACCOUNTS.md](docs/ACCOUNTS.md) |
 | `POST` | `/api/pairing/start`, `/finish`, `/showqr` | Symbols for pairing a phone. `showqr` shows the code again and needs a login |
 | `GET`, `POST` | `/api/timer` | Current timer, and commands with a revision |
+| `POST` | `/api/timer/control` | [One controller at a time](docs/ACCOUNTS.md#one-controller-at-a-time) |
 | `GET` | `/api/timer/events`, `/history`, `/history/summary` | Who did what, and planned against actual times |
 | `GET`, `POST` | `/api/timer/plan`, `/plan/check` | Preview a plan and look for changes |
 | `POST` | `/api/deselect` | Return to the idle screen |
@@ -95,6 +114,8 @@ signing in, pairing and connecting a TV.
 | `GET`, `POST`, `DELETE` | `/api/pco/*` | Planning Center status, sign-in, plans, import |
 | `GET`, `POST` | `/api/operators`, `/api/displays` | Accounts, and TVs that follow this kiosk |
 | `GET` | `/api/tv/status` | TV power, where the kiosk can read it |
+
+On kiosks with `capabilities.cues`, see the [ProPresenter API](docs/CUES-PLAN.md#remote-api).
 
 Only on Linux:
 
@@ -115,6 +136,7 @@ Only on Linux:
 | [WINDOWS.md](docs/WINDOWS.md) | Windows kiosk and remote |
 | [TV.md](docs/TV.md) | Apple TV and Android TV |
 | [ACCOUNTS.md](docs/ACCOUNTS.md) | Pairing, roles and Planning Center sign-in |
+| [CUES-PLAN.md](docs/CUES-PLAN.md) | ProPresenter automation and MIDI plans |
 | [COUNTDOWN-MODES.md](docs/COUNTDOWN-MODES.md) | How the countdown is worked out |
 | [DEPLOYMENT.md](docs/DEPLOYMENT.md) | Checks before you depend on a kiosk |
 
@@ -128,7 +150,6 @@ Only on Linux:
 | Plans, not built | |
 | --- | --- |
 | [SAAS-PLAN.md](docs/SAAS-PLAN.md) | Optional cloud management, and kiosks sold ready to use |
-| [CUES-PLAN.md](docs/CUES-PLAN.md) | MIDI and ProPresenter cues |
 
 Old plans and test records are in [docs/history](docs/history/README.md).
 

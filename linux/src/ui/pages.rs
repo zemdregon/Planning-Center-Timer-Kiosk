@@ -84,6 +84,68 @@ fn switch(title: &str, subtitle: &str, changed: impl Fn(&adw::SwitchRow, bool) +
     (row, set)
 }
 
+// The kiosk's own settings window is an administrator. It can release
+// another device but cannot silently take over its controls.
+fn change_control(session: &Rc<Session>, parent: &impl IsA<gtk::Widget>, setting: bool) {
+    let Some(timer) = session.timer() else { return };
+    let control = timer.control();
+    let Some(body) = control.request(setting) else { return };
+    let confirm_release = control.holder.filter(|_| !control.mine).map(str::to_owned);
+    let (own, widget) = (session.clone(), parent.clone());
+    session.attempt(parent, async move {
+        let confirmed = if setting && body["action"] == "disable" {
+            confirm(&widget, "Allow shared control?", "All operators can control the timer again.", "Disable", false).await
+        } else if let Some(name) = confirm_release {
+            confirm(&widget, "Release another device?", &format!("{name} will lose control. The timer keeps running."), "Release control", true).await
+        } else {
+            true
+        };
+        if !confirmed {
+            return Ok(());
+        }
+        own.change_control(body).await
+    });
+}
+
+pub fn control_banner(session: &Rc<Session>) -> adw::Banner {
+    let banner = adw::Banner::new("");
+    banner.set_use_markup(false);
+    banner.connect_button_clicked(clone!(#[strong] session, move |banner| change_control(&session, banner, false)));
+    session.watch(&banner, |banner, session| {
+        let Some(timer) = session.timer() else { return };
+        let control = timer.control();
+        banner.set_revealed(control.enabled);
+        if control.enabled {
+            let (title, label) = control.banner();
+            banner.set_title(&title);
+            banner.set_button_label(Some(label));
+            banner.set_sensitive(control.available());
+        }
+    });
+    banner
+}
+
+fn control_setting(session: &Rc<Session>) -> adw::PreferencesGroup {
+    let group = group("Timer control");
+    let rule = row("One controller at a time", "");
+    let toggle = button("", "");
+    toggle.connect_clicked(clone!(#[strong] session, move |button| change_control(&session, button, true)));
+    rule.add_suffix(&toggle);
+    group.add(&rule);
+    session.watch(&group, move |group, session| {
+        let timer = session.timer();
+        group.set_visible(timer.as_ref().is_some_and(|timer| timer.control().available()));
+        let enabled = timer.is_some_and(|timer| timer.control().enabled);
+        toggle.set_label(if enabled { "Disable…" } else { "Enable" });
+        rule.set_subtitle(if enabled {
+            "On. Choose Take control on the Timer page before loading or running a service."
+        } else {
+            "Off. Operators can control the timer together."
+        });
+    });
+    group
+}
+
 // Timer
 
 pub fn timer(session: &Rc<Session>) -> gtk::Widget {
@@ -92,6 +154,7 @@ pub fn timer(session: &Rc<Session>) -> gtk::Widget {
     empty.set_child(Some(&choices));
     let shown = RefCell::new(None);
     session.watch(&empty, move |empty, session| {
+        choices.set_sensitive(session.can_load());
         let services = session.services();
         let names: Vec<_> = services.iter().rev().take(5).map(|service| (service.id.clone(), service.name.clone())).collect();
         if shown.borrow().as_ref() == Some(&names) {
@@ -123,7 +186,9 @@ pub fn timer(session: &Rc<Session>) -> gtk::Widget {
     session.watch(&stack, |stack, session| {
         stack.set_visible_child_name(if session.timer().is_some_and(|timer| timer.loaded()) { "loaded" } else { "empty" });
     });
-    view(&stack, &[]).upcast()
+    let timer = view(&stack, &[]);
+    timer.add_top_bar(&control_banner(session));
+    timer.upcast()
 }
 
 fn controls(session: &Rc<Session>) -> gtk::Widget {
@@ -201,6 +266,7 @@ fn controls(session: &Rc<Session>) -> gtk::Widget {
     undo.connect_clicked(clone!(#[strong] session, move |button| session.command(button, "undo", json!({}))));
 
     let settings = group("");
+    settings.add(&super::cues::control(session));
     let adjust = row("Adjust this item", "");
     let command = |label: &str, action: &'static str, arguments: Value| {
         let button = button(label, "");
@@ -247,9 +313,10 @@ fn controls(session: &Rc<Session>) -> gtk::Widget {
     settings.add(&finish);
     settings.add(&last);
 
-    session.watch(&settings, clone!(#[weak] play, #[weak] back, #[weak] next, #[weak] hold, #[weak] undo, move |_, session| {
+    session.watch(&settings, clone!(#[weak] play, #[weak] back, #[weak] next, #[weak] hold, #[weak] undo, #[weak] message, #[weak] show_next, move |_, session| {
         let Some(timer) = session.timer().filter(|timer| timer.loaded()) else { return };
-        let locked = timer.held();
+        let allowed = timer.control().can_operate();
+        let locked = timer.held() || !allowed;
         back.set_sensitive(!locked && timer.index() > 0);
         next.set_sensitive(!locked && timer.index() < timer.count() - 1);
         play.set_sensitive(!locked);
@@ -257,8 +324,12 @@ fn controls(session: &Rc<Session>) -> gtk::Widget {
             content.set_label(if timer.running() { "Pause" } else { "Start" });
             content.set_icon_name(if timer.running() { "media-playback-pause-symbolic" } else { "media-playback-start-symbolic" });
         }
-        hold.set_label(if locked { "Release Hold…" } else { "Emergency Hold" });
-        undo.set_sensitive(timer.is("canUndo"));
+        hold.set_label(if timer.held() { "Release Hold…" } else { "Emergency Hold" });
+        hold.set_sensitive(!timer.held() || allowed);
+        undo.set_sensitive(allowed && timer.is("canUndo"));
+        message.set_sensitive(allowed);
+        show_next.set_sensitive(allowed);
+        warning.row.set_sensitive(allowed);
         adjust.set_sensitive(!locked && !timer.anchored());
         reset.set_sensitive(timer.index() >= 0);
         clear.set_sensitive(timer.cue().is_some());
@@ -337,7 +408,7 @@ fn order(session: &Rc<Session>) -> gtk::Widget {
                 list.append(&line);
             }
         }
-        list.set_sensitive(!timer.held());
+        list.set_sensitive(!timer.held() && timer.control().can_operate());
         let current = list.row_at_index(timer.index() as i32);
         if list.selected_row() != current {
             list.select_row(current.as_ref());
@@ -370,16 +441,17 @@ pub fn services(session: &Rc<Session>) -> gtk::Widget {
         let services = session.services();
         let timer = session.timer();
         let active = timer.as_ref().filter(|timer| timer.loaded()).map(|timer| timer.text("id").to_owned());
-        let held = timer.as_ref().is_some_and(|timer| timer.held());
-        add.set_sensitive(session.connected());
-        clear.set_sensitive(active.is_some() && !held);
+        let allowed = session.can_load();
+        add.set_sensitive(session.connected() && allowed);
+        clear.set_sensitive(active.is_some() && allowed);
         stack.set_visible_child_name(if services.is_empty() { "empty" } else { "list" });
-        let key = services.iter().map(|service| format!("{}\n{}\n", service.id, service.name)).collect::<String>() + &format!("{active:?} {held}");
+        let key = services.iter().map(|service| format!("{}\n{}\n", service.id, service.name)).collect::<String>() + &format!("{active:?} {allowed}");
         rows.show(key, || services.iter().map(|service| {
             let row = row(&service.name, if active.as_deref() == Some(&service.id) { "On the screens now" } else { "" });
             let open = button("Load", "");
-            open.set_sensitive(!held);
+            open.set_sensitive(allowed);
             let remove = icon_button("user-trash-symbolic", "Remove", "flat");
+            remove.set_sensitive(allowed || active.as_deref() != Some(&service.id));
             let own = service.clone();
             open.connect_clicked(clone!(#[strong] session, #[strong] own, move |button| {
                 session.attempt(button, load(session.clone(), button.clone().upcast(), own.id.clone(), own.name.clone()));
@@ -398,7 +470,9 @@ pub fn services(session: &Rc<Session>) -> gtk::Widget {
             row.upcast()
         }).collect());
     }));
-    view(&stack, &[&add, &clear]).upcast()
+    let services = view(&stack, &[&add, &clear]);
+    services.add_top_bar(&control_banner(session));
+    services.upcast()
 }
 
 // Planning Center
@@ -671,7 +745,7 @@ pub fn accounts(session: &Rc<Session>) -> gtk::Widget {
     add.connect_clicked(clone!(#[strong] accounts, move |button| {
         accounts.session.attempt(button, accounts.clone().edit(button.clone(), None));
     }));
-    let page = page(&[&list, &people]);
+    let page = page(&[&control_setting(session), &list, &people]);
     page.connect_map(move |_| spawn(accounts.clone().refresh()));
     view(&page, &[&add]).upcast()
 }
