@@ -315,5 +315,6 @@ if [[ "$staged" == 1 ]]; then
 fi
 systemctl restart polkit || true
 systemctl restart service-timer-kiosk
-report 'done' 100 "Service Timer is running"
-echo "Open Service Timer on a phone on the same network and scan the code on the kiosk screen."
+report 'done' 100 "Installation complete. Service Timer is starting"
+echo "Allow a few seconds for startup, then run service-timer-status to check the local connection."
+echo "For first setup on a phone, open Service Timer and choose Scan kiosk QR or Set up a kiosk without a screen."

@@ -66,9 +66,13 @@ When ready, repeat your options on the actual installation command.
 sudo bash install.sh
 ```
 
-Wait for **Set up Service Timer** on the TV. On a computer without a screen,
-use [nearby setup](#set-up-without-a-screen). To check startup locally, run
-`service-timer-status` without sudo. See [diagnostics](#when-something-is-wrong).
+**Installation complete** means systemd has started the session. Allow
+a few seconds for the app to start, or at least ten without a screen.
+Run `service-timer-status` without sudo to check the local connection.
+If it fails, see [diagnostics](#when-something-is-wrong).
+
+On a new kiosk, wait for **Set up Service Timer** on the TV or use
+[nearby setup](#set-up-without-a-screen) without a screen.
 
 ### Desktop installation
 
@@ -120,7 +124,7 @@ pass different options. Edit the file to change those settings.
 | --- | --- | --- |
 | `SERVICE_TIMER_PORTS` | `8443` | Up to four comma-separated ports, for example `8443,443`. Keep 8443 first for phone setup |
 | `SERVICE_TIMER_SETUP` | `auto` | How a phone gives the kiosk its Wi-Fi: `auto` (Bluetooth, or else a hotspot), `bluetooth`, `hotspot` or `off` |
-| `KIOSK_PCO_API_KEY` | — | Only from an older setup. Used until someone signs in to Planning Center |
+| `KIOSK_PCO_API_KEY` | — | Legacy fallback when no Planning Center sign-in is available. Remove this setting after verifying the new connection |
 
 Restart with `sudo systemctl restart service-timer-kiosk` between services.
 If you add your first port below 1024 or remove your last one, rerun the
