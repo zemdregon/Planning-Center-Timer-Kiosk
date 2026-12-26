@@ -110,6 +110,14 @@ must match. For example, `0 6 */2 * MON` restarts at 6 am on Mondays with an
 odd date. With two explicit fields, either matches. For example,
 `0 6 1 * MON` restarts on the first of each month and every Monday.
 
+### Change settings from a paired app
+
+An administrator can send a JSON object to `POST /api/settings` with just the
+fields to change. Use JSON booleans for `tvAutoOn` and `updatePrereleases`,
+a whole number of minutes for `tvLeadMinutes`, and a time or cron string for
+`rebootCron`. Send `null` for `rebootCron` to disable restarts. An invalid
+value returns HTTP 400 and leaves all settings unchanged.
+
 ## Move an older kiosk to this version
 
 Releases up to 2026.8.5-beta.2 used a web server and a Chromium window. To move, install
