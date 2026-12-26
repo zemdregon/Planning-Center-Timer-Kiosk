@@ -18,6 +18,10 @@ Both need Windows 10 version 2004 or later, or Windows 11. They bring their own
 
 Files that end in `-arm64` are for computers with an Arm processor.
 
+Setup leaves both apps closed, including after an upgrade. Open the kiosk
+from the Start menu as the user who will run it. Do not choose **Run as
+administrator**. Both installers leave unrelated files in place on upgrade.
+
 The kiosk installer replaces the older "Planning Center Kiosk" app. Accounts,
 services, the current timer and paired phones are taken over on the first start.
 Sign in to Planning Center once more: the older app encrypted that sign-in for
@@ -63,7 +67,8 @@ the title bar keeps a small timer above other windows.
 
 The kiosk listens on port 443 with HTTPS. If another program uses that port it
 takes 8443, or any free one, and shows the right address in its code. The
-installer allows the app through the Windows firewall. During Planning Center
+installer allows incoming TCP connections to the kiosk through Windows Firewall
+on private and domain networks only. During Planning Center
 sign-in only, the app that opened the browser listens on `127.0.0.1:3001`.
 
 If the kiosk is not found, check that Windows treats the network as private and
