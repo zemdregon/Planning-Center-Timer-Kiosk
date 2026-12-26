@@ -6,10 +6,9 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const http = require('node:http');
 const https = require('node:https');
-const os = require('node:os');
 const path = require('node:path');
 const vm = require('node:vm');
-const { execFileSync } = require('node:child_process');
+const { buildHost } = require('../../tv-host/build');
 const { once } = require('node:events');
 const bcrypt = require('bcryptjs');
 const { idToken } = require('../../tv-host/qa-pco');
@@ -30,12 +29,7 @@ function symbols(der, nonce) {
 const bundles = {};
 function bundle(platform = '') {
   if (!bundles[platform]) {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'timer-bundle-'));
-    const file = path.join(dir, 'host.js');
-    try {
-      execFileSync(process.execPath, [path.join(__dirname, '../../tv-host/build.js'), file, ...(platform ? [platform] : [])]);
-      bundles[platform] = new vm.Script(fs.readFileSync(file, 'utf8'), { filename: 'host.js' });
-    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+    bundles[platform] = new vm.Script(buildHost(platform), { filename: 'host.js' });
   }
   return bundles[platform];
 }

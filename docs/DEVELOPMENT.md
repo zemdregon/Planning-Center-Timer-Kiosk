@@ -188,3 +188,28 @@ code from Planning Center is always `fixture-code`.
 
 These checks do not replace real phones, TVs and networks.
 [DEPLOYMENT.md](DEPLOYMENT.md) lists what to try on real devices.
+
+## Compare kiosk performance
+
+Run these synthetic checks from the root of each checkout after `npm ci`.
+Use the same Node version and the same scripts for both runs. If the older
+checkout predates the scripts, point `node` at their absolute paths in the
+newer one. Each script loads the code from the current working directory.
+
+```sh
+node tools/bench-host.js
+node --min-semi-space-size=8 --max-semi-space-size=8 tools/bench-timer.js
+node tools/bench-history.js
+node --expose-gc tools/bench-import.js
+```
+
+- The host check measures both bundle sizes and polls a Linux host through
+  a simulated native bridge with 20 TVs.
+- The timer check separates display reads, controller polls and polls including
+  JSON encoding. The flags keep the young generation size comparable across runs.
+- The history check uses a prepared schedule and excludes disk writes.
+- The import check samples live heap between pages after garbage collection.
+  It also times selection from an in-memory catalog, excluding network delays.
+
+Compare repeated runs on the same machine. Native engines and devices can
+have different timings. Keep wall-clock thresholds out of the test suite.
