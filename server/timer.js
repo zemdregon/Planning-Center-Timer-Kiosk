@@ -203,9 +203,11 @@ function variance(state, now) {
   const deadline = view.deadline ?? (view.timingMode === 'schedule' ? plannedDeadline(view) : null);
   const remaining = deadline == null ? view.remaining : deadline - now;
   const future = view.items?.slice(Math.max(0, view.index + 1)).reduce((sum, item) => sum + (item.post ? 0 : (item.seconds || 0) * 1000), 0) || 0;
-  const predictedFinishAt = view.items?.[view.index]?.post ? Math.max(expectedFinishAt, now) : now + Math.max(0, remaining || 0) + future;
+  const predictedFinishAt = view.items?.[view.index]?.post
+    ? view.serviceEndedAt ?? Math.max(expectedFinishAt, now)
+    : now + Math.max(0, remaining || 0) + future;
   return { timeId: time.id, expectedStartAt, expectedFinishAt, predictedFinishAt,
-    varianceMs: predictedFinishAt - expectedFinishAt, estimated: !view.schedule, paused: view.deadline == null };
+    varianceMs: predictedFinishAt - expectedFinishAt, estimated: !view.schedule && view.serviceEndedAt == null, paused: view.deadline == null };
 }
 
 function timerFields(state) {
@@ -243,6 +245,16 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
     return run ? [...(state.history || []), run].slice(-journal.MAX_RUNS) : state.history || [];
   }
   function commit(next, action, actor, now, detail = {}) {
+    // Entering walkout music records the manual finish. Previewing it before
+    // Start doesn't count, and Undo brings back the original finish, if any.
+    if (next.schedule || !next.items?.[next.index]?.post) {
+      delete next.serviceEndedAt;
+    } else if (action !== 'undo' && action !== 'load' && next.serviceEndedAt == null &&
+               (next.deadline != null || next.run?.startedAt != null || state.schedule)) {
+      const prior = scheduled(state, now);
+      next.serviceEndedAt = prior.schedule && prior.starts && prior.items[prior.index]?.post
+        ? prior.starts[prior.items.findIndex(item => item.post)] : now;
+    }
     next.events = journal.appendEvent(state.events, action, actor, now, next, detail);
     save(next);
   }
@@ -258,7 +270,7 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
   function send(res, actor) {
     const now = Date.now();
     const view = scheduled(state, now);
-    const { order, itemSlots, joinedIndex, ...visible } = timerFields(view);
+    const { order, itemSlots, joinedIndex, serviceEndedAt, ...visible } = timerFields(view);
     const lastAction = state.events?.at(-1) || null;
     res.set('Cache-Control', 'no-store').json({ ...visible, timingMode: view.timingMode || 'duration', revision: state.revision, canSchedule: !!order,
       now, connected: connected(), account: actor ? { username: actor.username, role: actor.role } : undefined,

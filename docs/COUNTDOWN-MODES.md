@@ -36,6 +36,11 @@ to **Full item length**, only time actually played on that item comes
 off its length. This includes any time you spent playing the same item
 manually immediately before joining. Pauses and holds do not count.
 
+When you advance manually from a running service to a post-service item,
+the finish time stays at that transition. Walkout music can continue
+without changing how early or late you finished. Returning to the service
+order before the walkout restores the running estimate.
+
 ## How history measures a service
 
 Planned lengths in history reflect the service order in use. A plan loaded
