@@ -449,7 +449,10 @@ mod tests {
             let plan = first.plans().await.unwrap().remove(0);
             // Both see the idle timer. One loads the plan while the other
             // still has the plan picker open.
-            other.use_plan(&plan.id, &selection).await.unwrap();
+            other.refresh().await;
+            let other_selection = other.timer().unwrap();
+            assert_eq!(other_selection.text("revision"), selection.text("revision"));
+            other.use_plan(&plan.id, &other_selection).await.unwrap();
             let loaded = other.timer().unwrap();
             assert!(loaded.loaded());
             assert!(first.use_plan(&plan.id, &selection).await.is_err());
@@ -459,7 +462,9 @@ mod tests {
             first.refresh().await;
             let confirmation = first.timer().unwrap();
             assert!(confirmation.held());
-            other.send_command(&confirmation, "releaseHold", json!({})).await.unwrap();
+            let other_hold = other.timer().unwrap();
+            assert_eq!(other_hold.text("revision"), confirmation.text("revision"));
+            other.send_command(&other_hold, "releaseHold", json!({})).await.unwrap();
             let paused = other.timer().unwrap();
             other.send_command(&paused, "hold", json!({})).await.unwrap();
             let second_hold = other.timer().unwrap();

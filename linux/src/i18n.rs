@@ -380,6 +380,9 @@ fn spanish(text: &str) -> &str {
         "KIOSK_PANEL_PORT must be a number from 1 to 65535 without leading zeros." => {
             "KIOSK_PANEL_PORT debe ser un número del 1 al 65535 sin ceros iniciales."
         }
+        "Could not look up the latest release. Check the connection or specify KIOSK_VERSION." => {
+            "No se pudo consultar la última versión. Comprueba la conexión o indica KIOSK_VERSION."
+        }
         "Installing Service Timer requires apt-get." => {
             "Se necesita apt-get para instalar Service Timer."
         }
