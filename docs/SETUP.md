@@ -84,7 +84,8 @@ Launch the app from the desktop or run `service-timer --windowed` in a terminal.
 
 ### Use a local package
 
-If you already have the native `.deb`, use the matching source tree and
+If you [built the native package](DEVELOPMENT.md#build-a-linux-package)
+or have the matching `.deb`, use the corresponding source tree and
 a trusted package for this computer. Put just that package in `out/`.
 From the repository root on the dedicated kiosk, run the check first.
 
@@ -107,7 +108,7 @@ uses these options.
 | --- | --- |
 | `KIOSK_PANEL_PORT=443` | Request a second HTTPS port (1–65535, no leading zeros). Leave unset to keep a detected legacy port |
 | `KIOSK_SETUP=hotspot` | How a phone gives the kiosk its Wi-Fi: `auto`, `bluetooth`, `hotspot` or `off`. See [below](#give-the-kiosk-a-network) |
-| `KIOSK_VERSION` | Specify a native release version without the leading `v`. A script run from the source tree otherwise prefers its own version |
+| `KIOSK_VERSION` | Specify a native release version without the leading `v`. An installer in the Service Timer source tree otherwise prefers the project version. A standalone download looks up the latest stable release |
 | `KIOSK_STAGE_IMAGE=1` | Prepare a disk image. See [below](#prepare-a-disk-image) |
 
 Put the option before `bash`, for example `sudo KIOSK_PANEL_PORT=443 bash install.sh`.

@@ -136,11 +136,16 @@ fi
 # --- Which release -------------------------------------------------------------
 REPO="${SERVICE_TIMER_UPDATE_REPO:-${KIOSK_UPDATE_REPO:-Paperboypaddy/Planning-Center-Timer-Kiosk}}"
 VERSION="${KIOSK_VERSION:-}"
-if [[ -z "$VERSION" && -f "$SOURCE/../package.json" ]]; then
+# A standalone download may sit below an unrelated Node project.
+if [[ -z "$VERSION" && -f "$SOURCE/../package.json" ]] &&
+  grep -Eq '^  "name": "planningcenter-timer-kiosk",?$' "$SOURCE/../package.json"; then
   VERSION="$(sed -n 's/^  "version": "\(.*\)",$/\1/p' "$SOURCE/../package.json")"
 fi
 if [[ -z "$VERSION" && -z "${KIOSK_DEB:-}" ]]; then
-  VERSION="$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" | sed -n 's/^  "tag_name": "v\{0,1\}\(.*\)",$/\1/p')"
+  # Accept both compact and pretty-printed release metadata.
+  VERSION="$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" |
+    sed -nE 's/.*"tag_name"[[:space:]]*:[[:space:]]*"v?([^"]+)".*/\1/p')" ||
+    fail "Could not look up the latest release. Check the connection or specify KIOSK_VERSION."
 fi
 [[ -n "${KIOSK_DEB:-}" || "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z][0-9A-Za-z.]*)?$ ]] || fail "No release found."
 

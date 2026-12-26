@@ -66,6 +66,30 @@ kiosk needs no Node.js.
 - Files keep the names of older releases (`config.json`,
   `config.json.pco-credentials`, `config.json.timer.json`, `tls/`).
 
+### Build a Linux package
+
+Build on the target architecture. From a clean checkout use Node 24 and npm,
+Rust 1.92 or newer with Cargo, a C/C++ build toolchain, pkg-config and the
+GTK and libadwaita development headers. On Ubuntu 24.04 the Linux workflow
+uses `libgtk-4-dev`, `libadwaita-1-dev` and `dpkg-dev` for the package job.
+
+Run from the repository root with Cargo's normal target directory and no
+QA features. The build script bundles the JavaScript host using esbuild,
+so include the locked dev dependencies even on a build server.
+
+```bash
+npm ci --include=dev
+cargo build --release --locked --manifest-path linux/Cargo.toml
+bash linux/build-deb.sh out
+dpkg-deb --info out/service-timer_*.deb
+```
+
+Use an empty output directory for a single package. The file name contains
+the app version and `dpkg --print-architecture`. The package includes the
+systemd units, session, installer and `service-timer-status` helper. Building
+it leaves the host unchanged apart from build output and caches. See
+[installing a local package](SETUP.md#use-a-local-package).
+
 ## Build the TV apps
 
 GitHub Actions builds and tests every app. To build a TV app yourself, first run
