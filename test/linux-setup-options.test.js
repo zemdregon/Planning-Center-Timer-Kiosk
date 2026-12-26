@@ -186,3 +186,34 @@ test('a downloaded installer ignores unrelated projects and reads the latest sta
   assert.equal(resolve('').stdout.trim(), require('../package.json').version);
   assert.equal(resolve('', '2026.12.2501-beta').stdout.trim(), '2026.12.2501-beta');
 });
+
+test('only a normal installation starts the kiosk and offers a readiness check', linux, () => {
+  const start = installer.slice(installer.indexOf('# --- Start '));
+  assert.match(start, /^# --- Start /);
+  // Only builtins and our stand-ins can run. No system service is touched.
+  const script = [
+    'set -euo pipefail',
+    'managers=()',
+    'systemctl() { echo "systemctl $*"; if [[ "$*" == "restart service-timer-kiosk" ]]; then return "$restart"; fi; }',
+    'report() { echo "$1 $2 $3"; }',
+    start,
+  ].join('\n');
+  const run = (staged, restart = '0') => spawnSync('/bin/bash', ['-c', script], {
+    encoding: 'utf8', env: { PATH: '/dev/null', staged, restart },
+  });
+  const image = run('1');
+  assert.equal(image.status, 0, image.stderr);
+  assert.match(image.stdout, /enable --quiet service-timer-kiosk/);
+  assert.match(image.stdout, /done 100 The image is ready/);
+  assert.doesNotMatch(image.stdout, /restart|service-timer-status|Scan kiosk QR/);
+  const failed = run('0', '1');
+  assert.equal(failed.status, 1, failed.stderr);
+  assert.doesNotMatch(failed.stdout, /done 100/);
+  const normal = run('0');
+  assert.equal(normal.status, 0, normal.stderr);
+  assert.match(normal.stdout, /restart service-timer-kiosk\ndone 100/);
+  assert.doesNotMatch(normal.stdout, /is running/);
+  assert.match(normal.stdout, /service-timer-status/);
+  assert.match(normal.stdout, /Scan kiosk QR/);
+  assert.match(normal.stdout, /Set up a kiosk without a screen/);
+});

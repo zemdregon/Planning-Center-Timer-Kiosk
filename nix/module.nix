@@ -144,7 +144,7 @@ in
       default = null;
       description = ''
         Deprecated. EnvironmentFile with `KIOSK_PCO_API_KEY=…` from an older
-        setup. It is used only until someone signs in to Planning Center.
+        setup. Remove this option after connecting the kiosk to Planning Center.
       '';
     };
   };

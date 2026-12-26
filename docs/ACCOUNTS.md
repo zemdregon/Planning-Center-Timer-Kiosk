@@ -157,8 +157,10 @@ An administrator does this from a phone or remote, or on the kiosk itself.
   screens prompt for sign-in. A loaded timer keeps running and its screen
   stops showing **Connected**. Sign in again to check for plan changes.
 - **Disconnect** (`DELETE /api/pco/oauth`) revokes the tokens and deletes them.
-- An API key from an older setup works until someone signs in. The kiosk can
-  read both a single token and an `app_id:secret` pair.
+- The kiosk accepts both a single token and an `app_id:secret` pair from
+  older installations. Connecting clears an older API key saved in the kiosk configuration.
+  For a key supplied by the Linux environment, [remove the setting](SETUP.md#installer-options)
+  after checking the new connection.
 
 ## First launch of a remote
 
