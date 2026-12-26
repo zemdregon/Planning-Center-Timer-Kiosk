@@ -160,7 +160,8 @@ function createHost({ store, credentials, tokens, randomToken, challenge, equal,
   const reachable = () => device?.network.addresses() || addresses;
   function snapshot({ local }) {
     const network = local && device?.network.screen() || null;
-    return displaySnapshot({ timer, setup, pairing, location: { addresses: local ? addresses : reachable(), fingerprint }, network, setupRequired: !config.admin,
+    const location = { get addresses() { return local ? addresses : reachable(); }, fingerprint };
+    return displaySnapshot({ timer, setup, pairing, location, network, setupRequired: !config.admin,
       // A TV that asks for this has reached the kiosk over the network.
       offline: local && !demo && (network ? network.offline : !addresses.length),
       pcoConnected, organization: demo ? 'Demo auditorium' : config.organization, localSignIn: local && desktop,

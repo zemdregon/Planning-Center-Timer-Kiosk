@@ -81,10 +81,14 @@ function networkSetup({ network, setupRequired, locator }) {
 function displaySnapshot({ timer, setup, pairing, location, network = null, offline = false, setupRequired, pcoConnected, organization, localSignIn, prompts = true }) {
   let locator = null;
   const code = network?.code || undefined;
-  if (location && (location.addresses.length || code?.bluetooth) && !network?.joining && !network?.looking) {
+  // A following TV only needs a fresh list of interfaces to draw a code.
+  if (location && !network?.joining && !network?.looking &&
+      (setupRequired || code || pairing.qrTtl() || !timer.active())) {
     const { addresses, fingerprint } = location;
-    if (setupRequired) locator = setup.setupQr(addresses, fingerprint, code)?.locator || null;
-    else if (code || pairing.qrTtl() || !timer.active()) locator = pairLocator(addresses, fingerprint, null, code);
+    if (addresses.length || code?.bluetooth) {
+      locator = setupRequired ? setup.setupQr(addresses, fingerprint, code)?.locator || null
+        : pairLocator(addresses, fingerprint, null, code);
+    }
   }
   const prompt = prompts ? pairing.display() : {};
   const snapshot = { ...timer.displaySnapshot(), setupRequired, pcoConnected, network, offline,
