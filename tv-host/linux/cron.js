@@ -26,6 +26,16 @@ function parseField(text, [min, max, names, first]) {
   return { any: /^[*?]$/.test(text), values };
 }
 
+// A restart loses all in-memory history. Check whether this local minute
+// already occurred with the previous UTC offset, even after a fresh boot.
+// The clocks can move by half an hour (e.g. Lord Howe Island).
+function repeatedMinute(date) {
+  const time = date.getTime();
+  const previous = new Date(time - 24 * 60 * 60000).getTimezoneOffset();
+  const shift = date.getTimezoneOffset() - previous;
+  return shift > 0 && new Date(time - shift * 60000).getTimezoneOffset() === previous;
+}
+
 // Returns matches(date) for the minute of `date`, or null when `text` is not a
 // valid expression.
 function parseCron(text) {
@@ -37,6 +47,7 @@ function parseCron(text) {
   if (weekday.values.has(7)) weekday.values.add(0); // Sunday has two numbers.
   return date => {
     if (!minute.values.has(date.getMinutes()) || !hour.values.has(date.getHours()) || !month.values.has(date.getMonth() + 1)) return false;
+    if (repeatedMinute(date)) return false;
     const onDay = day.values.has(date.getDate()), onWeekday = weekday.values.has(date.getDay());
     // When both day fields are limited, either one is enough.
     return day.any || weekday.any ? onDay && onWeekday : onDay || onWeekday;

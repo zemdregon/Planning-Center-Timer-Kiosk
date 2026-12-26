@@ -87,6 +87,14 @@ On the phone, tap **Choose service**. On the kiosk, press Escape or move the
 mouse, then open **Settings › Services**. A loaded service keeps running without
 internet. Phones still need the local network.
 
+## Schedule a restart
+
+On a dedicated kiosk, enter a local time such as `04:30` under **Restart
+schedule**, or use a five-field cron expression. Clear the field to turn it
+off. The kiosk uses the computer's time zone. If the clock goes back and the
+same time occurs twice, the restart runs only at the first occurrence. If the
+clock skips that time, the kiosk waits for the next scheduled restart.
+
 ## Move an older kiosk to this version
 
 Releases up to 2026.8.5-beta.2 used a web server and a Chromium window. To move, install
