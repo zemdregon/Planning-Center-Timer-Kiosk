@@ -10,11 +10,12 @@ const { URL } = require('url');
 //   requiredAuth  - if set, reject requests unless the Authorization header
 //                   matches ("Bearer <token>" or "Basic <b64(app_id:secret)>")
 //   rateLimited   - always answer 429
+//   schedule - optional plans keyed by id, each with startsAt, items and optional rehearsalAt
 //   intercept(req, res, url) - return true to supply a custom reply for this request
-function startMockPco({ requiredAuth, rateLimited = false, items = [{ title: 'Welcome', length: 60 }], intercept } = {}) {
+function startMockPco({ requiredAuth, rateLimited = false, items = [{ title: 'Welcome', length: 60 }], schedule, intercept } = {}) {
   const serviceTypes = [
-    { id: '10', name: 'Sunday 9am', sequence: 0 },
-    { id: '20', name: 'Wednesday Night', sequence: 1 },
+    { id: '10', name: schedule ? 'Main hall' : 'Sunday 9am', sequence: 0 },
+    { id: '20', name: schedule ? 'Choir' : 'Wednesday Night', sequence: 1 },
     { id: '30', name: 'Archived Type', sequence: 2, archived_at: '2020-01-01T00:00:00Z' },
     { id: '40', name: 'Unfiled Service', sequence: 3 },
   ];
@@ -48,6 +49,23 @@ function startMockPco({ requiredAuth, rateLimited = false, items = [{ title: 'We
       { id: 't3', time_type: 'service', starts_at: '2026-08-12T19:00:00-05:00' },
     ],
   };
+
+  // The standalone fixture starts near the current clock. The unit tests
+  // keep their fixed dates so they can assert exact times and ordering.
+  const orders = { '90197325': items };
+  if (schedule) {
+    for (const plan of Object.values(plansByType).flat()) {
+      const { startsAt, items, rehearsalAt } = schedule[plan.id];
+      orders[plan.id] = items;
+      plan.sort_date = startsAt;
+      plan.short_dates = new Date(startsAt).toLocaleString('en-US', {
+        month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
+      });
+      const times = [{ id: plan.id + '1', time_type: 'service', starts_at: startsAt }];
+      if (rehearsalAt) times.unshift({ id: plan.id + '0', time_type: 'rehearsal', starts_at: rehearsalAt });
+      planTimesByPlan[plan.id] = times;
+    }
+  }
 
   const requestedPaths = [];
 
@@ -121,8 +139,9 @@ function startMockPco({ requiredAuth, rateLimited = false, items = [{ title: 'We
       return api({ data: plans, meta: { total_count: plans.length } });
     }
 
-    if (url.pathname === '/services/v2/service_types/10/plans/90197325/items') {
-      return api({ data: items.map((item, i) => ({ id: String(i + 1), attributes: { sequence: i + 1, ...item } })) });
+    const order = /^\/services\/v2\/service_types\/(\d+)\/plans\/(\d+)\/items$/.exec(url.pathname);
+    if (order && orders[order[2]] && plansByType[order[1]]?.some(plan => plan.id === order[2])) {
+      return api({ data: orders[order[2]].map((item, i) => ({ id: String(i + 1), attributes: { sequence: i + 1, ...item } })) });
     }
 
     const pm = /^\/services\/v2\/service_types\/([^/]+)\/plans\/([^/]+)\/plan_times$/.exec(url.pathname);
@@ -146,7 +165,10 @@ function startMockPco({ requiredAuth, rateLimited = false, items = [{ title: 'We
         port: server.address().port,
         server,
         requestedPaths,
-        close: () => new Promise((res) => server.close(res)),
+        close: () => new Promise(resolve => {
+          server.close(resolve);
+          server.closeAllConnections();
+        }),
       });
     });
   });
