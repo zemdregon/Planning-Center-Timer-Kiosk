@@ -277,21 +277,43 @@ impl Session {
             }
         });
     }
-    pub fn command(self: &Rc<Self>, parent: &impl IsA<gtk::Widget>, action: &str, arguments: Value) {
-        let Some(timer) = self.timer().filter(|_| !self.busy.get()) else { return };
+    /// Keep the snapshot the person saw at the click. A poll can replace it
+    /// while a confirmation is open, or while Planning Center is answering.
+    pub fn with_timer<F: Future<Output = Outcome> + 'static>(
+        self: &Rc<Self>, parent: &impl IsA<gtk::Widget>, work: impl FnOnce(Rc<Self>, Rc<Timer>) -> F,
+    ) {
+        let Some(timer) = self.timer().filter(|timer| !timer.text("revision").is_empty()) else {
+            return self.attempt(parent, async { Err("Wait for the kiosk to answer and try again.".into()) });
+        };
+        self.attempt(parent, work(self.clone(), timer));
+    }
+    pub fn command(self: &Rc<Self>, parent: &impl IsA<gtk::Widget>, action: &'static str, arguments: Value) {
+        self.with_timer(parent, |session, timer| async move { session.send_command(&timer, action, arguments).await });
+    }
+    pub async fn send_command(self: &Rc<Self>, timer: &Timer, action: &str, arguments: Value) -> Outcome {
+        if self.busy.replace(true) {
+            return Err("Wait for the previous timer change and try again.".into());
+        }
         let mut body = json!({ "action": action, "revision": timer.text("revision"), "indexAtClick": timer.index() });
         if let (Some(body), Value::Object(arguments)) = (body.as_object_mut(), arguments) {
             body.extend(arguments);
         }
-        let session = self.clone();
-        self.attempt(parent, async move {
-            session.busy.set(true);
-            let answer = session.post("timer", body).await;
-            session.busy.set(false);
-            session.timer.replace(Some(Rc::new(Timer::new(answer?))));
-            session.changed();
-            Ok(())
-        });
+        let answer = self.post("timer", body).await;
+        self.busy.set(false);
+        self.accept_timer(answer).await
+    }
+    async fn accept_timer(self: &Rc<Self>, answer: Outcome<Value>) -> Outcome {
+        match answer {
+            Ok(timer) => {
+                self.timer.replace(Some(Rc::new(Timer::new(timer))));
+                self.changed();
+                Ok(())
+            }
+            Err(message) => {
+                self.refresh_timer().await;
+                Err(message)
+            }
+        }
     }
 
     pub async fn plans(&self) -> Outcome<Vec<Plan>> {
@@ -314,21 +336,18 @@ impl Session {
         Ok(plans)
     }
     /// Saves a plan if it is new, then puts it on every screen.
-    pub async fn use_plan(self: &Rc<Self>, plan: &str) -> Outcome {
+    pub async fn use_plan(self: &Rc<Self>, plan: &str, timer: &Timer) -> Outcome {
         let saved = |session: &Self| session.services().into_iter().find(|service| service.plan == plan);
         if saved(self).is_none() {
             self.post("pco/import", json!({ "planIds": [plan] })).await?;
         }
         self.refresh().await;
         let service = saved(self).ok_or("This plan is no longer available.")?;
-        self.load(&service.id).await
+        self.load(&service.id, timer).await
     }
-    pub async fn load(self: &Rc<Self>, service: &str) -> Outcome {
-        let current = self.get("timer").await?;
-        let timer = self.post("timer", json!({ "action": "load", "id": service, "revision": current["revision"] })).await?;
-        self.timer.replace(Some(Rc::new(Timer::new(timer))));
-        self.changed();
-        Ok(())
+    pub async fn load(self: &Rc<Self>, service: &str, timer: &Timer) -> Outcome {
+        let answer = self.post("timer", json!({ "action": "load", "id": service, "revision": timer.text("revision") })).await;
+        self.accept_timer(answer).await
     }
     /// A request after which everything is read again.
     pub async fn change(self: &Rc<Self>, path: &str, body: Value) -> Outcome<Value> {
@@ -355,5 +374,44 @@ impl Session {
     }
     pub fn cancel_sign_in(&self) {
         self.sign_in.cancel();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::host::tests::{folder, options};
+
+    #[test]
+    fn a_late_plan_selection_and_a_late_release_preserve_the_other_operators_changes() {
+        let mut config = options(folder("session"));
+        config.legacy_key = Some("synthetic".into());
+        let host = Host::start(&config).unwrap();
+        let first = Session::new(host.clone(), &config);
+        let other = Session::new(host, &config);
+        glib::MainContext::new().block_on(async {
+            first.refresh().await;
+            let selection = first.timer().unwrap();
+            let plan = first.plans().await.unwrap().remove(0);
+            // Both see the idle timer. One loads the plan while the other
+            // still has the plan picker open.
+            other.use_plan(&plan.id, &selection).await.unwrap();
+            let loaded = other.timer().unwrap();
+            assert!(loaded.loaded());
+            assert!(first.use_plan(&plan.id, &selection).await.is_err());
+            assert_eq!(first.timer().unwrap().text("revision"), loaded.text("revision"));
+
+            other.send_command(&loaded, "hold", json!({})).await.unwrap();
+            first.refresh().await;
+            let confirmation = first.timer().unwrap();
+            assert!(confirmation.held());
+            other.send_command(&confirmation, "releaseHold", json!({})).await.unwrap();
+            let paused = other.timer().unwrap();
+            other.send_command(&paused, "hold", json!({})).await.unwrap();
+            let second_hold = other.timer().unwrap();
+            assert!(first.send_command(&confirmation, "releaseHold", json!({})).await.is_err());
+            assert_eq!(first.timer().unwrap().text("revision"), second_hold.text("revision"));
+            assert!(first.timer().unwrap().held());
+        });
     }
 }

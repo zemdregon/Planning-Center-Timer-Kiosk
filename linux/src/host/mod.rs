@@ -237,7 +237,7 @@ pub mod tests {
         dir
     }
 
-    fn options(data: PathBuf) -> Options {
+    pub fn options(data: PathBuf) -> Options {
         Options {
             data, headless: false, windowed: false, dedicated: false, setup: "auto", ports: vec![], update_repo: "example/kiosk".into(),
             legacy_key: None, qa: Qa { loopback: true, planning_center: true, ..Default::default() },

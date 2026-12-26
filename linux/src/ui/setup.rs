@@ -2,7 +2,7 @@
 //! administrator, connect Planning Center, choose a service.
 use super::{
     session::Session,
-    widgets::{button, row, spawn, text, window_of},
+    widgets::{button, confirm, row, spawn, text, window_of},
 };
 use adw::prelude::*;
 use gtk::glib::{self, clone};
@@ -76,12 +76,18 @@ pub fn plan_picker(session: &Rc<Session>, finished: Rc<dyn Fn()>) -> gtk::Widget
                 row.set_activatable(true);
                 let id = plan.id.clone();
                 row.connect_activated(clone!(#[strong] session, #[strong] finished, #[weak] list, move |row| {
-                    list.set_sensitive(false);
-                    let (own, id, finished) = (session.clone(), id.clone(), finished.clone());
-                    session.attempt(row, async move {
-                        let done = own.use_plan(&id).await;
-                        list.set_sensitive(true);
-                        done.map(|()| finished())
+                    let (parent, id, finished) = (row.clone(), id.clone(), finished.clone());
+                    session.with_timer(row, |own, timer| {
+                        list.set_sensitive(false);
+                        async move {
+                            if timer.loaded() && !confirm(&parent, "Replace the current timer?", "The service loads fresh from Planning Center.", "Load", false).await {
+                                list.set_sensitive(true);
+                                return Ok(());
+                            }
+                            let done = own.use_plan(&id, &timer).await;
+                            list.set_sensitive(true);
+                            done.map(|()| finished())
+                        }
                     });
                 }));
                 list.append(&row);

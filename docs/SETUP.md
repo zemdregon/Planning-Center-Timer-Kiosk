@@ -87,6 +87,11 @@ On the phone, tap **Choose service**. On the kiosk, press Escape or move the
 mouse, then open **Settings › Services**. A loaded service keeps running without
 internet. Phones still need the local network.
 
+The kiosk asks before replacing a loaded service. If another operator changes
+the timer during confirmation or import, review the timer and try again.
+The same check applies when you clear the screens, remove a service or
+release a hold. If a stage cue fails to send, the text stays in the box.
+
 ## Schedule a restart
 
 On a dedicated kiosk, enter a local time such as `04:30` under **Restart
