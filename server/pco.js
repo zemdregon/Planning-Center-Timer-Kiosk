@@ -54,13 +54,21 @@ function authHeaders(apiKey) {
 }
 
 async function pcoFetch(path, { apiKey, signal } = {}) {
+  // Embedded hosts may finish an in-flight request after the operator's
+  // deadline. Neither use its result nor start another page in that case.
+  function checkDeadline() {
+    if (signal?.aborted) throw new PcoError('Planning Center took too long to answer. Try again.', { code: 'timeout' });
+  }
+  checkDeadline();
   let res;
   try {
     res = await fetch(`${PCO_API_BASE()}${path}`, { headers: authHeaders(apiKey), signal });
   } catch (err) {
     if (err.name === 'AbortError') throw err;
+    checkDeadline();
     throw new PcoError(`Planning Center API unreachable: ${err.message}`, { code: 'unreachable' });
   }
+  checkDeadline();
   if (res.status === 401 || res.status === 403) {
     throw new PcoError('Planning Center rejected the API key (401/403)', { status: res.status, code: 'unauthorized' });
   }
@@ -134,10 +142,11 @@ async function listPlanGroups({ apiKey, signal } = {}) {
   };
   const typeName = (t) => (t.attributes && t.attributes.name) || 'Service';
 
-  // Fetch upcoming plans for every active service type, in parallel.
+  // Linux starts a native thread per request. Limit concurrent lookups and
+  // stop taking more service types as soon as the catalogue fails.
   const activeTypes = types.filter(isActive);
   const plansByType = new Map();
-  await Promise.all(activeTypes.map(async (type) => {
+  async function readType(type) {
     const typePlans = await pagingGet(`/service_types/${type.id}/plans?filter=future&order=sort_date`, {
       apiKey,
       signal,
@@ -154,7 +163,17 @@ async function listPlanGroups({ apiKey, signal } = {}) {
         title: attrs.title || '',
       };
     }));
-  }));
+  }
+  let next = 0;
+  async function worker() {
+    try {
+      while (next < activeTypes.length) await readType(activeTypes[next++]);
+    } catch (error) {
+      next = activeTypes.length;
+      throw error;
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(4, activeTypes.length) }, worker));
 
   const assigned = new Set();
   const groups = [];

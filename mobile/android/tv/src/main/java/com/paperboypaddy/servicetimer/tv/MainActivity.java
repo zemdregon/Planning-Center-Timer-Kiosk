@@ -42,7 +42,8 @@ public class MainActivity extends Activity {
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private Connection connection;
     private JSONObject snapshot;
-    private long sampledAt, generation;
+    private long sampledAt, requested;
+    private volatile long generation;
     private boolean active, busy;
     private float unit;
     private TextView eyebrow, title, clock, message, cue, next, symbolsLabel, symbols, detail, status;
@@ -67,7 +68,8 @@ public class MainActivity extends Activity {
     public void onResume() {
         super.onResume();
         active = true;
-        handler.post(ticker);
+        // Recheck freshness before drawing the frame left over from sleep.
+        ticker.run();
         handler.post(poller);
     }
     @Override
@@ -288,7 +290,8 @@ public class MainActivity extends Activity {
             try {
                 Connection candidate = new Connection(endpoint, fingerprint, null);
                 JSONObject result =
-                    candidate.request("enroll", new JSONObject().put("code", setupCode));
+                    candidate.request("enroll", new JSONObject().put("code", setupCode),
+                        () -> generation == attempt);
                 Connection saved =
                     new Connection(candidate.address, candidate.pin, result.getString("token"));
                 runOnUiThread(() -> {
@@ -321,7 +324,7 @@ public class MainActivity extends Activity {
     private void screen() {
         // A restored pairing may never receive its first response. Start timing
         // when this screen opens, independently of failed attempts and retries.
-        sampledAt = SystemClock.elapsedRealtime();
+        requested = sampledAt = SystemClock.elapsedRealtime();
         base();
         eyebrow = label("Service Timer", 3, KioskColors.MUTED, false);
         eyebrow.setSingleLine(true);
@@ -470,18 +473,25 @@ public class MainActivity extends Activity {
         long attempt = generation;
         busy = true;
         io.execute(() -> {
+            // A previous request may have occupied the worker through several resumes.
+            if (attempt != generation)
+                return;
             try {
                 long sent = SystemClock.elapsedRealtime();
-                JSONObject result = local ? HostRuntime.display() : current.request("snapshot", null);
+                JSONObject result = local ? HostRuntime.display() : current.request("snapshot", null,
+                    () -> attempt == generation && !DisplayResponse.expired(sent, SystemClock.elapsedRealtime()));
                 if (result.optJSONObject("view") == null)
                     result.put("view", legacyView(result));
                 long stamp = DisplayTime.midpoint(sent, SystemClock.elapsedRealtime());
                 runOnUiThread(() -> {
                     if (attempt != generation || !active)
                         return;
-                    snapshot = result;
-                    sampledAt = stamp;
                     busy = false;
+                    if (!local && DisplayResponse.expired(sent, SystemClock.elapsedRealtime()))
+                        return;
+                    snapshot = result;
+                    requested = sent;
+                    sampledAt = stamp;
                     render();
                 });
             } catch (Exception e) {
@@ -508,7 +518,7 @@ public class MainActivity extends Activity {
         }
     };
     private void render() {
-        DisplayTime time = new DisplayTime(hostMode, sampledAt, SystemClock.elapsedRealtime());
+        DisplayTime time = new DisplayTime(hostMode, requested, sampledAt, SystemClock.elapsedRealtime());
         if (snapshot == null) {
             if (time.lost) {
                 show(title, "Connection lost");
@@ -521,13 +531,15 @@ public class MainActivity extends Activity {
         long age = time.age;
         JSONObject view = snapshot.optJSONObject("view");
         boolean lost = time.lost;
-        boolean timing = !lost && "timer".equals(view.optString("screen"));
+        boolean service = "timer".equals(view.optString("screen"));
+        boolean timing = !lost && service;
         Long deadline = snapshot.isNull("deadline") ? null : snapshot.optLong("deadline");
         long remaining = timing ? time.remaining(deadline, snapshot.optLong("now"), snapshot.optLong("remaining")) : 0;
         boolean over = timing && remaining < 0;
         boolean danger = timing && (over || snapshot.optBoolean("hold"));
         boolean warning = timing && remaining <= snapshot.optLong("warning", 60) * 1000;
-        if (!lost && (timing || hostMode))
+        // A network outage during a service must not send the TV to sleep.
+        if (service || hostMode)
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else
             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);

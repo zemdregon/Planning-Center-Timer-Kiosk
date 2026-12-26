@@ -290,7 +290,7 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
   async function readPlan(id) {
     const service = findService(id);
     if (!service) throw new PlanError(404, 'Select a saved service.');
-    const opts = { apiKey: await pcoApiKey(), signal: AbortSignal.timeout(20000) };
+    const opts = { signal: AbortSignal.timeout(20000), apiKey: await pcoApiKey() };
     if (!opts.apiKey) throw new PlanError(400, 'Sign in to Planning Center first.');
     const plan = service.serviceId;
     const type = service.serviceTypeId || await pco.resolveServiceTypeId(plan, opts);

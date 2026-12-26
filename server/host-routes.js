@@ -238,9 +238,10 @@ function mountPlanningCenter(api, host) {
     return status();
   }
   async function plans(req, res) {
+    const signal = host.signal(req, res);
     const apiKey = await host.credential();
     if (!apiKey) throw new SetupError(400, 'Sign in to Planning Center first.', 'unauthorized');
-    return pco.listPlanGroups({ apiKey, signal: host.signal(req, res) });
+    return pco.listPlanGroups({ apiKey, signal });
   }
   const flatten = groups => groups.flatMap(group => group.serviceTypes.flatMap(type => type.plans));
 

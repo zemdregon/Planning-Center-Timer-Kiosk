@@ -71,6 +71,12 @@ pairing, Apple TV returns to **Connect your TV**. Use a new setup code or
 choose **Use TV as kiosk**.
 
 
+During a service, Android TV keeps the screen awake while it reconnects. It
+counts the ten seconds from the start of the request, including time asleep.
+A late reply cannot bring an old countdown or cue back onto the screen.
+The TV also counts the time spent waiting for a reply against the life of the
+pairing code and symbols.
+
 A TV that follows a kiosk can only show the timer. It cannot control it, and it
 cannot read accounts, history or the Planning Center sign-in. The kiosk stores
 only a hash of the TV's credential. One kiosk can have 20 such TVs.
