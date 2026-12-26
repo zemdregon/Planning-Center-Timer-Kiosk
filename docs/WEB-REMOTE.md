@@ -29,7 +29,9 @@ when the kiosk supplies it. Enter the password again when ready. The remote
 never submits it again for you.
 
 The remote reads the timer once a second. It counts down between updates
-using the kiosk's deadline. During an interruption it keeps the last snapshot,
+using the kiosk's deadline. It discards timer replies that take five seconds
+or longer, even if the tab was asleep. Loading a service allows 30 seconds.
+During an interruption it keeps the last snapshot,
 blocks controls and retries reads with delays up to 15 seconds. The banner
 shows the time of the last kiosk reading and the next retry. **Retry now**
 starts a fresh read. If the local process restarted, use its new link.

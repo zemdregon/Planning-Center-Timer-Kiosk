@@ -230,6 +230,19 @@ test('viewers can inspect, operators can disarm and admins alone configure or te
   assert.equal(f.calls.length, 1);
 });
 
+test('a second stop invalidates a pending enable even when cues are already off', async t => {
+  const f = await setup(t);
+  const off = await f.post('cues/enabled', { enabled: false });
+  const delayed = { enabled: true, revision: off.revision };
+  const stopped = await f.post('cues/enabled', { enabled: false });
+  assert.notEqual(stopped.revision, off.revision);
+  f.restart();
+  assert.equal((await f.local('cues/enabled', delayed)).status, 409);
+  assert.equal((await f.get()).enabled, false);
+  assert.equal((await f.post('cues/enabled', { enabled: true, revision: stopped.revision })).enabled, true);
+  assert.equal(f.calls.length, 0);
+});
+
 test('a stop wins against stale enable requests and cancels queued output across rearming', async t => {
   let finish;
   const f = await setup(t, () => new Promise(resolve => { finish = resolve; }),
