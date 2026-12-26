@@ -22,13 +22,18 @@ Every kiosk screen, remote and watch shows the selected mode and uses the kiosk'
 
 Actual time includes overtime and excludes pauses and emergency holds. Loading
 another plan or choosing the idle screen closes the current run. The history
-summary counts only closed runs.
+summary counts the last 100 closed runs. The kiosk also keeps the last 250
+operator actions. If the clock moves back, automatic playback counts each
+scheduled interval only once. A manual command can resume measurement
+immediately at the corrected time.
 
 When an older kiosk has a timer but no history, the first start after the
 upgrade saves a partial run. Measurement begins then and survives restarts
 even if nobody touches the controls. If storage is temporarily unavailable,
 the timer keeps running and the next successful command saves the partial run.
-The countdown keeps its original deadline.
+The countdown keeps its original deadline. If the operator had taken manual
+control of a filtered service, the kiosk matches the saved items to a service
+time so that history credits each item in the original plan.
 
 ## Finish estimates
 

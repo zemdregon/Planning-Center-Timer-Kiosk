@@ -195,6 +195,7 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
     if (state.items) {
       const now = Date.now();
       if (!state.planTimeId) state.planTimeId = state.schedule || defaultTime(state.times || [], now, state.order || state.items);
+      Object.assign(state, journal.legacySelection(state));
       // A timer saved before history was introduced may keep running across
       // several restarts without a command to persist its first checkpoint.
       if (!state.run) {
