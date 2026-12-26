@@ -539,13 +539,39 @@ Future<void> _scanPairingQr(BuildContext context, app.TimerController c) async {
     return;
   }
   try {
-    final locator = await c.openScan(PairingLocator.parse(value));
+    final scanned = PairingLocator.parse(value);
+    if (!await _confirmScanned(context, c, scanned)) return;
+    final locator = await c.openScan(scanned);
     if (locator != null && context.mounted) {
       await _followLocator(context, c, locator);
     }
   } on FormatException catch (_) {
     if (context.mounted) _feedbackNotice(context, 'Invalid kiosk QR code.');
   }
+}
+
+/// Anyone can make a code. Before the app contacts a kiosk that the code would
+/// set up, the person sees where it is and agrees.
+Future<bool> _confirmScanned(
+  BuildContext context,
+  app.TimerController c,
+  PairingLocator code,
+) async {
+  final setsUp =
+      code.setupToken != null ||
+      !c.saved.containsKey(code.id) &&
+          (code.networkToken != null || code.bluetooth);
+  if (!setsUp) return true;
+  final where = [
+    for (final address in code.addresses) '${address.host}:${address.port}',
+    if (code.bluetooth) 'Bluetooth',
+  ].join('\n');
+  return _confirm(
+    context,
+    'Set up this kiosk?',
+    '${context.tr('Continue only if this kiosk is yours and it is next to you.')}\n\n$where',
+    action: 'Continue',
+  );
 }
 
 /// Continues with a kiosk that can be reached: its administrator, or signing in.
@@ -560,7 +586,7 @@ Future<void> _followLocator(
     final result = await c.verifyPairingLocator(locator);
     if (context.mounted && result != null) {
       if (c.saved.containsKey(result.id)) {
-        await c.select(result, scanned: true);
+        await c.select(result);
       } else {
         await _pair(context, c, result, scanned: true);
       }
@@ -592,9 +618,7 @@ class _QrReaderState extends State<_QrReader> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Text(
-        context.tr(
-          'Scan the code on the kiosk screen. If this kiosk still needs Planning Center, sign-in opens next.',
-        ),
+        context.tr('Scan the code on the kiosk screen.'),
         style: _type(15, color: context.muted),
       ),
       const SizedBox(height: 14),

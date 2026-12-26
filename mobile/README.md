@@ -69,7 +69,7 @@ Each store needs only its own keys. To turn uploads on, create an environment na
 ## Test on the local network
 
 1. Start a kiosk on the same network. It answers on port 8443 and announces itself as `_servicetimer._tcp`. On iOS grant Local Network permission when prompted.
-2. Connect the phone to the kiosk LAN. On a fresh kiosk use **Scan kiosk QR** and create the administrator. Planning Center sign-in then opens by itself, followed by choosing a service. A Linux kiosk without a network gets its Wi-Fi first; see [below](#give-a-kiosk-its-wi-fi).
+2. Connect the phone to the kiosk LAN. On a fresh kiosk use **Scan kiosk QR** and check the address that the app shows, and create the administrator. Then tap **Sign in to Planning Center** and choose a service. A Linux kiosk without a network gets its Wi-Fi first; see [below](#give-a-kiosk-its-wi-fi).
 3. For a configured kiosk choose a discovered device or enter its HTTPS address. Compare the five pairing symbols with the TV and sign in.
 4. Choose or import a Planning Center service. Confirm loading. Verify start/pause, reset, back/next, arbitrary item selection, ±1 minute, schedule following, display preferences, idle and TV identification.
 5. Test loss of Wi-Fi, background/resume, multiple phones, a changed kiosk IP and certificate replacement. Confirm that playback stays on the kiosk and a changed leaf requires a new pairing.
@@ -101,7 +101,7 @@ The app uses the existing `/api/pairing/start`, `/api/pairing/finish`, `/api/aut
 
 On first launch the app asks how to sign in: **Sign in with Planning Center** or **Continue local only**. **App preferences > Account** shows the choice and changes it. An install that already has kiosks stays local only until the person chooses. With a Planning Center account, opening a kiosk that belongs to a church signs in through the browser. The kiosk username and password always work too. If a session ends, the browser opens again only after a tap. The app keeps the person's name, their church and both ids in secure storage, and no Planning Center token. Signing out also removes the kiosk sessions that the account opened on this phone. The rules are in [Accounts and sign-in](../docs/ACCOUNTS.md).
 
-Scanning any kiosk's QR code starts the real Planning Center sign-in once the person has an administrator session on a kiosk that is not connected. It runs once for each scan. It does not run for operators, viewers, demo kiosks, connected kiosks or kiosks opened without a scan. After a cancel, **Sign in to Planning Center** stays on the main screen. A kiosk without a network gets its Wi-Fi first.
+Anyone can make a code, so before the app contacts a kiosk that a code would set up, it shows the address and asks. Scanning never opens Planning Center by itself: an administrator of a kiosk that is not connected taps **Sign in to Planning Center**. A kiosk without a network gets its Wi-Fi first.
 
 The app does not register `servicetimer://pair` as a system link. A first-run code skips the symbol check and leads to a sign-in that is relayed to the kiosk it names, so it must come from the in-app scanner. A web page or another app could otherwise open such a link, and another app could claim the same scheme and receive the setup token.
 

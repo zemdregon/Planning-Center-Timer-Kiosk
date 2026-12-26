@@ -33,8 +33,8 @@ iPhones and Android phones control every kiosk. See
 1. Start the kiosk. A Linux kiosk without a network can
    [get its Wi-Fi from a phone](docs/SETUP.md#give-the-kiosk-a-network).
 2. Join the kiosk's network with a phone. In Service Timer, choose **Scan kiosk
-   QR**, scan the screen and create the administrator. Planning Center sign-in then
-   opens by itself. On Linux, Windows and macOS you can also do this on the
+   QR**, scan the screen and create the administrator. Then tap **Sign in to
+   Planning Center**. On Linux, Windows and macOS you can also do this on the
    kiosk itself.
 3. Choose **Choose service**, select an upcoming plan and load it. The first item
    starts paused.

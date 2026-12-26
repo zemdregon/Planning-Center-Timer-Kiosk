@@ -311,6 +311,8 @@ void main() {
         expect(find.text('Create administrator'), findsOneWidget);
         await phone.submitAccount('Create account');
         expect(phone.controller.page, Page.timer);
+        expect(phone.signIn.urls, isEmpty);
+        await phone.tap('Sign in to Planning Center');
         expect(phone.signIn.urls, hasLength(1));
         expect(api.lastAddress('pco/oauth/finish').host, '127.0.0.1');
         expect(phone.device.records.single.address, NetworkApi.venue);
@@ -601,6 +603,8 @@ void main() {
         expect(api.requests.map((r) => r.$4), everyElement(isNull));
         expect(phone.controller.page, Page.timer);
         expect(api.lastAddress('state'), NetworkApi.venue);
+        expect(phone.signIn.urls, isEmpty);
+        await phone.tap('Sign in to Planning Center');
         expect(phone.signIn.urls, hasLength(1));
         expect(phone.device.records.single.address, NetworkApi.venue);
       },

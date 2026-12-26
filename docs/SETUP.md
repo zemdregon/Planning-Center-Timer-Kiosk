@@ -66,8 +66,9 @@ The kiosk screen shows a code.
 **With a phone:** Install Service Timer on an iPhone or Android phone and join
 the kiosk's network. (If the kiosk has no network yet, [the phone can choose
 one](#give-the-kiosk-a-network).) Choose **Scan kiosk QR** in the app and scan the screen.
+Check the address that the app shows, and continue.
 Create the administrator with a password of at least eight characters.
-Planning Center sign-in then opens by itself. A code works for three minutes,
+Then tap **Sign in to Planning Center**. A code works for three minutes,
 and the screen shows a new one when it expires.
 
 **On the kiosk:** Connect a keyboard and mouse. Choose **Sign In on This
