@@ -25,7 +25,10 @@ function planClock(state, timeId) {
 // Automatic following remains available independently of manually advancing
 // with planned item deadlines.
 function scheduled(state, now) {
-  if (!state.schedule) return state;
+  if (!state.schedule) {
+    // The saved remaining time is frozen only while paused or on hold.
+    return state.deadline == null ? state : { ...state, remaining: state.deadline - now };
+  }
   const clock = planClock(state, state.schedule);
   if (!clock) return state;
   const { items, starts } = clock;
