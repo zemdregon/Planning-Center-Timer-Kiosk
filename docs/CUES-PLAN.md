@@ -1,7 +1,8 @@
 # Plan: MIDI and ProPresenter cues
 
-Not built yet. This plan says what cues will do and where they fit, so that
-later work does not need to change the timer.
+The shared timing rules in `server/cues.js` run against snapshots of the timer.
+`test/cues.test.js` checks them with a synthetic clock. The following sections
+describe how the kiosk and remote use them and which outputs are planned.
 
 ## What it does
 
@@ -112,7 +113,7 @@ New routes stay behind the normal sign-in: `cues`, `cues/connections`,
 
 ## Order of work
 
-1. `cues.js` with `due()` and tests for every rule, using a fake output.
+1. Shared timing rules and next-cue prediction (implemented).
 2. ProPresenter macros and stage messages, tested against a fake server.
 3. Setup pages on the phone and in the Linux, Mac and Windows apps.
 4. MIDI output on macOS and Windows, then Linux and the TVs.
