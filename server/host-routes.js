@@ -234,7 +234,11 @@ function mountPlanningCenter(api, host) {
     if (!apiKey) throw new SetupError(400, 'Sign in to Planning Center first.', 'unauthorized');
     return pco.listPlanGroups({ apiKey, signal: host.signal(req, res) });
   }
-  const flatten = groups => groups.flatMap(group => group.serviceTypes.flatMap(type => type.plans));
+  function* catalogPlans(groups) {
+    for (const group of groups) {
+      for (const type of group.serviceTypes) yield* type.plans;
+    }
+  }
 
   api.get('/api/pco/status', guard(async (req, res) => res.json(await status())));
   api.post('/api/pco/oauth/start', guard(async (req, res) => res.json(await setup.start(req.actor))));
@@ -254,7 +258,7 @@ function mountPlanningCenter(api, host) {
   api.get('/api/pco/plans', guard(async (req, res) => {
     const groups = await plans(req, res);
     const existing = new Set(services.list().map(service => service.serviceId));
-    for (const plan of flatten(groups)) plan.existing = existing.has(plan.id);
+    for (const plan of catalogPlans(groups)) plan.existing = existing.has(plan.id);
     res.json({ groups });
   }));
 
@@ -263,13 +267,21 @@ function mountPlanningCenter(api, host) {
     if (!ids.length || ids.length > 100 || ids.some(id => !/^\d+$/.test(id))) {
       return res.status(400).json({ error: 'Choose a service plan.' });
     }
-    const available = flatten(await plans(req, res));
+    // Keep just the first match per requested ID, even if a service type
+    // appears in more than one folder. Create services in the caller's order.
+    const wanted = new Set(ids);
+    const available = new Map();
+    for (const plan of catalogPlans(await plans(req, res))) {
+      if (wanted.delete(plan.id)) available.set(plan.id, plan);
+      if (!wanted.size) break;
+    }
     const saved = [...services.list()];
+    const existing = new Set(saved.map(service => service.serviceId));
     const created = [];
     const skipped = [];
     for (const id of ids) {
-      const plan = available.find(item => item.id === id);
-      if (saved.some(service => service.serviceId === id)) { skipped.push({ id, reason: 'already exists' }); continue; }
+      const plan = available.get(id);
+      if (existing.has(id)) { skipped.push({ id, reason: 'already exists' }); continue; }
       if (!plan) { skipped.push({ id, reason: 'not found' }); continue; }
       const service = { id: host.newId(), serviceId: id, serviceTypeId: plan.serviceTypeId || null,
         name: `${plan.serviceTypeName} · ${plan.shortDates || plan.sortDate || id}` };
