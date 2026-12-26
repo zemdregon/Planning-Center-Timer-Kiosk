@@ -20,6 +20,7 @@ public sealed partial class TimerPage : UserControl, IControlPage
     private readonly DispatcherTimer ticker = new() { Interval = TimeSpan.FromMilliseconds(100) };
     private string drawn = "";
     private Tone drawnTone;
+    private bool switchingCues;
 
     public TimerPage(ControlSession session, TimerSession live)
     {
@@ -41,6 +42,7 @@ public sealed partial class TimerPage : UserControl, IControlPage
         CueBox.KeyDown += (_, args) => OnEnter(args, SendCueAsync);
         SendCueButton.Click += session.Click(SendCueAsync);
         ClearCueButton.Click += session.Click(() => live.SendAsync("clearCue"));
+        AutomationButton.Click += session.Click(SwitchCuesAsync);
         ModePicker.SelectionChanged += (_, _) => session.Attempt(ChangeModeAsync);
         WarningBox.ValueChanged += (_, _) => session.Attempt(SaveDisplayAsync);
         ShowNextSwitch.Toggled += (_, _) => session.Attempt(SaveDisplayAsync);
@@ -78,6 +80,37 @@ public sealed partial class TimerPage : UserControl, IControlPage
 
     private Task SendCueAsync() => live.SendAsync("cue", new JsonObject { ["text"] = CueBox.Text });
 
+    private async Task SwitchCuesAsync()
+    {
+        if (switchingCues || live.Timer?.Automation is not { } cues || !live.Timer.Rules(session.ReadOnly).SwitchCues) return;
+        switchingCues = true;
+        AutomationButton.IsEnabled = false;
+        try
+        {
+            await session.Kiosk.PostAsync("cues/enabled", cues.Toggle());
+            await live.RefreshAsync();
+        }
+        finally
+        {
+            switchingCues = false;
+            Draw();
+        }
+    }
+
+    private void DrawCues(TimerState timer)
+    {
+        var cues = timer.Automation;
+        AutomationCard.Visibility = Ui.Visible(cues != null);
+        CueProblems.IsOpen = cues?.Problems.Length > 0;
+        if (cues == null) return;
+        CueProblems.Message = cues.Problems;
+        AutomationCard.Description = !cues.Configured ? "No connection or matching cue for this service."
+            : !cues.Enabled ? "Off" : cues.Next == "" ? "On" : "On · Next · " + cues.Next;
+        AutomationButton.Visibility = Ui.Visible(!session.ReadOnly);
+        AutomationButton.IsEnabled = !switchingCues && timer.Rules(session.ReadOnly).SwitchCues;
+        AutomationButton.Content = cues.Enabled ? "Turn cues off" : "Turn cues on";
+    }
+
     private void OnEnter(KeyRoutedEventArgs args, Func<Task> action)
     {
         if (args.Key != VirtualKey.Enter) return;
@@ -114,6 +147,8 @@ public sealed partial class TimerPage : UserControl, IControlPage
     {
         if (live.Timer is not { } timer) return;
         Tick();
+        // Cues can change between two reads of the same timer revision.
+        DrawCues(timer);
         var services = session.State.Services;
         var key = string.Join('|', [timer.Revision, timer.Index, timer.CanUndo, .. services]);
         if (key == drawn) return;
