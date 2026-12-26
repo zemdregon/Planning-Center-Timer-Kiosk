@@ -68,6 +68,8 @@ impl Host {
             client: http::Client::new(&options.update_repo),
             device: device(options),
             synthetic: options.qa.planning_center,
+            #[cfg(test)]
+            cue_requests: Mutex::default(),
             bluetooth: Default::default(),
             started: Instant::now(),
             host: OnceLock::new(),
@@ -248,6 +250,40 @@ pub mod tests {
         gtk::glib::MainContext::new().block_on(future)
     }
 
+    /// Exercise the real clock, QuickJS and worker queue without any client
+    /// polling the timer or the display after the countdown starts.
+    fn run_until_idle_cue(host: &Host, loaded: &Value) -> Value {
+        let post = |path: &str, body: Value| wait(host.local("POST", path, Some(body))).unwrap();
+        let connected = post("cues/connections", json!({
+            "revision": loaded["automation"]["revision"], "connection": { "address": "192.168.1.5", "port": 1025 }
+        }));
+        let saved = post("cues", json!({
+            "revision": connected["revision"], "serviceId": connected["serviceId"],
+            "cues": [{ "itemId": connected["items"][0]["id"], "when": "overtime", "action": "stage", "value": "Synthetic message" }]
+        }));
+        post("cues/enabled", json!({ "revision": saved["revision"], "enabled": true }));
+        let short = post("timer", json!({ "action": "duration", "seconds": 1, "revision": loaded["revision"], "indexAtClick": loaded["index"] }));
+        let started = post("timer", json!({ "action": "start", "revision": short["revision"], "indexAtClick": short["index"] }));
+        assert_eq!(started["automation"]["next"]["at"], started["deadline"]);
+
+        // Wait for durable delivery, not just the initial reservation.
+        let until = Instant::now() + Duration::from_secs(10);
+        loop {
+            let state = host.bridge.storage.read("host.timer.json").unwrap().unwrap();
+            let recent = &state["automation"]["recent"];
+            if recent[0]["status"] == "sent" {
+                assert_eq!(recent.as_array().unwrap().len(), 1);
+                assert_eq!(recent[0]["at"], started["deadline"]);
+                assert_eq!(*lock(&host.bridge.cue_requests), [json!({
+                    "address": "192.168.1.5", "port": 1025, "method": "PUT", "path": "/v1/stage/message", "body": "Synthetic message"
+                })]);
+                return recent.clone();
+            }
+            assert!(Instant::now() < until, "No automatic delivery while idle: {recent}");
+            thread::sleep(Duration::from_millis(25));
+        }
+    }
+
     /// The real bundle in the real runtime: setup, sign-in, a service, the
     /// timer, a restart and an older kiosk's files.
     #[test]
@@ -275,7 +311,7 @@ pub mod tests {
         let loaded = post(&host, "timer", json!({ "action": "load", "id": made["created"][0]["id"], "revision": revision })).unwrap();
         assert_eq!(loaded["capabilities"]["cues"], 1);
         assert_eq!(get(&host, "cues")["enabled"], false);
-        post(&host, "timer", json!({ "action": "start", "revision": loaded["revision"], "indexAtClick": loaded["index"] })).unwrap();
+        let recent = run_until_idle_cue(&host, &loaded);
         let picture = screen(&host);
         assert_eq!(picture["view"]["screen"], "timer");
         assert!(picture["deadline"].is_number());
@@ -295,6 +331,8 @@ pub mod tests {
         });
         let host = again.expect("the first copy let go of the files");
         assert_eq!(screen(&host)["deadline"], picture["deadline"]);
+        assert_eq!(get(&host, "cues")["recent"], recent);
+        assert!(lock(&host.bridge.cue_requests).is_empty());
         assert_eq!(get(&host, "pco/status")["connected"], true);
         let config = std::fs::read_to_string(dir.join("config.json")).unwrap();
         assert!(config.contains("$2b$10$") && !config.contains("synthetic-password") && !config.contains("oken\": \""));
