@@ -142,6 +142,7 @@ fn spanish(text: &str) -> &str {
         "Warning color" => "Color de aviso",
         "Show the next item" => "Mostrar el siguiente elemento",
         "Finishes about" => "Fin previsto",
+        "This kiosk" => "Este quiosco",
         "Last change" => "Último cambio",
         "Pause" => "Pausar",
         "Release Hold…" => "Quitar pausa…",
