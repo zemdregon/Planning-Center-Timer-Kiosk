@@ -93,8 +93,8 @@ test('automatic playback can recover offline from the published order without a 
 });
 
 test('a broken elapsed marker falls back to the running deadline through pause and mode changes', async () => {
-  const fixture = createKiosk({ now: () => start + 10000 });
-  fixture.storage.set(file, JSON.stringify({ ...saved, deadline: start + 90000, itemElapsedMs: 1000,
+  const fixture = createKiosk({ now: () => start + 40000 });
+  fixture.storage.set(file, JSON.stringify({ ...saved, deadline: start + 120000, itemElapsedMs: 1000,
     itemRunStartedAt: 'unavailable', planTimeId: 'early', timingMode: 'schedule', starts: ['bad'],
     times: [{ id: {}, startsAt: saved.times[0].startsAt }, { id: 'invalid', startsAt: '?' }, ...saved.times] }));
   const { local } = fixture.boot();
@@ -106,6 +106,19 @@ test('a broken elapsed marker falls back to the running deadline through pause a
   assert.equal(paused.remaining, 80000);
   const manual = (await local('timer', { revision: paused.revision, action: 'timingMode', mode: 'duration' })).data;
   assert.equal(manual.remaining, 80000);
+});
+
+test('a countdown from before automatic schedules still runs before the first item', async () => {
+  const fixture = createKiosk({ now: () => start - 8000 });
+  fixture.storage.set(file, JSON.stringify({ revision: 'old', id: 'morning', name: 'Morning',
+    items: order, times: saved.times, index: -1, remaining: 30000, deadline: start }));
+  const kiosk = fixture.boot();
+  assert.equal(kiosk.display().title, 'Service starts in');
+  const paused = (await kiosk.local('timer', { revision: 'old', action: 'pause' })).data;
+  assert.equal(paused.remaining, 8000);
+  const restored = (await fixture.boot().local('timer', { revision: paused.revision, action: 'undo' })).data;
+  assert.equal(restored.index, -1);
+  assert.equal(restored.deadline, start);
 });
 
 test('a missing manual start never moves the countdown to a different service on restart', async () => {

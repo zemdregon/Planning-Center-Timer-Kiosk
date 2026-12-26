@@ -5,6 +5,7 @@ const { randomUUID } = require('node:crypto');
 const pco = require('./pco');
 const { mountCues } = require('./cue-controller');
 const journal = require('./timer-history');
+const { playbackClock, shiftTimer } = require('./timer-clock');
 
 // The published start anchors the first in-service item.
 function planClock(state, timeId) {
@@ -204,8 +205,9 @@ class PlanError extends Error {
 }
 
 // `connected` reports whether any screen is currently showing this timer.
-module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, connected, activate, output, control }) {
+module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, connected, activate, output, control, elapsedMs = Date.now }) {
   const file = configPath && configPath + '.timer.json';
+  let retryAt = null;
   let state = { revision: randomUUID(), events: [], history: [] };
   if (file && fs.existsSync(file)) {
     const restoreTimer = require('./timer-restore');
@@ -228,12 +230,19 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
     }
   }
 
+  // A process restart loses our elapsed-time reference. Count downtime by
+  // the wall clock, but never give time back before the last saved command.
+  const clock = playbackClock(elapsedMs);
+  const boot = Date.now();
+  if (state.run?.checkpointAt > boot) state = shiftTimer(state, boot - state.run.checkpointAt);
+
   const cues = output && mountCues(app, { ...output, read: () => state, persist, scheduled });
   function persist(next) {
     if (file) {
       fs.writeFileSync(file + '.tmp', JSON.stringify(next), { mode: 0o600 });
       fs.renameSync(file + '.tmp', file);
     }
+    retryAt = null;
     state = next;
   }
   function save(next, now) {
@@ -248,6 +257,18 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
     if (!next.schedule && next.run?.checkpointAt > now) next.run = { ...next.run, checkpointAt: now };
     next.revision = randomUUID();
     persist(next);
+  }
+  function sampleTime() {
+    const { now, ticks, delta } = clock();
+    const corrected = delta ? shiftTimer(state, delta) : state;
+    if (corrected !== state || (retryAt != null && ticks >= retryAt)) {
+      // Keep the same revision and event log. A failed background write
+      // must not blank the display. Commands still require a successful save.
+      state = corrected;
+      try { persist(state); }
+      catch { retryAt = ticks + 5000; }
+    }
+    return now;
   }
   function checkpoint(now) {
     return journal.accrue(state.run, state, now, scheduled);
@@ -271,7 +292,7 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
       return true;
     }
     if (state.hold) return false;
-    const now = Date.now();
+    const now = sampleTime();
     const history = addHistory(now, reason);
     const previous = scheduled(state, now);
     commit({ history, events: state.events,
@@ -279,7 +300,7 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
     return true;
   }
   function send(res, actor) {
-    const now = Date.now();
+    const now = sampleTime();
     const view = scheduled(state, now);
     const { order, itemSlots, ...visible } = timerFields(view);
     const lastAction = state.events?.at(-1) || null;
@@ -322,7 +343,7 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
   app.post('/api/timer/plan/check', preview);
   app.get('/api/timer/events', (req, res) => res.set('Cache-Control', 'no-store').json({ events: [...(state.events || [])].reverse() }));
   app.get('/api/timer/history', (req, res) => {
-    const now = Date.now();
+    const now = sampleTime();
     res.set('Cache-Control', 'no-store').json({ runs: [...(state.history || [])].reverse(), active: journal.report(checkpoint(now), state, now) });
   });
   app.get('/api/timer/history/summary', (req, res) => res.set('Cache-Control', 'no-store').json(journal.summarize(state.history || [])));
@@ -340,7 +361,7 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
         if (req.controlCurrent && !req.controlCurrent()) return conflict();
         if (stale() || findService(body.id)?.serviceId !== plan.serviceId || findService(body.id)?.name !== plan.name) return conflict();
         if (body.planHash && body.planHash !== plan.planHash) return res.status(409).json({ error: 'The Planning Center plan changed. Review the updated plan before loading.', code: 'plan_changed' });
-        const now = Date.now();
+        const now = sampleTime();
         const next = { id: plan.id, name: plan.name, items: plan.items, order: plan.items, times: plan.times,
           planHash: plan.planHash, planTimeId: defaultTime(plan.times, now, plan.items), itemSlots: plan.items.map((_, index) => index),
           index: 0, remaining: plan.items[0].seconds * 1000, deadline: null, itemElapsedMs: 0, itemRunStartedAt: null,
@@ -356,7 +377,7 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
         activate(plan.id);
       } else {
         if (!state.items) return res.status(400).json({ error: 'Load a service first.' });
-        const now = Date.now();
+        const now = sampleTime();
         const view = scheduled(state, now);
         if (state.schedule && !['schedule','settings','cue','clearCue','hold','display'].includes(body.action) && body.indexAtClick !== view.index) return conflict();
         const run = checkpoint(now);
@@ -414,7 +435,7 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
     }
   });
   function displaySnapshot(startLabel = 'Service starts in') {
-    const now = Date.now();
+    const now = sampleTime();
     const view = scheduled(state, now);
     if (!view.items) return { now, active: false };
     let next = view.index + 1;
