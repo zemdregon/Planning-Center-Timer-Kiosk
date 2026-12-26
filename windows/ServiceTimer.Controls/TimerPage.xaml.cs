@@ -59,15 +59,15 @@ public sealed partial class TimerPage : UserControl, IControlPage
 
     private async Task LoadAsync()
     {
-        if (ServicePicker.SelectedItem is not SavedService service) return;
-        if (live.Timer?.Loaded == true && !await Dialogs.ConfirmAsync(this, "Replace the current timer?", "The service loads fresh from Planning Center.", "Load")) return;
-        await live.SendAsync("load", new JsonObject { ["id"] = service.Id });
+        if (ServicePicker.SelectedItem is not SavedService service || live.Timer is not { } timer) return;
+        if (timer.Loaded && !await Dialogs.ConfirmAsync(this, "Replace the current timer?", "The service loads fresh from Planning Center.", "Load")) return;
+        await live.SendAsync("load", new JsonObject { ["id"] = service.Id }, timer);
     }
 
     private async Task HoldAsync()
     {
-        if (live.Timer?.Held != true) await live.SendAsync("hold");
-        else if (await Dialogs.ConfirmAsync(this, "Release the emergency hold?", "The timer stays paused.", "Release")) await live.SendAsync("releaseHold");
+        if (live.Timer is not { Held: true } timer) await live.SendAsync("hold");
+        else if (await Dialogs.ConfirmAsync(this, "Release the emergency hold?", "The timer stays paused.", "Release")) await live.SendAsync("releaseHold", confirmed: timer);
     }
 
     private Task AdjustAsync(int seconds) => live.SendAsync("adjust", new JsonObject { ["seconds"] = seconds });

@@ -59,6 +59,10 @@ On the timer page, **Space** starts and pauses and the **left** and **right**
 arrow keys change the item. These keys do nothing while you type. The button in
 the title bar keeps a small timer above other windows.
 
+If another operator changes the timer during a confirmation, the kiosk can
+refuse the pending replacement, removal or hold release. Review the current
+timer before trying again. **Clear** also checks the timer shown in Services.
+
 ## Network
 
 The kiosk listens on port 443 with HTTPS. If another program uses that port it

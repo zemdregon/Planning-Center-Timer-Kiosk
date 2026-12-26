@@ -14,6 +14,7 @@ public sealed record KioskState(IReadOnlyList<SavedService> Services, string? Ac
     bool NativeHost, bool PlanningCenterSignIn, bool Demo)
 {
     public static readonly KioskState Empty = new([], null, false, true, true, false);
+    public string? TimerRevision { get; init; }
 
     public static async Task<KioskState> LoadAsync(IKioskConnection kiosk, CancellationToken cancel = default)
     {
@@ -22,7 +23,18 @@ public sealed record KioskState(IReadOnlyList<SavedService> Services, string? Ac
         return new KioskState(
             [.. data.List("services").Select(item => new SavedService(item.Text("id") ?? "", item.Text("name") ?? "", item.Text("serviceId") ?? ""))],
             data.Text("activeServiceId"), data.Flag("adminConfigured"),
-            able.Number("nativeHost") == 1, able.Number("pcoOAuth") == 1, able.Number("demoHost") == 1);
+            able.Number("nativeHost") == 1, able.Number("pcoOAuth") == 1, able.Number("demoHost") == 1)
+            { TimerRevision = data.Text("timerRevision") };
+    }
+
+    // Built from the state on screen before opening a confirmation dialog.
+    // Older kiosks omit the revision.
+    public JsonObject ServiceCommand(SavedService? remove = null)
+    {
+        var body = new JsonObject();
+        if (remove != null) body["id"] = remove.Id;
+        if (TimerRevision != null) body["revision"] = TimerRevision;
+        return body;
     }
 
     public bool SameAs(KioskState other) => 

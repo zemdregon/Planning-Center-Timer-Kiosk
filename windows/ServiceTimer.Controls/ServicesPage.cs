@@ -20,7 +20,7 @@ public sealed partial class ServicesPage : CardPage
         Body.Children.Add(Section("Screens"));
         Body.Children.Add(Action("Clear the screens", "Unloads the current service.", "Clear", async () =>
         {
-            await session.Kiosk.PostAsync("deselect");
+            await session.Kiosk.PostAsync("deselect", session.State.ServiceCommand());
             await session.RefreshStateAsync();
         }));
     }
@@ -35,8 +35,9 @@ public sealed partial class ServicesPage : CardPage
 
     private async Task RemoveAsync(SavedService service)
     {
+        var command = Session.State.ServiceCommand(service);
         if (await Dialogs.ConfirmAsync(this, "Remove this service?", service.Name + " stays in Planning Center.", "Remove",
-            () => Session.Kiosk.PostAsync("services/remove", new JsonObject { ["id"] = service.Id }))) await Session.RefreshStateAsync();
+            () => Session.Kiosk.PostAsync("services/remove", command))) await Session.RefreshStateAsync();
     }
 
     private async Task BrowseAsync()
