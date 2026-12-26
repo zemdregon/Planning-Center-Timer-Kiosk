@@ -86,6 +86,7 @@ struct TimerPage: View {
   @State private var cue = ""
   @State private var replacing: Service?
   @State private var releasing = false
+  @State private var showingCues = false
 
   var body: some View {
     if let timer = session.timer, timer.loaded {
@@ -94,6 +95,7 @@ struct TimerPage: View {
         order(timer).frame(minWidth: 240, idealWidth: 300, maxWidth: 420)
       }
       .toolbar { serviceMenu }
+      .sheet(isPresented: $showingCues) { PresenterSheet(session: session) }
       .modifier(ReplaceService(session: session, service: $replacing))
       .confirmationDialog("Release the emergency hold?", isPresented: $releasing) {
         Button("Release Hold") { session.command("releaseHold") }
@@ -137,6 +139,15 @@ struct TimerPage: View {
       }
 
       Form {
+        if let cues = timer.automation {
+          HStack {
+            Toggle("Automatic cues", isOn: Binding(get: { cues.enabled }, set: { session.setCues($0, revision: cues.revision) }))
+              .disabled(!session.canOperate || !(cues.configured || cues.enabled))
+            Button("ProPresenter…") { showingCues = true }
+          }
+          if let next = cues.next { LabeledContent("Next cue", value: next) }
+          if let issue = cues.issue { Label(issue, systemImage: "exclamationmark.triangle").foregroundStyle(.orange) }
+        }
         LabeledContent("Adjust this item") {
           HStack {
             Button("−1 min") { session.command("adjust", ["seconds": -60]) }
