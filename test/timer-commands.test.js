@@ -48,7 +48,10 @@ test('a slow reload may not undo an emergency hold or close its run', async t =>
   assert.equal(s.file(), saved);
   assert.deepEqual(JSON.parse(saved).history, []);
   s.restart();
-  assert.deepEqual(await s.read(), held);
+  // Playback survives a restart, but the controller belongs to a live session.
+  const restored = await s.read();
+  assert.notEqual(restored.control.revision, held.control.revision);
+  assert.deepEqual(restored, { ...held, control: { ...held.control, revision: restored.control.revision } });
   assert.equal(s.display().remaining, 7500);
   assert.equal(s.display().hold, true);
 });

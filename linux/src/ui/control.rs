@@ -73,7 +73,10 @@ mod tests {
         let shared = json!({ "revision": "a", "enabled": false });
         let shared = Control::read(&shared);
         assert!(shared.can_operate());
-        assert_eq!(shared.request(true), Some(json!({ "action": "enable", "revision": "a" })));
+        assert_eq!(
+            shared.request(true),
+            Some(json!({ "action": "enable", "revision": "a" }))
+        );
         assert_eq!(shared.request(false), None);
     }
 
@@ -83,26 +86,49 @@ mod tests {
         let free = Control::read(&free);
         assert!(!free.permits("load"));
         assert_eq!(free.banner().1, "Take control");
-        assert_eq!(free.request(false), Some(json!({ "action": "take", "revision": "b" })));
-        let mine = json!({ "revision": "c", "enabled": true, "holder": "This kiosk", "mine": true });
+        assert_eq!(
+            free.request(false),
+            Some(json!({ "action": "take", "revision": "b" }))
+        );
+        let mine =
+            json!({ "revision": "c", "enabled": true, "holder": "This kiosk", "mine": true });
         let mine = Control::read(&mine);
         assert!(mine.permits("load") && mine.permits("releaseHold"));
         assert!(mine.can_toggle_cues(false, true));
-        assert_eq!(mine.request(false), Some(json!({ "action": "release", "revision": "c" })));
-        assert_eq!(mine.request(true), Some(json!({ "action": "disable", "revision": "c" })));
+        assert_eq!(
+            mine.request(false),
+            Some(json!({ "action": "release", "revision": "c" }))
+        );
+        assert_eq!(
+            mine.request(true),
+            Some(json!({ "action": "disable", "revision": "c" }))
+        );
     }
 
     #[test]
     fn a_matching_name_is_not_ownership_and_safety_actions_stay_available() {
-        let other = json!({ "revision": "d", "enabled": true, "holder": "This kiosk", "mine": false });
+        let other =
+            json!({ "revision": "d", "enabled": true, "holder": "This kiosk", "mine": false });
         let other = Control::read(&other);
         assert!(other.permits("hold"));
         assert!(other.can_toggle_cues(true, false));
         assert!(!other.can_toggle_cues(false, true));
-        for action in ["start", "pause", "load", "adjust", "cue", "undo", "releaseHold", "settings"] {
+        for action in [
+            "start",
+            "pause",
+            "load",
+            "adjust",
+            "cue",
+            "undo",
+            "releaseHold",
+            "settings",
+        ] {
             assert!(!other.permits(action), "{action}");
         }
         assert_eq!(other.banner().1, "Release control…");
-        assert_eq!(other.request(false), Some(json!({ "action": "release", "revision": "d" })));
+        assert_eq!(
+            other.request(false),
+            Some(json!({ "action": "release", "revision": "d" }))
+        );
     }
 }
