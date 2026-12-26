@@ -5,8 +5,7 @@ import SwiftUI
 /// sizes match linux/src/ui/screen.rs and the Android TV layout.
 struct KioskScreen: View {
   let snapshot: DisplaySnapshot?
-  /// `ProcessInfo.systemUptime` when the snapshot was taken.
-  let received: TimeInterval
+  let received: SnapshotTime
   var startingMessage = "Starting…"
   var badge = ""
   var showsCode = true
@@ -23,7 +22,7 @@ struct KioskScreen: View {
   }
 
   @ViewBuilder private func content(unit u: Double) -> some View {
-    let age = max(0, ProcessInfo.processInfo.systemUptime - received)
+    let age = received.age()
     let view = snapshot?.content ?? DisplaySnapshot.View(screen: "starting", title: startingMessage)
     let timing = view.screen == "timer"
     let remaining = snapshot?.remaining(age: age) ?? 0

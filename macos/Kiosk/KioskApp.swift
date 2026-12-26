@@ -24,14 +24,14 @@ final class LocalConnection: KioskConnection {
 @MainActor @Observable final class KioskModel {
   let session = KioskSession(connection: LocalConnection(host: .shared), isLocal: true)
   private(set) var snapshot: DisplaySnapshot?
-  private(set) var received = ProcessInfo.processInfo.systemUptime
+  private(set) var received = SnapshotTime()
   private(set) var failed = false
 
   func run() async {
     TVHostRuntime.shared.start()
     while !Task.isCancelled {
       if let next = await TVHostRuntime.shared.display() {
-        received = ProcessInfo.processInfo.systemUptime
+        received = SnapshotTime()
         snapshot = next
       } else { failed = await TVHostRuntime.shared.couldNotStart() }
       try? await Task.sleep(for: .milliseconds(750))
