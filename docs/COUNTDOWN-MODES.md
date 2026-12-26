@@ -19,9 +19,8 @@ display setting leaves playback running. End item on time keeps the published
 deadline, and automatic playback rejoins the item scheduled for the current
 time. History counts only the time each item actually ran.
 
-Showing the idle screen ends the run and clears its cues, custom durations
-and undo. The warning threshold and **Show the next item** setting stay with
-the kiosk for the next service.
+Showing the idle screen ends the run and clears custom durations. See
+[Display settings](#display-settings) for what carries over.
 
 ## Remote protocol
 
@@ -37,6 +36,12 @@ POST /api/timer with action=timingMode, mode=duration or schedule, optional time
 Every kiosk screen, remote and watch shows the selected mode and uses the kiosk's deadline.
 During automatic playback the TV previews the next timed item, skipping untimed notes.
 The event log records the item on screen when the command takes effect, even after a restart.
+
+## Display settings
+
+The warning threshold and **Show the next item** stay with the
+kiosk across plan changes, the idle screen and restarts. Ending a service
+clears its stage cue and undo history.
 
 ## Service history
 

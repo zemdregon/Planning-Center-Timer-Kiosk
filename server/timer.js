@@ -233,6 +233,12 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
     state = next;
   }
   function save(next, now) {
+    // Closing a run clears its playback and cue, but the screen settings
+    // belong to the kiosk and carry over just as they do on direct reload.
+    if (!next.items) {
+      next.warning = state.warning;
+      next.showNext = state.showNext;
+    }
     // A manual takeover may follow a scheduled checkpoint still in the
     // future after a clock correction. Start the new segment immediately.
     if (!next.schedule && next.run?.checkpointAt > now) next.run = { ...next.run, checkpointAt: now };
@@ -264,7 +270,7 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
     const now = Date.now();
     const history = addHistory(now, reason);
     const previous = scheduled(state, now);
-    commit({ history, events: state.events, warning: state.warning, showNext: state.showNext,
+    commit({ history, events: state.events,
       preferredTimingMode: state.preferredTimingMode || state.timingMode || 'duration' }, reason, actor, now, { runId: previous.run?.id || null, serviceId: previous.id, itemIndex: previous.index });
     return true;
   }
