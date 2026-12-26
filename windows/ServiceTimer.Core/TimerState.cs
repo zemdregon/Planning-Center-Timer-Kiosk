@@ -79,7 +79,8 @@ public sealed class TimerState
         var drift = Running ? 0 : age;
         var off = (variance.Number("varianceMs") ?? 0) + drift;
         var finish = TimeText.Local((variance.Number("predictedFinishAt") ?? 0) + drift);
-        return $"{TimeText.Clock(Math.Abs(off))} {(off > 0 ? "behind" : "ahead")} · finishes about {finish:t}";
+        var position = off == 0 ? "On schedule" : $"{TimeText.Clock(Math.Abs(off))} {(off > 0 ? "behind" : "ahead")}";
+        return $"{position} · finishes about {finish:t}";
     }
 
     public string LastChange => data.Child("lastAction") is { } last && last.Child("actor").Text("username") is { } who

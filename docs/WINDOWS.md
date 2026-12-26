@@ -67,6 +67,10 @@ The compact timer and the full page share one countdown. Late responses cannot
 replace a newer reading. If another operator changes the timer first, wait for
 the updated item to appear before trying your command again.
 
+The timer page says **On schedule** when the estimated finish matches the
+planned finish. While paused, the item countdown stays still and the
+estimated finish moves later.
+
 ## Network
 
 The kiosk listens on port 443 with HTTPS. If another program uses that port it
