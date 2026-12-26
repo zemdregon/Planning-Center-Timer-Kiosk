@@ -78,6 +78,8 @@ function changeTimingMode(state, mode, timeId, now) {
     next.itemSlots = clock.itemSlots;
     next.planTimeId = timeId || state.planTimeId;
     next.starts = clock.starts;
+    // Selecting the same deadline must not unfreeze a paused countdown.
+    if (state.timingMode === 'schedule' && state.deadline == null && state.planTimeId === next.planTimeId) return next;
     next.index = clock.itemSlots.indexOf(slot);
     if (slot >= 0 && next.index < 0) {
       const following = clock.itemSlots.findIndex(index => index > slot);
@@ -191,7 +193,10 @@ function variance(state, now) {
   const expectedStartAt = Date.parse(time.startsAt);
   const expectedFinishAt = expectedStartAt + slots.reduce((sum, { item }) => sum + (item.pre || item.post ? 0 : item.seconds * 1000), 0);
   const view = scheduled(state, now);
-  const remaining = view.deadline == null ? view.remaining : view.deadline - now;
+  // A manual, paused deadline is the one Start will use. The frozen display
+  // is not the amount of time the operator will get after resuming.
+  const deadline = view.deadline ?? (view.timingMode === 'schedule' ? plannedDeadline(view) : null);
+  const remaining = deadline == null ? view.remaining : deadline - now;
   const future = view.items?.slice(Math.max(0, view.index + 1)).reduce((sum, item) => sum + (item.post ? 0 : (item.seconds || 0) * 1000), 0) || 0;
   const predictedFinishAt = view.items?.[view.index]?.post ? Math.max(expectedFinishAt, now) : now + Math.max(0, remaining || 0) + future;
   return { timeId: time.id, expectedStartAt, expectedFinishAt, predictedFinishAt,
@@ -328,7 +333,7 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
           commit({ ...state, run }, 'display', actor, now);
         } else if (body.action === 'hold') {
           const remaining = view.deadline == null ? view.remaining : view.deadline - now;
-          commit({ ...view, run, schedule: null, starts: null, remaining, deadline: null, undo: null,
+          commit({ ...view, run, schedule: null, remaining, deadline: null, undo: null,
             itemElapsedMs: elapsedItem(view, now), itemRunStartedAt: null,
             hold: { at: now, by: actor?.username || 'Local kiosk' } }, 'hold', actor, now);
           return send(res, actor);
@@ -370,7 +375,8 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
     const now = Date.now();
     const view = scheduled(state, now);
     if (!view.items) return { now, active: false };
-    return { now, active: true, name: view.name, title: view.items[view.index]?.title || 'Service starts in',
+    const waiting = view.items[0]?.pre ? 'Pre-service starts in' : 'Service starts in';
+    return { now, active: true, name: view.name, title: view.items[view.index]?.title || waiting,
       next: view.showNext ? view.items[view.index + 1]?.title : null, deadline: view.deadline ?? null,
       remaining: view.remaining, warning: view.warning ?? 60, hold: !!view.hold, cue: view.cue?.text || null,
       mode: view.schedule ? 'Automatic schedule' : view.timingMode === 'schedule' ? 'End item on time' : 'Full item length' };

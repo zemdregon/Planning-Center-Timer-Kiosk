@@ -20,6 +20,17 @@ when the clocks go back are distinct. Excluded items do not count, and the
 kiosk skips times with no timed items. Post-service items do not extend a
 service. You can still choose a different time.
 
+Before automatic playback begins, the kiosk says **Pre-service starts in**
+when it is counting down to the warmup. An emergency hold leaves automatic
+playback and pauses on the current item. The service order keeps its planned
+start times. Release the hold and press **Start** to resume manually, or
+choose **Follow scheduled time** again to catch up.
+
+In **End item on time**, choosing the same time again while paused keeps
+the display frozen. The estimated finish uses the deadline you would get
+by resuming now. A pause before the deadline therefore does not add delay
+to the estimate. Time past the deadline counts as overtime.
+
 ## Remote protocol
 
 GET /api/timer reports capabilities.timingModes=1, timingMode=duration or schedule, planTimeId, revision, index, now, deadline and remaining. The existing schedule field indicates active automatic playback, not the manually advancing schedule-aligned mode. A client should continue displaying the server-provided deadline (or frozen remaining) and must not implement an independent clock schedule.
