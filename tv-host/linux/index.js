@@ -68,6 +68,12 @@ function createLinux({ call, run, now = Date.now }) {
       let offer;
       try { offer = await updates(); }
       catch { return res.status(502).json({ error: 'Could not check for updates. Check the internet connection.' }); }
+      // The release or the beta setting can change while the confirmation
+      // dialog is open. Older clients may omit the confirmation field.
+      const expected = req.body?.expectedVersion;
+      if ((expected !== undefined && expected !== offer.latestVersion) || (offer.prerelease && !config().update.includePrereleases)) {
+        return res.status(409).json({ error: 'The available version changed. Check for updates again.' });
+      }
       if (!offer.updateAvailable) return res.status(409).json({ error: 'This is the newest version.' });
       const { ok } = await run('update', { version: offer.latestVersion });
       if (!ok) return res.status(502).json({ error: 'The update did not start.' });

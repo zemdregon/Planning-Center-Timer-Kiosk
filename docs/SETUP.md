@@ -95,6 +95,14 @@ off. The kiosk uses the computer's time zone. If the clock goes back and the
 same time occurs twice, the restart runs only at the first occurrence. If the
 clock skips that time, the kiosk waits for the next scheduled restart.
 
+## Check for updates
+
+In **Settings**, choose **Check for Updates**. With **Offer beta versions**
+on, the kiosk checks the 20 most recent releases and offers the highest
+compatible version number, including stable versions. A dedicated kiosk
+checks again when you confirm the installation. If a different version is
+available by then, check again and review the new offer.
+
 ## Move an older kiosk to this version
 
 Releases up to 2026.8.5-beta.2 used a web server and a Chromium window. To move, install
