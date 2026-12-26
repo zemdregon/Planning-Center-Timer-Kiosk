@@ -10,8 +10,10 @@ const { URL } = require('url');
 //   requiredAuth  - if set, reject requests unless the Authorization header
 //                   matches ("Bearer <token>" or "Basic <b64(app_id:secret)>")
 //   rateLimited   - always answer 429
-function startMockPco({ requiredAuth, rateLimited = false, items = [{ title: 'Welcome', length: 60 }] } = {}) {
-  const serviceTypes = [
+//   catalog       - supply custom service types, folders and plans with their
+//                   own items and times, leaving the fixed test dates intact
+function startMockPco({ requiredAuth, rateLimited = false, catalog, items = [{ title: 'Welcome', length: 60 }] } = {}) {
+  const serviceTypes = catalog?.serviceTypes || [
     { id: '10', name: 'Sunday 9am', sequence: 0 },
     { id: '20', name: 'Wednesday Night', sequence: 1 },
     { id: '30', name: 'Archived Type', sequence: 2, archived_at: '2020-01-01T00:00:00Z' },
@@ -19,12 +21,12 @@ function startMockPco({ requiredAuth, rateLimited = false, items = [{ title: 'We
   ];
 
   // Service Folders -> the service types inside them (via relationships).
-  const folders = [
+  const folders = catalog?.folders || [
     { id: 'f1', name: 'Weekend', serviceTypeIds: ['10'] },
     { id: 'f2', name: 'Midweek', serviceTypeIds: ['20'] },
   ];
 
-  const plansByType = {
+  const plansByType = catalog?.plansByType || {
     10: [
       { id: '90197325', sort_date: '2026-08-09T09:00:00-05:00', short_dates: 'Aug 9, 9:00 AM', title: '' },
       { id: '90197331', sort_date: '2026-08-16T09:00:00-05:00', short_dates: 'Aug 16, 9:00 AM', title: 'Series 2' },
@@ -118,13 +120,14 @@ function startMockPco({ requiredAuth, rateLimited = false, items = [{ title: 'We
       return api({ data: plans, meta: { total_count: plans.length } });
     }
 
-    if (url.pathname === '/services/v2/service_types/10/plans/90197325/items') {
-      return api({ data: items.map((item, i) => ({ id: String(i + 1), attributes: { sequence: i + 1, ...item } })) });
+    const pm = /^\/services\/v2\/service_types\/([^/]+)\/plans\/([^/]+)\/(items|plan_times)$/.exec(url.pathname);
+    const plan = pm && plansByType[pm[1]]?.find(entry => entry.id === pm[2]);
+    if (pm?.[3] === 'items') {
+      const order = catalog ? plan?.items : plan?.id === '90197325' && items;
+      if (order) return api({ data: order.map((item, i) => ({ id: String(i + 1), attributes: { sequence: i + 1, ...item } })) });
     }
-
-    const pm = /^\/services\/v2\/service_types\/([^/]+)\/plans\/([^/]+)\/plan_times$/.exec(url.pathname);
-    if (pm) {
-      const times = (planTimesByPlan[pm[2]] || []).map((t) => ({
+    if (pm?.[3] === 'plan_times') {
+      const times = ((catalog ? plan?.times : planTimesByPlan[pm[2]]) || []).map((t) => ({
         type: 'PlanTime',
         id: t.id,
         attributes: { time_type: t.time_type, starts_at: t.starts_at },
