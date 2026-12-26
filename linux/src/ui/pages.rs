@@ -93,14 +93,15 @@ fn change_control(session: &Rc<Session>, parent: &impl IsA<gtk::Widget>, setting
     let confirm_release = control.holder.filter(|_| !control.mine).map(str::to_owned);
     let (own, widget) = (session.clone(), parent.clone());
     session.attempt(parent, async move {
-        if setting && body["action"] == "disable" {
-            if !confirm(&widget, "Allow shared control?", "All operators can control the timer again.", "Disable", false).await {
-                return Ok(());
-            }
+        let confirmed = if setting && body["action"] == "disable" {
+            confirm(&widget, "Allow shared control?", "All operators can control the timer again.", "Disable", false).await
         } else if let Some(name) = confirm_release {
-            if !confirm(&widget, "Release another device?", &format!("{name} will lose control. The timer keeps running."), "Release control", true).await {
-                return Ok(());
-            }
+            confirm(&widget, "Release another device?", &format!("{name} will lose control. The timer keeps running."), "Release control", true).await
+        } else {
+            true
+        };
+        if !confirmed {
+            return Ok(());
         }
         own.change_control(body).await
     });
