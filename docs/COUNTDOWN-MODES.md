@@ -12,6 +12,11 @@ References: https://help.planningcenter.com/en/139479-what-is-services-live-.htm
 
 ## Remote protocol
 
+Send the timer revision you saw with each command, including `POST /api/deselect`.
+On a 409 conflict, read the timer again and check the current item before retrying.
+Clearing the screens while a plan is loading cancels that load, even if the
+screens were idle. Cancelled loads do not appear in the run history.
+
 GET /api/timer reports capabilities.timingModes=1, timingMode=duration or schedule, planTimeId, revision, index, now, deadline and remaining. The existing schedule field indicates active automatic playback, not the manually advancing schedule-aligned mode. In a running timer or display snapshot, `remaining` is `deadline - now` in milliseconds, negative in overtime. Pausing or holding freezes it and clears `deadline`. A client should continue displaying the server-provided deadline (or frozen remaining) and must not implement an independent clock schedule.
 
 POST /api/timer with action=timingMode, mode=duration or schedule, optional timeId (required if there is no selected service time for schedule mode), current revision and indexAtClick changes the shared mode. The revision is updated and persisted. Switching to schedule reanchors the active item. Switching back to duration subtracts actual running time already spent on the active item. The kiosk rejects explicit duration overrides while schedule-aligned.
