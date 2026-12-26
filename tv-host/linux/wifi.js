@@ -31,6 +31,13 @@ function createWifi({ run, enabled }) {
   return {
     supported: () => device !== null,
     device: () => device,
+    // A failed delete usually just means the temporary profile is already gone.
+    // Its address alone cannot distinguish it from the building's Wi-Fi.
+    async hotspotDevice() {
+      if (!enabled) return null;
+      return rows((await run('wifi-devices')).out).find(([type, state, name]) =>
+        type === 'wifi' && /^connected/.test(state) && name === PROFILE)?.[3] ?? null;
+    },
     // Finds the Wi-Fi, and says whether Wi-Fi or Ethernet is connected.
     async look() {
       if (!enabled) return false;

@@ -85,6 +85,12 @@ connection to the kiosk is encrypted and pinned in both cases. The kiosk is at
 
 The kiosk looks for networks before it opens the hotspot and keeps that list.
 
+If the kiosk cannot close its hotspot to join a network, the same codes stay
+on screen and the phone can try again. After a restart the kiosk first closes
+any leftover setup hotspot, retrying if NetworkManager is busy. Only an
+outside connection counts as online, even if it has the same address as the
+hotspot.
+
 ## Requests
 
 Allowed with an administrator session, with a valid `X-Network-Token` header, or

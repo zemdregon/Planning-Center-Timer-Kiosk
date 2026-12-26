@@ -32,6 +32,7 @@ function createNetwork({ call, run, wifi, setup, headless, claimed }) {
   let online = null, since = started, patience = AT_START;
   let mode = null, offered = false, ended = -Infinity, next = 0;
   let hotspot = null; // { device, opened } while it is up
+  let leftover = null; // Device still running a hotspot we tried to close.
   let joining = false, looking = false, error = null;
   let networks = [], listed = -Infinity, wifiSeen = -Infinity, phoneHeard = -Infinity;
   const codes = [];
@@ -45,9 +46,11 @@ function createNetwork({ call, run, wifi, setup, headless, claimed }) {
     return result;
   }
 
-  const outside = () => call('addresses', {}).filter(({ device }) => device !== hotspot?.device);
+  const outside = () => call('addresses', {}).filter(({ device }) => device !== hotspot?.device && device !== leftover);
   const addresses = () => outside().map(({ url }) => url);
   async function check() {
+    // The first check may come from settings before the background watch.
+    if (setup && (online === null || leftover)) leftover = await stopHotspot();
     let up = outside().length > 0;
     if (!up || (!wifi.supported() && now() - wifiSeen >= MINUTE)) {
       wifiSeen = now();
@@ -89,10 +92,17 @@ function createNetwork({ call, run, wifi, setup, headless, claimed }) {
       } else await close();
     }
   }
+  async function stopHotspot() {
+    if ((await run('hotspot-stop')).ok) return null;
+    return wifi.hotspotDevice();
+  }
   async function close() {
-    await run('hotspot-stop');
+    const device = await stopHotspot();
+    if (device && offered && !online) return false; // Keep the phone connected for a retry.
+    leftover = device;
     hotspot = mode = null;
     end();
+    return !device;
   }
   async function stop() {
     error = null;
@@ -120,7 +130,7 @@ function createNetwork({ call, run, wifi, setup, headless, claimed }) {
     }
     looking = true;
     try {
-      await close();
+      if (!await close()) return;
       await run('wifi-resume', { device: wifi.device() });
       for (let i = 0; i < 6 && !online; i += 1) {
         await run('sleep', { ms: 5 * SECOND });
@@ -134,10 +144,8 @@ function createNetwork({ call, run, wifi, setup, headless, claimed }) {
   }
 
   async function step() {
-    // An earlier start may have left its hotspot open.
-    if (online === null) await run('hotspot-stop');
     await check();
-    if (setup === 'off') return;
+    if (leftover || setup === 'off') return;
     if (mode === 'bluetooth' && !call('bluetooth', {}).running) {
       mode = null;
       next = 0;
@@ -146,7 +154,7 @@ function createNetwork({ call, run, wifi, setup, headless, claimed }) {
     const needed = online ? !claimed()
       : (offered || now() - since >= patience) && (wifi.supported() || !claimed());
     if (!needed) return stop();
-    if (online && hotspot) await close();
+    if (online && hotspot && !await close()) return;
     if (mode) {
       offered = true;
       if (!online && now() >= next) await lookForKnown();
@@ -158,7 +166,10 @@ function createNetwork({ call, run, wifi, setup, headless, claimed }) {
     error = null;
     try {
       const back = !!hotspot;
-      if (back) await close();
+      if (back && !await close()) {
+        error = 'The kiosk could not close its setup Wi-Fi. Try again.';
+        return { ok: false };
+      }
       // The radio heard nothing while the hotspot was up.
       if (back || !networks.some(network => network.ssid === ssid)) await wifi.networks();
       const result = await wifi.connect(ssid, password);
@@ -240,7 +251,7 @@ function createNetwork({ call, run, wifi, setup, headless, claimed }) {
     async watch() { if (setup && !busy) await alone(step); },
     // For this computer's own screen and nothing else: it has the codes.
     screen: () => setup && {
-      offline: online === false, joining, looking, failed: !!error, waiting: !offered && setup !== 'off' && wifi.supported(),
+      offline: online === false, joining, looking: looking || !!leftover, failed: !!error, waiting: !offered && setup !== 'off' && wifi.supported(),
       hotspot: hotspot && offered ? { ssid: own.ssid, qr: `WIFI:T:WPA;S:${own.ssid};P:${own.password};;` } : null,
       code: offered && !joining ? { bluetooth: mode === 'bluetooth', networkToken: code() } : null,
     },
