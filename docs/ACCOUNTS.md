@@ -100,7 +100,8 @@ An administrator does this from a phone or remote, or on the kiosk itself.
 - After 90 days without a refresh, someone must sign in again. A kiosk that is
   switched on refreshes by itself.
 - **Disconnect** (`DELETE /api/pco/oauth`) revokes the tokens and deletes them.
-- An API key from an older setup works until someone signs in.
+- An API key from an older setup works until someone signs in. The kiosk can
+  read both a single token and an `app_id:secret` pair.
 
 ## First launch of a remote
 
