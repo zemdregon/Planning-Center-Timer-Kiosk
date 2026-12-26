@@ -93,6 +93,7 @@
   "This kiosk has no settings window.": "Este quiosco no tiene ventana de ajustes.",
   "This plan has no items.": "Este plan no tiene elementos.",
   "This sign-in was replaced. Start again.": "Otro inicio de sesión sustituyó a este. Empieza de nuevo.",
+  "The available version changed. Check for updates again.": "Cambió la versión disponible. Vuelve a buscar actualizaciones.",
   "Timer changed. Check the current item and retry.": "El temporizador cambió. Comprueba el elemento actual y vuelve a intentarlo.",
   "Timer control changed. Refresh and try again.": "Cambió el control del temporizador. Actualiza y vuelve a intentarlo.",
   "Too many sign-in attempts. Try again shortly.": "Demasiados intentos de inicio de sesión. Vuelve a intentarlo en breve.",

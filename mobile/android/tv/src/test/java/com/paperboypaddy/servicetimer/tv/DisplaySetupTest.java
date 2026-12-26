@@ -9,12 +9,12 @@ public final class DisplaySetupTest {
             throw new AssertionError("Expected " + expected + ", got " + actual);
     }
 
-    private static void invalid(Runnable check) {
+    private static void invalid(DisplaySetup.Field field, Runnable check) {
         try {
             check.run();
             throw new AssertionError("Invalid input accepted");
-        } catch (IllegalArgumentException expected) {
-            // The form shows the field-specific message before attempting a connection.
+        } catch (DisplaySetup.Invalid expected) {
+            equal(field, expected.field);
         }
     }
 
@@ -25,13 +25,13 @@ public final class DisplaySetupTest {
         for (String input : List.of("http://studio", "https://", "https://studio:", "https://studio:0",
                 "https://studio:65536", "https://studio/app", "https://bad name", "https://name@studio",
                 "https://studio?a=b", "https://studio#part"))
-            invalid(() -> DisplaySetup.address(input));
+            invalid(DisplaySetup.Field.ADDRESS, () -> DisplaySetup.address(input));
         equal("a1".repeat(32), DisplaySetup.fingerprint("A1:".repeat(31) + "\nA1"));
-        invalid(() -> DisplaySetup.fingerprint("a".repeat(63)));
-        invalid(() -> DisplaySetup.fingerprint("a".repeat(63) + "z"));
+        invalid(DisplaySetup.Field.FINGERPRINT, () -> DisplaySetup.fingerprint("a".repeat(63)));
+        invalid(DisplaySetup.Field.FINGERPRINT, () -> DisplaySetup.fingerprint("a".repeat(63) + "z"));
         equal("0123456789abcdefabcd", DisplaySetup.code(" 01234-56789-ABCde FABcD "));
-        invalid(() -> DisplaySetup.code("12345"));
-        invalid(() -> DisplaySetup.code("x".repeat(20)));
+        invalid(DisplaySetup.Field.CODE, () -> DisplaySetup.code("12345"));
+        invalid(DisplaySetup.Field.CODE, () -> DisplaySetup.code("x".repeat(20)));
 
         ServerSearch<Integer> search = new ServerSearch<>();
         search.found("Main", 1);

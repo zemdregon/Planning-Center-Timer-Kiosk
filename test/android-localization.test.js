@@ -57,7 +57,8 @@ for (const module of ['app', 'tv', 'wear']) {
     const en = catalog(module, '');
     for (const file of files(source(module))) {
       const text = read(file);
-      for (const [, key] of text.matchAll(/(?:\bR\.string\.|@string\/)(\w+)/g)) {
+      // android.R.string (for example, the system Cancel button) is translated by Android.
+      for (const [, key] of text.matchAll(/(?:(?<!android\.)\bR\.string\.|@string\/)(\w+)/g)) {
         assert.ok(en.has(key), 'Unknown ' + key + ' in ' + file);
       }
       if (file.endsWith('.xml')) {
@@ -65,7 +66,10 @@ for (const module of ['app', 'tv', 'wear']) {
       } else {
         assert.doesNotMatch(text, /\b(?:setText|setHint|setContentTitle|setContentText|setContentDescription|input|button|control|label|sheet|setup)\(\s*"[A-Z]/, file);
         assert.doesNotMatch(text, /(?:\.text|\bstatus)\s*=\s*"[A-Z]/, file);
-        if (module === 'tv') assert.doesNotMatch(text, /\bshow\(\w+,\s*"[A-Z]/, file);
+        if (module === 'tv') {
+          assert.doesNotMatch(text, /\bshow\(\w+,\s*"[A-Z]/, file);
+          assert.doesNotMatch(text, /\b(?:setTitle|setNegativeButton)\(\s*"[A-Z]/, file);
+        }
       }
     }
   });
