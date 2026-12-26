@@ -66,7 +66,7 @@ function createHost({ store, credentials, tokens, randomToken, challenge, equal,
     const nonce = randomToken().replace(/-/g, '+').replace(/_/g, '/') + '=';
     return { nonce, emojis: symbols(nonce) };
   } });
-  const timer = mountTimer(api, { configPath, findService: id => config.services.find(s => s.id === id),
+  const timer = mountTimer(api, { configPath, elapsedMs, findService: id => config.services.find(s => s.id === id),
     pcoApiKey: host.credential, connected, activate() {} });
   mountAuth(api, host);
   mountOperators(api, host);

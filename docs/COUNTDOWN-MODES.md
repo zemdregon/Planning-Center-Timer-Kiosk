@@ -10,6 +10,19 @@ This behavior follows Planning Center Services LIVE's Full Item Length and End I
 
 References: https://help.planningcenter.com/en/139479-what-is-services-live-.html and https://www.planningcenter.com/blog/live-3
 
+## Sleep and clock corrections
+
+Full item length counts elapsed time, including sleep. Correcting the kiosk clock
+while the app is running keeps that countdown on track. End item on time and
+automatic playback still follow the published times. An automatic service can
+therefore move to an earlier or later item. Pauses and emergency holds stay frozen.
+
+The kiosk saves a corrected deadline without logging an operator action or
+changing the revision. If storage is unavailable it keeps counting in memory
+and retries on the next timer update after five seconds. After a restart only
+the saved clock times are available. The kiosk counts time away using the wall
+clock, treating a restart before the last saved command as zero time away.
+
 ## After a restart
 
 The kiosk reads the last committed timer and ignores unfinished temporary writes.
