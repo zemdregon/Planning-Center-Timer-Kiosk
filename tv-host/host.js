@@ -117,7 +117,7 @@ function createHost({ store, credentials, tokens, randomToken, challenge, equal,
   api.get('/api/health', (req, res) => res.json({ ok: true, kiosk: { connected: connected() } }));
   api.get('/api/tv/status', (req, res) => res.json({ supported: true, connected: true, power: 'on' }));
   const device = linux?.mount(api, { config: () => config, save: changes => save({ ...config, ...changes }),
-    credential: host.credential, claimed: () => !!config.admin });
+    credential: host.credential, connected, claimed: () => !!config.admin });
   api.post('/api/deselect', (req, res) => {
     if (req.body?.revision && req.body.revision !== timer.revision()) return res.status(409).json({ error: 'The timer changed. Refresh and retry.' });
     if (!timer.close(req.actor)) return res.status(409).json({ error: 'Release emergency hold first.', code: 'held' });
