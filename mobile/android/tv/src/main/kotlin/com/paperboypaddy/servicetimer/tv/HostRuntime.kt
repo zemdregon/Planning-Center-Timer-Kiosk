@@ -14,7 +14,7 @@ import org.json.JSONObject
 import java.net.Inet4Address
 import java.net.NetworkInterface
 import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 /** One runtime per TV process, independent of its display activity. */
 object HostRuntime {
@@ -64,6 +64,9 @@ object HostRuntime {
                             val headers = result.getJSONObject("headers")
                             for (name in headers.keys()) response.addHeader(name, headers.getString(name))
                             response
+                        } catch (error: TimeoutException) {
+                            newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json",
+                                "{\"error\":\"TV kiosk is busy. Refresh before trying again.\"}")
                         } catch (error: Exception) {
                             android.util.Log.w("ServiceTimerHost", "Request processing failed: ${error.javaClass.simpleName}")
                             newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", "{\"error\":\"TV request could not be completed.\"}")
@@ -102,11 +105,11 @@ object HostRuntime {
     }
     private fun evaluate(function: String, raw: String): JSONObject {
         check(ready)
-        return worker.submit<JSONObject> {
+        return HostRequest.run(worker, 5000) {
             val engine = checkNotNull(js)
             val value = runBlocking { engine.evaluate<String>("await $function(${JSONObject.quote(raw)})") }
             JSONObject(value)
-        }.get(45, TimeUnit.SECONDS)
+        }
     }
     @JvmStatic fun display(): JSONObject {
         val addresses = JSONArray()

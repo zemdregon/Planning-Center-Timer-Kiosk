@@ -29,6 +29,9 @@ history and accounts work as on every other kiosk.
   while it is open. The Android TV app keeps answering in the background.
 - Apple TV keeps the timer's files in a cache that tvOS may empty when storage is
   low. Accounts and the Planning Center sign-in are in the keychain and stay.
+- On Android TV a slow import can keep the kiosk busy. A command still waiting
+  to start after five seconds is dropped. A command already in progress may
+  finish after the phone times out, so refresh before trying again.
 
 ## Follow another kiosk
 
