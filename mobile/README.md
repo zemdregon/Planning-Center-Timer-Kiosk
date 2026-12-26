@@ -144,8 +144,9 @@ and names keep their original wording. For new labels, use `context.tr` or
 `context.phrase` with named values, then update `lib/ui/spanish.dart` and
 `lib/ui/localization.dart`. From the repository root, run
 `node --test test/mobile-localization.test.js` to check the catalogs.
-In `mobile/`, run `dart tool/check_languages.dart` for a device-free check of
-language selection, formatting and fallback.
+After `flutter pub get --enforce-lockfile` in `mobile/`, run
+`dart tool/check_languages.dart` for a device-free check of language selection,
+formatting and fallback.
 
 Android widgets and notifications use the phone app's saved language, or the
 device language when set to **System**. Wear OS and Android TV follow their own

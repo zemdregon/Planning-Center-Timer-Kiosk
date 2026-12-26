@@ -1,10 +1,11 @@
 // Runs without Flutter or a device. Use dart tool/check_languages.dart.
-import '../lib/ui/localization.dart';
+import 'package:servicetimer/ui/localization.dart';
 
 void main() {
   void check(String actual, String expected) {
-    if (actual != expected)
+    if (actual != expected) {
       throw StateError('Expected "$expected", got "$actual"');
+    }
   }
 
   const es = ServiceTimerStrings('es');

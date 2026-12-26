@@ -31,11 +31,8 @@ typedef OpenAuthenticationSession = Future<String> Function(Uri url);
 /// kiosk the phone only relays that code. PKCE and the token exchange belong to
 /// the kiosk, and the browser callback never contains a token or verifier.
 class PcoSignIn {
-  PcoSignIn({
-    OpenAuthenticationSession? openSession,
-    String Function()? language,
-  }) : _language = language,
-       _openSession = openSession ?? _nativeSession;
+  PcoSignIn({OpenAuthenticationSession? openSession, this._language})
+    : _openSession = openSession ?? _nativeSession;
 
   final String Function()? _language;
 
