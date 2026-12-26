@@ -8,6 +8,7 @@ const { displaySnapshot } = require('../server/display-view');
 const mountTimer = require('../server/timer');
 const pco = require('../server/pco');
 const auth = require('../server/auth');
+const sampleSunday = { id: 'sample-sunday', serviceId: '12', serviceTypeId: '1', name: 'Demo service · Sample Sunday' };
 
 // HTTP transport belongs to the native platform. The host is driven by one
 // serialized runtime; only dispatch is exposed to LAN requests. The native app
@@ -16,7 +17,7 @@ const auth = require('../server/auth');
 // `linux` adds what a Linux kiosk manages itself (see linux/index.js).
 function createHost({ store, credentials, tokens, randomToken, challenge, equal, fingerprint, symbols, now = Date.now, fingerprintHex, configPath, demo = false, desktop = false, linux = null }) {
   let config = store.load() || { admin: null, operators: [], services: [] };
-  if (demo) config = { ...config, services: [{ id: 'sample-sunday', serviceId: '12', serviceTypeId: '1', name: 'Demo service · Sample Sunday' }] };
+  if (demo) config = { ...config, services: [sampleSunday] };
   const routes = new Map();
   const scope = {};
   let pcoConnected = demo;
@@ -188,10 +189,14 @@ function createHost({ store, credentials, tokens, randomToken, challenge, equal,
       await routes.get(`${method} /api/timer`)({ actor, body, query: {} }, res);
       return { status, body: result };
     };
-    if (!timer.active() || action === 'load') {
-      if (timer.holding()) return { status: 409 };
-      return invoke('POST', { action: 'load', id: 'sample-sunday', revision: timer.revision() });
+    if (action === 'load') {
+      // A phone may have started a rehearsal since the TV last showed Load sample.
+      if (timer.active()) return { status: 409 };
+      const saved = config.services.find(service => service.serviceId === sampleSunday.serviceId);
+      if (!saved) host.services.save([...config.services, sampleSunday]);
+      return invoke('POST', { action: 'load', id: saved?.id ?? sampleSunday.id, revision: timer.revision() });
     }
+    if (!timer.active()) return { status: 409 };
     const current = (await invoke('GET')).body;
     const body = { revision: current.revision, indexAtClick: current.index };
     switch (action) {
