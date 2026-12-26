@@ -335,10 +335,6 @@ class TimerController extends ChangeNotifier {
   Page page = Page.kiosks;
   Kiosk? selected;
   String? _setupToken;
-  // The kiosk being opened from a scanned code. Its first signed-in screen
-  // decides once whether Planning Center sign-in should start by itself.
-  String? _scannedId;
-  bool _pcoSignInDue = false;
   TimerSnapshot? timer;
   bool busy = false, setupRequired = false, scanning = false;
   String? message, storageWarning;
@@ -575,8 +571,6 @@ class TimerController extends ChangeNotifier {
     _setupToken = null;
     // Leaving on purpose ends the scan. A failed connection or a Wi-Fi
     // handover returns here too, and the same kiosk can still continue.
-    if (!keepMessage) _scannedId = null;
-    _pcoSignInDue = false;
     timer = null;
     role = 'admin';
     supportsProduction = false;
@@ -741,13 +735,28 @@ class TimerController extends ChangeNotifier {
     message = null;
     notifyListeners();
     try {
-      final result = await api.request(kiosk, 'pairing/start', body: {});
+      final own = pairingCommitment();
+      final result = await api.request(
+        kiosk,
+        'pairing/start',
+        body: {'commit': own.commit},
+      );
       if (stamp != _generation || _disposed) return null;
       final data = result.json;
+      // Sent only now that the kiosk has committed to its own number.
+      await api.request(
+        kiosk,
+        'pairing/reveal',
+        body: {'id': data['id'], 'nonce': own.nonce},
+      );
+      if (stamp != _generation || _disposed) return null;
       return PairPrompt(
         kiosk,
         data['id'] as String,
-        pairingSymbols(kiosk.der, data['nonce'] as String),
+        pairingSymbols(
+          kiosk.der,
+          pairingSeed(data['nonce'] as String, own.nonce),
+        ),
         ((data['ttl'] as int) - elapsed.elapsedMilliseconds).clamp(0, 30000),
       );
     } catch (e) {
@@ -787,7 +796,8 @@ class TimerController extends ChangeNotifier {
           planningCenter: saved[kiosk.id]?.planningCenter ?? false,
         );
         await _save();
-        if (stamp == _generation) await select(kiosk, scanned: scanned);
+        // A kiosk just added from a code never opens the browser by itself.
+        if (stamp == _generation) await select(kiosk, automatic: scanned);
       } else {
         _notice(confirmed ? 'TV verified.' : null);
       }
@@ -825,15 +835,10 @@ class TimerController extends ChangeNotifier {
     }
   }
 
-  /// [automatic] means nobody tapped, so the browser must stay closed.
-  Future<void> select(
-    Kiosk kiosk, {
-    bool scanned = false,
-    bool automatic = false,
-  }) async {
+  /// [automatic] means nobody asked for this kiosk to be signed in to, so the
+  /// browser must stay closed.
+  Future<void> select(Kiosk kiosk, {bool automatic = false}) async {
     if (busy || !_available || !saved.containsKey(kiosk.id)) return;
-    if (scanned) _scannedId = kiosk.id;
-    if (_scannedId != kiosk.id) _scannedId = null;
     final entry = saved[kiosk.id]!;
     final candidates = <Uri, Kiosk>{
       kiosk.address: kiosk,
@@ -1057,20 +1062,7 @@ class TimerController extends ChangeNotifier {
     final data = await _request('timer');
     page = Page.timer;
     _acceptTimer(data, latency: elapsed.elapsed);
-    if (_scannedId == selected?.id) {
-      _scannedId = null;
-      _pcoSignInDue =
-          supportsPcoSignIn && canAdminister && !pcoConnected && !demoKiosk;
-    }
     unawaited(device.keepAwake(_active).catchError((_) {}));
-  }
-
-  /// True once after a scanned kiosk opens and still needs Planning Center.
-  /// Canceling never makes it true again; only another scan can.
-  bool takePcoSignIn() {
-    if (busy || !_pcoSignInDue) return false;
-    _pcoSignInDue = false;
-    return page == Page.timer;
   }
 
   Future<Json> _request(String path, {Json? body}) async {
@@ -1384,7 +1376,6 @@ class TimerController extends ChangeNotifier {
       _queue.clear();
       selected = kiosk;
       _setupToken = locator.setupToken;
-      _scannedId = kiosk.id;
       role = 'admin';
       setupRequired = true;
       page = Page.login;

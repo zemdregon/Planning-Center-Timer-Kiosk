@@ -42,10 +42,10 @@ iPhones and Android phones control every kiosk. See
    [Signing in to the phone app](docs/ACCOUNTS.md#first-launch-of-a-remote)
    is optional. To practice on the phone alone, choose **Try the demo**.
 3. Choose **Scan kiosk QR** in Service Timer and scan the kiosk screen.
-   Create the kiosk administrator. Save this separate username and password
+   Check the address and create the kiosk administrator. Save this separate username and password
    for offline use. You can also set up Linux, Windows or Mac on the computer.
-4. Connect the kiosk to Planning Center in the browser that opens. If you
-   stopped earlier, use **Sign in to Planning Center** on the phone. Check
+4. Tap **Sign in to Planning Center** on the phone. Sign in through the
+   browser to connect the kiosk. Check
    that the kiosk shows the right church and **Ready for service**.
 5. In **Choose service**, tap **Import from Planning Center**. Select the
    upcoming plan, tap it again in the saved list and review it. **Load on TV**
@@ -115,7 +115,7 @@ have their own checks. Linux also supports [nearby network setup](docs/NETWORK-S
 | Method | Path | Purpose |
 | --- | --- | --- |
 | `GET`, `POST` | `/api/auth/*` | Status, setup, login, logout. See [ACCOUNTS.md](docs/ACCOUNTS.md) |
-| `POST` | `/api/pairing/start`, `/finish`, `/showqr` | Symbols for pairing a phone. `showqr` shows the code again and needs a login |
+| `POST` | `/api/pairing/start`, `/reveal`, `/finish`, `/showqr` | Symbols for pairing a phone. `showqr` shows the code again and needs a login |
 | `GET`, `POST` | `/api/timer` | Current timer, and commands with a revision |
 | `POST` | `/api/timer/control` | [One controller at a time](docs/ACCOUNTS.md#one-controller-at-a-time) |
 | `GET` | `/api/timer/events`, `/history`, `/history/summary` | Who did what, and planned against actual times |

@@ -132,8 +132,9 @@ The kiosk screen shows a code.
 **With a phone:** Install Service Timer on an iPhone or Android phone and join
 the kiosk's network. (If the kiosk has no network yet, [the phone can choose
 one](#give-the-kiosk-a-network).) Choose **Scan kiosk QR** in the app and scan the screen.
+Check the address that the app shows, and continue.
 Create the administrator with a password of at least eight characters.
-Planning Center sign-in then opens by itself. A code works for three minutes,
+Then tap **Sign in to Planning Center**. A code works for three minutes,
 and the screen shows a new one when it expires.
 
 **On the kiosk:** Connect a keyboard and mouse. Choose **Sign In on This
@@ -163,6 +164,8 @@ The kiosk checks saved plans in Planning Center every five minutes. Adding or
 removing a plan takes effect on the next check of the clock, usually within
 30 seconds. If the TV command fails, the kiosk tries again until one minute
 after the start. Each distinct start time gets one successful command.
+If the lead times overlap, the kiosk still sends a separate command at the
+chosen lead time for each start.
 
 ### Schedule a restart
 

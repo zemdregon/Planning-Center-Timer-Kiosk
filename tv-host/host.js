@@ -72,10 +72,7 @@ function createHost({ store, credentials, tokens, randomToken, challenge, equal,
     signal: () => AbortSignal.timeout(20000),
     newId: randomToken,
   };
-  const pairing = createPairing({ now, newId: randomToken, issue() {
-    const nonce = randomToken().replace(/-/g, '+').replace(/_/g, '/') + '=';
-    return { nonce, emojis: symbols(nonce) };
-  } });
+  const pairing = createPairing({ now, newId: randomToken, challenge, symbols });
   const localActor = { username: 'This kiosk', role: 'admin', local: true };
   const control = demo ? null : mountControl(api, {
     now: elapsedMs, newId: randomToken, scope, enabled: () => config.singleController === true,
@@ -121,6 +118,7 @@ function createHost({ store, credentials, tokens, randomToken, challenge, equal,
     if (!config.admin) return res.status(409).json({ error: 'Scan the first-run QR code on the TV.' });
     pairing.start(req, res);
   });
+  api.post('/api/pairing/reveal', pairing.reveal);
   api.post('/api/pairing/finish', pairing.finish);
   api.post('/api/pairing/showqr', (req, res) => { pairing.showQr(); res.json({ ok: true, ttl: 60000 }); });
   api.get('/api/state', (req, res) => {
@@ -141,7 +139,7 @@ function createHost({ store, credentials, tokens, randomToken, challenge, equal,
   });
 
   const publicRoutes = new Set(['GET /api/auth/status', 'POST /api/auth/setup', 'POST /api/auth/login', 'POST /api/auth/logout',
-    'POST /api/auth/planning-center/start', 'POST /api/auth/planning-center/finish', 'POST /api/pairing/start', 'POST /api/pairing/finish',
+    'POST /api/auth/planning-center/start', 'POST /api/auth/planning-center/finish', 'POST /api/pairing/start', 'POST /api/pairing/reveal', 'POST /api/pairing/finish',
     'POST /api/tv-display/enroll', 'GET /api/tv-display/snapshot']);
   const dispatch = async request => localizeError(await handle(request, false), request.headers?.['accept-language']);
   // The kiosk app's own window. It needs no session, like the local screen on

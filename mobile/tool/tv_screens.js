@@ -113,7 +113,9 @@ async function ownKiosk() {
   await call.timer('duration', { seconds: 1 });
   assert.ok(scan(await capture('08-overtime-cue-code', 5000)), 'the code beside a full timer scans');
   await call.timer('clearCue');
-  await call('pairing/start', {});
+  const nonce = require('node:crypto').randomBytes(32).toString('base64');
+  const { id } = await call('pairing/start', { commit: require('node:crypto').createHash('sha256').update(nonce).digest('base64url') });
+  await call('pairing/reveal', { id, nonce });
   await capture('09-pairing-symbols');
   await call.timer('hold');
   await capture('10-hold');

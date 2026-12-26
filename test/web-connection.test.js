@@ -210,6 +210,40 @@ test('stale confirmations, suspended tabs and old snapshots require a second del
   assert.ok(p.calls.every(call => !call.body));
 });
 
+test('delayed polls cannot refresh playback before the timeout callback runs', async t => {
+  let wall = 0;
+  t.mock.method(Date, 'now', () => wall);
+  for (const sleep of ['tab', 'computer']) {
+    let finish;
+    const p = await panel(timer, new Promise(resolve => { finish = resolve; }), started);
+    await p.next(1000);
+    // Some browsers stop their performance clock while the computer sleeps.
+    if (sleep === 'computer') wall += 60000;
+    else p.sleep(5000);
+    finish(started);
+    await tick();
+    assert.equal(p.state.phase, 'offline');
+    assert.equal(p.state.timer, timer);
+    assert.equal(await p.command({ action: 'start' }), false);
+    await p.next(1000);
+    assert.equal(p.state.timer, started);
+    assert.ok(p.calls.every(call => !call.body));
+  }
+});
+
+test('a late load acknowledgement stays unconfirmed and is never repeated', async () => {
+  let finish;
+  const p = await panel(timer, new Promise(resolve => { finish = resolve; }), started);
+  const loading = p.command({ action: 'load', id: 'morning' });
+  p.sleep(30000);
+  finish(started);
+  assert.equal(await loading, false);
+  assert.equal(p.state.phase, 'offline');
+  await p.next(1000);
+  assert.equal(p.state.code, 'unconfirmed');
+  assert.deepEqual(p.calls.map(call => call.body?.action), [undefined, 'load', undefined]);
+});
+
 test('screen wake replaces a hung poll and bounds a stalled reconnect even if abort is ignored', async () => {
   const pending = new Promise(() => {});
   const p = await panel(timer, pending, pending, started);

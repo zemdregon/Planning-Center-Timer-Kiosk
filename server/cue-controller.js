@@ -162,7 +162,9 @@ function mountCues(api, { config, save, cueHttp, read, persist, scheduled, sampl
     if (body.enabled && !status(position(read(), now)).configured) {
       return res.status(409).json({ error: 'Save a connection and a matching cue first.' });
     }
-    if (body.enabled !== enabled()) {
+    // Even when already off, a stop must supersede any pending enable
+    // for this run. An idle kiosk has no run to invalidate.
+    if (read().run && (!body.enabled || !enabled())) {
       const ledger = read().automation || { used: [], recent: [] };
       // A rule can move away from an item and back. Keep its old matches
       // until the rule itself is deleted, so edits cannot replay it.

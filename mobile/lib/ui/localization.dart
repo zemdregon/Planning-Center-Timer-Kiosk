@@ -416,8 +416,8 @@ const _korean = <String, String>{
       'Planning Center 로그인이 완료되지 않았습니다. 다시 시도하세요.',
   'Planning Center sign-in was interrupted. Try again.':
       'Planning Center 로그인이 중단되었습니다. 다시 시도하세요.',
-  'Scan the code on the kiosk screen. If this kiosk still needs Planning Center, sign-in opens next.':
-      '키오스크 화면의 코드를 스캔하세요. Planning Center 연결이 필요하면 이어서 로그인이 열립니다.',
+  'Scan the code on the kiosk screen.': '키오스크 화면의 코드를 스캔하세요.',
+  'Set up this kiosk?': '이 키오스크를 설정할까요?',
   'Upcoming plans': '예정된 순서',
   'No new upcoming plans.': '새로 가져올 순서가 없습니다.',
   'The first item will appear paused on the TV, replacing the current countdown.':

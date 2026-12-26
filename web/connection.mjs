@@ -65,7 +65,9 @@ export function createConnection({ request, onChange, clock = globalThis, now = 
   }
 
   async function send(body, path, controller) {
-    const timeout = clock.setTimeout(() => controller.abort(), body?.action === 'load' ? 30000 : readTimeout);
+    const limit = body?.action === 'load' ? 30000 : readTimeout;
+    const started = now(), wallStart = Date.now();
+    const timeout = clock.setTimeout(() => controller.abort(), limit);
     // A suspended tab can resume while the old fetch is still waiting. Bound
     // the wait even if cancellation does not reach the transport immediately.
     const { signal } = controller;
@@ -75,7 +77,10 @@ export function createConnection({ request, onChange, clock = globalThis, now = 
     try {
       const response = request(path, path === '/api/deselect' ? { revision: body.revision } : body, { signal });
       const result = await Promise.race([response, aborted]);
-      if (signal.aborted || (path === '/api/deselect' && !result?.ok)) throw new Error();
+      // A reply can run before the timeout after a suspended tab wakes.
+      // Check wall time too, since performance.now() can pause during sleep.
+      if (signal.aborted || now() - started >= limit || Date.now() - wallStart >= limit) throw new Error();
+      if (path === '/api/deselect' && !result?.ok) throw new Error();
       if (path === '/api/timer/control' && !result?.revision) throw new Error();
       if (path === '/api/timer' && !isSnapshot(result)) throw Object.assign(new Error(), { code: 'invalid_timer' });
       return result;

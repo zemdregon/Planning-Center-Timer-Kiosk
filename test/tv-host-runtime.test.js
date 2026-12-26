@@ -158,7 +158,11 @@ test('desktop runtime: its own window needs no session, the network still does',
   assert.equal(spanish.title, followed.title);
   assert.equal(spanish.mode, followed.mode);
   assert.equal(display().view.message, 'Paused');
-  const pairing = await network('POST', 'pairing/start', {});
+  const nonce = Buffer.alloc(32, 3).toString('base64');
+  const commit = require('node:crypto').createHash('sha256').update(nonce).digest('base64url');
+  const pairing = await network('POST', 'pairing/start', { commit });
+  assert.equal(pairing.status, 200);
+  assert.equal((await network('POST', 'pairing/reveal', { id: pairing.body.id, nonce })).status, 200);
   const screen = (await network('GET', 'tv-display/snapshot', undefined, bearer)).body;
   assert.equal(screen.pairing.emojis.split(' ').length, 5);
   assert.equal((await network('POST', 'pairing/finish', { id: pairing.body.id, confirm: true })).status, 200);

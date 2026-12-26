@@ -86,8 +86,11 @@ test('native display enrollment, scope, timer synchronization, pairing, restart 
   await command('hold'); await command('cue',{ text:'Stand by' });
   picture = (await read()).data;
   assert.equal(picture.title,'Message'); assert.equal(picture.hold,true); assert.equal(picture.cue,'Stand by'); assert.equal(picture.deadline,null);
-  const phonePairing = await request('pairing/start',{ body:{} });
+  const nonce = Buffer.alloc(32,3).toString('base64');
+  const commit = require('node:crypto').createHash('sha256').update(nonce).digest('base64url');
+  const phonePairing = await request('pairing/start',{ body:{ commit } });
   assert.equal(phonePairing.status,200);
+  assert.equal((await request('pairing/reveal',{ body:{ id:phonePairing.data.id, nonce }})).status,200);
   assert.ok((await read()).data.pairing.emojis);
   assert.equal((await request('pairing/finish',{ body:{id:phonePairing.data.id,confirm:true}})).status,200);
   await admin('pairing/showqr',{});

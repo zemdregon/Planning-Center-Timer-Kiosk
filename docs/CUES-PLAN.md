@@ -74,8 +74,8 @@ Check for `capabilities.cues === 1` on the timer. Its `automation` contains
 `revision`, `configured`, `enabled`, `next` (null or `{cue, at}`) and `recent`
 (entries with `cue`, `at` in epoch milliseconds and `status`). The cue revision
 is separate from the playback revision. It changes on a new run, on edits and
-when switching cues off. This prevents a delayed request from turning them
-back on.
+on every stop request during a run, even when cues are already off. This
+prevents a delayed request from turning them back on.
 
 | Route | Body |
 | --- | --- |

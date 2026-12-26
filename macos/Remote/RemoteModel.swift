@@ -135,10 +135,14 @@ import Observation
       if try await connection.get("auth/status")["setupRequired"] as? Bool == true {
         throw KioskError(status: 409, message: "This kiosk is new. Set it up on its own screen, with your phone, or with its pairing link.")
       }
-      let pairing = try await connection.post("pairing/start")
-      guard let request = pairing["id"] as? String, let nonce = (pairing["nonce"] as? String).flatMap({ Data(base64Encoded: $0) }) else {
+      let own = pairingCommitment()
+      let pairing = try await connection.post("pairing/start", ["commit": own.commit])
+      guard let request = pairing["id"] as? String, let theirs = pairing["nonce"] as? String else {
         throw KioskError(status: 502, message: "The kiosk sent an unexpected answer.")
       }
+      // Sent only now that the kiosk has committed to its own number.
+      try await connection.post("pairing/reveal", ["id": request, "nonce": own.nonce])
+      let nonce = pairingSeed(kiosk: theirs, phone: own.nonce)
       step = .match(kiosk, symbols: pairingSymbols(certificate: certificate, nonce: nonce), request: request)
     }
   }
