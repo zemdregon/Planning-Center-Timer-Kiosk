@@ -11,11 +11,11 @@ export function createReport({ dialog, request, expire }) {
     <div id="report-data" hidden>
       <label for="report-run">Service</label>
       <select id="report-run"></select>
-      <table>
+      <table role="table">
         <caption></caption>
-        <thead><tr><th scope="col">Item</th><th scope="col">Planned</th><th scope="col">Actual</th></tr></thead>
-        <tbody></tbody>
-        <tfoot></tfoot>
+        <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Item</th><th scope="col" role="columnheader">Planned</th><th scope="col" role="columnheader">Actual</th></tr></thead>
+        <tbody role="rowgroup"></tbody>
+        <tfoot role="rowgroup"></tfoot>
       </table>
     </div>
     <div class="actions">
@@ -39,17 +39,24 @@ export function createReport({ dialog, request, expire }) {
 
   function row(title, { plannedSeconds, actualMs }) {
     const tr = dialog.ownerDocument.createElement('tr');
+    tr.role = 'row';
     const heading = element('th', title);
+    heading.role = 'rowheader';
     heading.scope = 'row';
-    tr.append(heading, element('td', formatDuration(plannedSeconds)),
-      element('td', formatDuration(Math.round(actualMs / 1000))));
+    function time(label, seconds) {
+      const cell = element('td', formatDuration(seconds));
+      cell.role = 'cell';
+      cell.setAttribute('data-label', label);
+      return cell;
+    }
+    tr.append(heading, time('Planned', plannedSeconds), time('Actual', Math.round(actualMs / 1000)));
     return tr;
   }
 
   function showRun() {
     const run = runs.find(run => run.id === select.value);
     const label = run.endedAt == null ? 'Time recorded through ' : 'Ended ';
-    find('caption').textContent = label + new Date(run.updatedAt).toLocaleString() +
+    find('caption').textContent = run.name + ' · ' + label + new Date(run.updatedAt).toLocaleString() +
       (run.partial ? ' · Partial record' : '');
     find('tbody').replaceChildren(...run.items.map(item => row(item.title, item)));
     find('tfoot').replaceChildren(row('Total', run));

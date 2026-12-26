@@ -88,8 +88,9 @@ setup, account management and connecting the kiosk to Planning Center.
   **Service order** shows the estimated finish and how far ahead or behind
   the service is.
 - **Service report** compares recorded and planned time by item. Use
-  **Refresh report** for a new reading. Viewers can read the timer and
-  reports. Only operators and administrators see controls.
+  **Refresh report** for a new reading. In a narrow window or with larger
+  text, planned and actual times appear below each item. Viewers can read
+  the timer and reports. Only operators and administrators see controls.
 
 Use Tab to reach the clock for its spoken value or move between controls.
 Use Enter or Space to press a button and Escape to close a dialog.
