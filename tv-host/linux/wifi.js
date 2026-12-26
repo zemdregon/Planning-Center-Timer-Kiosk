@@ -67,11 +67,17 @@ function createWifi({ run, enabled }) {
   };
 }
 
+// Match network() in linux/src/host/commands.rs before a phone gets a 202
+// and loses the setup hotspot. The command limits are in UTF-8 bytes.
+function validArgument(value, limit) {
+  if (typeof value !== 'string' || value.length > limit || /^-|[\0-\x1f\x7f-\x9f]/.test(value)) return false;
+  try {
+    return encodeURIComponent(value).replace(/%../g, '.').length <= limit;
+  } catch { return false; } // An unpaired UTF-16 surrogate.
+}
+
 function validNetwork(ssid, password) {
-  if (typeof ssid !== 'string' || !ssid.trim() || typeof password !== 'string' || password.length > 128) return false;
-  // A network name is at most 32 bytes of UTF-8.
-  const bytes = encodeURIComponent(ssid.replace(/[\uD800-\uDFFF]/g, 'xx')).replace(/%../g, '.').length;
-  return bytes <= 32 && !/[\0-\x1f\x7f]/.test(ssid + password);
+  return validArgument(ssid, 32) && !!ssid.trim() && validArgument(password, 128);
 }
 
 module.exports = { createWifi, parseFields, sanitizeError, validNetwork };

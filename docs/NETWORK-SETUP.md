@@ -103,6 +103,9 @@ join failed. `addresses` are the kiosk's `https://` addresses.
 
 `POST /api/network/join` with `{ "ssid": "Church", "password": "…" }`
 
+- The kiosk accepts a Wi-Fi name of up to 32 UTF-8 bytes and a password of
+  up to 128 UTF-8 bytes. Neither can start with a hyphen or contain control
+  characters. Invalid details return `400` and leave the hotspot up.
 - Over Bluetooth it waits for the result: `200` with the same body as above, or
   `502` with `error`. The phone then uses `addresses`. If it cannot reach them it
   stays on Bluetooth, for Planning Center sign-in too.
