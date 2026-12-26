@@ -67,11 +67,17 @@ function createWifi({ run, enabled }) {
   };
 }
 
+// Match linux/src/host/commands.rs before the hotspot replies 202 and
+// disconnects the phone. The native limits count UTF-8 bytes.
+function networkField(value, limit) {
+  if (typeof value !== 'string' || value.length > limit || value.startsWith('-')) return false;
+  // Unicode mode matches lone surrogates without rejecting valid pairs.
+  if (/[\0-\x1f\x7f-\x9f\ud800-\udfff]/u.test(value)) return false;
+  return encodeURIComponent(value).replace(/%../g, '.').length <= limit;
+}
+
 function validNetwork(ssid, password) {
-  if (typeof ssid !== 'string' || !ssid.trim() || typeof password !== 'string' || password.length > 128) return false;
-  // A network name is at most 32 bytes of UTF-8.
-  const bytes = encodeURIComponent(ssid.replace(/[\uD800-\uDFFF]/g, 'xx')).replace(/%../g, '.').length;
-  return bytes <= 32 && !/[\0-\x1f\x7f]/.test(ssid + password);
+  return networkField(ssid, 32) && !!ssid.trim() && networkField(password, 128);
 }
 
 module.exports = { createWifi, parseFields, sanitizeError, validNetwork };

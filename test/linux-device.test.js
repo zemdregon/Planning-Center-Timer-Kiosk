@@ -76,6 +76,11 @@ test('Wi-Fi lists networks and joins one without keeping its password', async ()
 
 test('network names and passwords have limits', () => {
   assert.ok(validNetwork('Hall', ''));
+  assert.ok(validNetwork('🎤'.repeat(8), '🔑'.repeat(32)));
+  for (const [ssid, password] of [
+    ['-Hall', ''], ['Hall', '-password'], ['Hall', 'é'.repeat(65)],
+    ['Hall', '🔑'.repeat(33)], ['Hall\u0085', ''], ['Hall', '\ud800'], ['\udc00', ''],
+  ]) assert.equal(validNetwork(ssid, password), false);
   assert.ok(validNetwork('é'.repeat(16), 'x'.repeat(128)));
   for (const [ssid, password] of [['', 'x'], ['  ', 'x'], ['é'.repeat(17), 'x'], ['x'.repeat(33), 'x'], ['a\nb', 'x'], ['a', 'x\0'], ['a', 'x'.repeat(129)], [5, 'x'], ['a', null]]) assert.ok(!validNetwork(ssid, password));
   assert.deepEqual(parseFields(':My\\:Net\\\\work:75:WPA2'), ['', 'My:Net\\work', '75', 'WPA2']);
