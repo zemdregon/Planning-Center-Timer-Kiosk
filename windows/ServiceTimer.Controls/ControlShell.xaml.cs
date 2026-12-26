@@ -109,7 +109,7 @@ public sealed partial class ControlShell : UserControl
             // One lost answer is normal on Wi-Fi.
             if (++failures >= 2)
             {
-                ConnectionBar.Title = error.Status == 0 ? "Reconnecting" : "The kiosk reported a problem";
+                ConnectionBar.Title = error.Status == 0 ? Strings.Reconnecting : Strings.KioskProblem;
                 ConnectionBar.Message = error.Message;
                 ConnectionBar.IsOpen = true;
             }

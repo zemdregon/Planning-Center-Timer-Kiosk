@@ -42,7 +42,7 @@ public class TimerTests
         var timer = Timer();
         Assert.Equal(3, timer.Modes.Count);
         Assert.Equal("duration", timer.Mode.Mode);
-        Assert.Single(Timer().Modes, mode => mode.Label.StartsWith("Follow the clock"));
+        Assert.Single(Timer().Modes, mode => mode.Label.StartsWith(Strings.FollowClock("")));
         Assert.Equal("schedule", Timer(""","schedule":"t1" """).Mode.Action);
     }
 

@@ -21,7 +21,8 @@ internal sealed class HostEngine : IDisposable
         host.thread.Start();
         try
         {
-            await host.RunAsync(() => host.Load(platform));
+            var language = Strings.Language;
+            await host.RunAsync(() => host.Load(platform, language));
             return host;
         }
         catch
@@ -37,18 +38,19 @@ internal sealed class HostEngine : IDisposable
         engine?.Dispose();
     }
 
-    private bool Load(HostPlatform platform)
+    private bool Load(HostPlatform platform, string language)
     {
         engine = new V8ScriptEngine();
         // The script sees one function of ours and nothing else of .NET.
         var prepare = (ScriptObject)engine.Evaluate(
             """
-            (function (bridge) {
+            (function (bridge, language) {
+              globalThis.TVNativeLanguage = language;
               globalThis.TVNativeDesktop = true;
               globalThis.TVNative = Object.freeze({ call: (method, raw) => bridge(method, raw) });
             })
             """);
-        prepare.InvokeAsFunction(new Func<string, string, string>(platform.Call));
+        prepare.InvokeAsFunction(new Func<string, string, string>(platform.Call), language);
         engine.Execute("service-timer-host.js", Source());
         invoke = (ScriptObject)engine.Evaluate(
             """
@@ -80,7 +82,7 @@ internal sealed class HostEngine : IDisposable
         }
         catch (InvalidOperationException)
         {
-            result.SetException(new KioskException(503, "The kiosk is closing."));
+            result.SetException(new KioskException(503, Strings.KioskClosing));
         }
         return result.Task;
     }
@@ -91,7 +93,7 @@ internal sealed class HostEngine : IDisposable
         var result = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
         await RunAsync(() => invoke.InvokeAsFunction(function, argument,
             new Action<string>(value => result.TrySetResult(value)),
-            new Action(() => result.TrySetException(new KioskException(502, "Could not complete the kiosk request.")))));
+            new Action(() => result.TrySetException(new KioskException(502, Strings.KioskRequestFailed)))));
         return await result.Task;
     }
 
