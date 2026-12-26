@@ -73,6 +73,9 @@ function changeTimingMode(state, mode, timeId, now) {
   const slot = state.itemSlots?.[state.index] ?? state.index;
   const next = { ...state, timingMode: mode, preferredTimingMode: mode,
     schedule: null, starts: null };
+  // Only an active, schedule-aligned item needs a new duration. Preserve
+  // manual overrides and the countdown before the first item.
+  if (mode === 'duration' && (state.timingMode !== 'schedule' || state.index < 0)) return next;
   if (clock) {
     next.items = clock.items;
     next.itemSlots = clock.itemSlots;
@@ -138,13 +141,9 @@ function transition(state, { action, index, seconds, showNext, timeId, mode }, n
       break;
     case 'timingMode':
       return changeTimingMode(state, mode, timeId, now);
-    case 'schedule': {
-      const time = state.times.find(t => t.id === timeId);
-      if (!time || !state.order || !Number.isFinite(Date.parse(time.startsAt))) break;
-      const view = scheduled({ ...state, schedule: timeId }, now);
-      if (view.starts?.length && view.items.some(item => item.seconds)) return { schedule: timeId, planTimeId: timeId, timingMode: 'schedule', preferredTimingMode: 'schedule' };
-      break;
-    }
+    case 'schedule':
+      if (!timeId || !planClock(state, timeId)) break;
+      return { schedule: timeId, planTimeId: timeId, timingMode: 'schedule', preferredTimingMode: 'schedule' };
   }
   return null;
 }
@@ -208,7 +207,8 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
     return run ? [...(state.history || []), run].slice(-journal.MAX_RUNS) : state.history || [];
   }
   function commit(next, action, actor, now, detail = {}) {
-    next.events = journal.appendEvent(state.events, action, actor, now, next, detail);
+    // Automatic playback advances between commands without rewriting state.index.
+    next.events = journal.appendEvent(state.events, action, actor, now, scheduled(next, now), detail);
     save(next);
   }
   function close(actor, reason = 'deselect') {
@@ -216,7 +216,7 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
     if (state.hold) return false;
     const now = Date.now();
     const history = addHistory(now, reason);
-    const previous = state;
+    const previous = scheduled(state, now);
     commit({ history, events: state.events, preferredTimingMode: state.preferredTimingMode || state.timingMode || 'duration' }, reason, actor, now, { runId: previous.run?.id || null, serviceId: previous.id, itemIndex: previous.index });
     return true;
   }
@@ -345,8 +345,12 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
     const now = Date.now();
     const view = scheduled(state, now);
     if (!view.items) return { now, active: false };
+    let next = view.index + 1;
+    if (view.schedule) {
+      while (next < view.items.length && !view.items[next].seconds) next++;
+    }
     return { now, active: true, name: view.name, title: view.items[view.index]?.title || 'Service starts in',
-      next: view.showNext ? view.items[view.index + 1]?.title : null, deadline: view.deadline ?? null,
+      next: view.showNext ? view.items[next]?.title ?? null : null, deadline: view.deadline ?? null,
       remaining: view.remaining, warning: view.warning ?? 60, hold: !!view.hold, cue: view.cue?.text || null,
       mode: view.schedule ? 'Automatic schedule' : view.timingMode === 'schedule' ? 'End item on time' : 'Full item length' };
   }
