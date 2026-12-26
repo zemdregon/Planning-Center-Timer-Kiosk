@@ -10,17 +10,20 @@ import UIKit
 final class Discovery: NSObject, ObservableObject, NetServiceBrowserDelegate, NetServiceDelegate {
   @Published var address = ""
   @Published var message = ""
-  private let browser = NetServiceBrowser()
+  private var browser: NetServiceBrowser?
   private var services: [NetService] = []
   func start() {
     stop()
     address = ""
     message = "Searching the local network…"
+    let browser = NetServiceBrowser()
+    self.browser = browser
     browser.delegate = self
     browser.searchForServices(ofType: "_servicetimer._tcp.", inDomain: "local.")
   }
   func stop() {
-    browser.stop()
+    browser?.stop()
+    browser = nil
     services.forEach { $0.stop() }
     services.removeAll()
   }
@@ -28,6 +31,7 @@ final class Discovery: NSObject, ObservableObject, NetServiceBrowserDelegate, Ne
     _ browser: NetServiceBrowser, didFind service: NetService, moreComing: Bool
   ) {
     Task { @MainActor in
+      guard browser === self.browser else { return }
       services.append(service)
       service.delegate = self
       service.resolve(withTimeout: 5)
@@ -35,7 +39,7 @@ final class Discovery: NSObject, ObservableObject, NetServiceBrowserDelegate, Ne
   }
   nonisolated func netServiceDidResolveAddress(_ sender: NetService) {
     Task { @MainActor in
-      guard let host = sender.hostName, sender.port > 0 else { return }
+      guard services.contains(where: { $0 === sender }), let host = sender.hostName, sender.port > 0 else { return }
       address = "https://\(host):\(sender.port)"
       message = "Found \(sender.name). Verify its fingerprint in the kiosk panel."
       stop()
@@ -44,7 +48,10 @@ final class Discovery: NSObject, ObservableObject, NetServiceBrowserDelegate, Ne
   nonisolated func netServiceBrowser(
     _ browser: NetServiceBrowser, didNotSearch errorDict: [String: NSNumber]
   ) {
-    Task { @MainActor in message = "Discovery unavailable. Enter the server address manually." }
+    Task { @MainActor in
+      guard browser === self.browser else { return }
+      message = "Discovery unavailable. Enter the server address manually."
+    }
   }
 }
 
@@ -151,23 +158,25 @@ struct DisplayView: View {
       TextField("One-time setup code", text: $code).autocorrectionDisabled()
       HStack(spacing: 30) {
         Button("Find servers") { discovery.start() }
-        Button(busy ? "Connecting…" : "Connect") { Task { await enroll() } }.disabled(busy)
+        Button(busy ? "Connecting…" : "Connect") { Task { await enroll() } }
         Button("Use TV as kiosk") {
+          discovery.stop()
           externalSetup = false
           snapshot = nil
         }
       }
       Text(message).font(.system(size: 25)).foregroundStyle(KioskColors.accent)
-    }.frame(maxWidth: 1150).padding(60)
+    }.frame(maxWidth: 1150).padding(60).disabled(busy)
   }
   private var monitor: some View {
     // An external kiosk that stops answering must not leave an old countdown up.
     TimelineView(.periodic(from: .now, by: 1)) { _ in
       let age = ProcessInfo.processInfo.systemUptime - received
-      let data = age <= 10 || connection == nil ? snapshot : nil
+      let lost = !demoMode && connection != nil && age > 10
+      let data = lost ? nil : snapshot
       VStack(spacing: 12) {
         KioskScreen(snapshot: data, received: received,
-          startingMessage: snapshot == nil ? "Starting…" : "Connection lost",
+          startingMessage: lost ? "Connection lost" : "Starting…",
           badge: demoMode ? "Demo · Sample data" : "", showsCode: !demoMode || demoPairing)
         if demoMode {
           demoControls(data)
@@ -196,17 +205,13 @@ struct DisplayView: View {
       if connection == nil {
         Button("Connect external kiosk") {
           TVHostRuntime.shared.stop()
+          UIApplication.shared.isIdleTimerDisabled = false
           externalSetup = true
           snapshot = nil
         }
       } else {
         Button("Forget display", role: .destructive) {
-          DisplayConnection.forget()
-          connection = nil
-          externalSetup = true
-          snapshot = nil
-          message = "Display disconnected."
-          UIApplication.shared.isIdleTimerDisabled = false
+          disconnect("Display disconnected.")
         }
       }
       Button("Return", role: .cancel) {}
@@ -277,18 +282,27 @@ struct DisplayView: View {
     }.font(.system(size: 23, weight: .semibold))
   }
 
+  @MainActor private func disconnect(_ reason: String) {
+    DisplayConnection.forget()
+    connection = nil
+    externalSetup = true
+    snapshot = nil
+    message = reason
+    UIApplication.shared.isIdleTimerDisabled = false
+  }
+
   @MainActor private func enroll() async {
     guard !busy else { return }
     busy = true
+    discovery.stop()
     message = "Verifying server and enrolling TV…"
     defer { busy = false }
     do {
       let candidate = try DisplayConnection(address: address, fingerprint: fingerprint)
       let enrollment: Enrollment = try await candidate.request("enroll", body: ["code": code])
       let saved = try DisplayConnection(
-        address: address, fingerprint: fingerprint, token: enrollment.token)
+        address: candidate.address.absoluteString, fingerprint: candidate.fingerprint, token: enrollment.token)
       try saved.save()
-      discovery.stop()
       snapshot = nil
       connection = saved
       code = ""
@@ -312,6 +326,7 @@ struct DisplayView: View {
     }
   }
   @MainActor private func poll(_ current: DisplayConnection) async {
+    if snapshot == nil { received = ProcessInfo.processInfo.systemUptime }
     while !Task.isCancelled && connection == current {
       do {
         let sent = ProcessInfo.processInfo.systemUptime
@@ -322,11 +337,7 @@ struct DisplayView: View {
         UIApplication.shared.isIdleTimerDisabled = result.active
       } catch DisplayError.unauthorized {
         guard !Task.isCancelled, connection == current else { return }
-        DisplayConnection.forget()
-        snapshot = nil
-        connection = nil
-        message = "Display access expired or was revoked."
-        UIApplication.shared.isIdleTimerDisabled = false
+        disconnect("Display access expired or was revoked.")
         return
       } catch { /* The last snapshot is visibly marked stale, then hidden. */  }
       try? await Task.sleep(for: .milliseconds(750))

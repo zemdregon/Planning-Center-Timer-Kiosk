@@ -45,7 +45,10 @@ history and accounts work as on every other kiosk.
 
 The TV shows the current item and countdown, the next item, holds, overtime and
 stage cues. If it hears nothing from the kiosk for about ten seconds, it hides the
-countdown and says that the connection is lost.
+countdown and says that the connection is lost. Apple TV also shows this message
+if the kiosk never answers after the app starts. It keeps trying to reconnect.
+If the kiosk rejects a saved pairing, Apple TV returns to **Connect your TV**.
+Use a new setup code or choose **Use TV as kiosk**.
 
 A TV that follows a kiosk can only show the timer. It cannot control it, and it
 cannot read accounts, history or the Planning Center sign-in. The kiosk stores
