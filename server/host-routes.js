@@ -103,12 +103,10 @@ function mountAuth(api, host) {
   }));
   api.post('/api/auth/planning-center/finish', guard(async (req, res) => {
     if (throttled(req, res)) return;
-    let account;
-    try { account = await setup.memberFinish(req.body); }
-    catch (error) {
-      if (!host.trusted(req) && [400, 403].includes(error.status)) auth.recordLoginFailure(host.peer(req));
-      throw error;
-    }
+    // Counted before the exchange, as a password is: a refused code must count
+    // however it fails, and attempts sent at once must not get past the limit.
+    if (!host.trusted(req)) auth.recordLoginFailure(host.peer(req));
+    const account = await setup.memberFinish(req.body);
     auth.clearLoginFailures(host.peer(req));
     sessions.issue(req, res, account);
     res.json({ ok: true, authenticated: true, account: publicAccount(account) });
