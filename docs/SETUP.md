@@ -17,7 +17,9 @@ The Linux app, its browser sign-in page and command-line help use the language
 set at startup. To try Spanish on the desktop, run
 `LANGUAGE=es service-timer --windowed`. The first nonempty setting in
 `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` and `LANG` applies. Regional variants such
-as `es_MX.UTF-8` work. The default is English. Translations live in
+as `es_MX.UTF-8` work. The default is English. The timer labels a local
+change **Este quiosco** in Spanish and keeps account names as entered.
+Translations live in
 `linux/src/i18n.rs` and [the shared display](DEVELOPMENT.md#languages).
 
 ## What you need

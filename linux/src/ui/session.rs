@@ -121,7 +121,9 @@ impl Timer {
     }
     pub fn last_action(&self) -> Option<String> {
         let last = &self.json["lastAction"];
-        Some(format!("{}, {}", last["actor"]["username"].as_str()?, clock(last["at"].as_f64()?, false)))
+        let actor = &last["actor"];
+        let who = if actor["local"] == true { tr("This kiosk") } else { actor["username"].as_str()? };
+        Some(format!("{}, {}", who, clock(last["at"].as_f64()?, false)))
     }
 }
 
@@ -374,5 +376,21 @@ impl Session {
     }
     pub fn cancel_sign_in(&self) {
         self.sign_in.cancel();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_local_actors_get_a_translated_name() {
+        let last = |actor: Value| {
+            Timer::new(json!({ "lastAction": { "actor": actor, "at": 1_000 } })).last_action().unwrap()
+        };
+        let local = last(json!({ "username": "This kiosk", "local": true }));
+        let account = last(json!({ "username": "This kiosk" }));
+        assert!(account.starts_with("This kiosk, "));
+        assert!(local.starts_with(if i18n::language() == "es" { "Este quiosco, " } else { "This kiosk, " }));
     }
 }
