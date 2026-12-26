@@ -36,6 +36,10 @@ that file inside a native app:
 Linux one. Every app's build does this by itself. The file includes the QR
 generator's license and, where used, the bcryptjs license.
 
+Windows runs `node design/icons.js <folder> kiosk --ico-only` (or `remote`)
+to draw just its executable and tray icon. Omit `--ico-only` to also generate
+the Mac icon. The Linux build uses `node design/icons.js <folder> linux`.
+
 Both Mac apps run in the App Sandbox, which TestFlight requires. `macos/Mac.entitlements`
 lets them use the network and nothing else. Debug builds can also use `/private/tmp`,
 for test data.
