@@ -6,9 +6,9 @@ const vm = require('node:vm');
 const { tvFixture, tvPhone } = require('./helpers/tv-fixture');
 
 // The TV starts the sample through the same local action used by the remote.
-async function demo(fixture = tvFixture()) {
-  const host = fixture.boot({ demo: true });
+async function demo(fixture) {
   let now = Date.now();
+  const host = (fixture ?? tvFixture('synthetic', () => now)).boot({ demo: true });
   vm.runInContext('Date', host).now = () => now;
   const screen = (addresses = []) => JSON.parse(host.serviceTimerDisplay(JSON.stringify(addresses)));
   async function remote(action, status = 200) {
