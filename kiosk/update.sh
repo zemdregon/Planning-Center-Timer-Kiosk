@@ -67,6 +67,11 @@ fi
 if [[ -z "$TAG" ]]; then
   fail "no release found. Publish a release on GitHub (or set KIOSK_UPDATE_REPO)."
 fi
+# The tag becomes part of the download address, and the kiosk account chooses
+# it: accept only a version.
+if [[ ! "$TAG" =~ ^v?[0-9]+(\.[0-9]+)*[a-z]?(-[A-Za-z0-9]+(\.[A-Za-z0-9]+)*)?$ ]]; then
+  fail "release tag is not a version; aborting update."
+fi
 update_state downloading 15 "Downloading release $TAG"
 echo "==> Downloading $TAG"
 # Download the release ASSET, not GitHub's auto-generated tag archive: the
@@ -110,9 +115,17 @@ fi
 
 # Re-run install.sh with the same user choices as the original install, so the
 # units/autologin keep matching the existing box.
+# The kiosk account can write this file and this script runs as root, so it is
+# read as data, never sourced.
 if [[ -f "$CONFIG_DIR/.install-env" ]]; then
-  # shellcheck disable=SC1091
-  set -a; . "$CONFIG_DIR/.install-env"; set +a
+  while IFS='=' read -r key value || [[ -n "$key" ]]; do
+    case "$key" in
+      KIOSK_BROWSER_USER|KIOSK_CONTROL_USER)
+        if [[ "$value" =~ ^[a-z_][a-z0-9_-]{0,31}$ && "$value" != root ]]; then
+          export "$key=$value"
+        fi ;;
+    esac
+  done < "$CONFIG_DIR/.install-env"
 fi
 
 # This is the long phase (npm install + apt), so report it as indeterminate-ish
