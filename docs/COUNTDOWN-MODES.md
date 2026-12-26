@@ -31,6 +31,13 @@ the display frozen. The estimated finish uses the deadline you would get
 by resuming now. A pause before the deadline therefore does not add delay
 to the estimate. Time past the deadline counts as overtime.
 
+## How history measures an automatic service
+
+The kiosk credits each timed item from the point you join playback,
+including time that passes between commands. Untimed notes and excluded
+items receive no scheduled time. Overtime belongs to the last timed item
+even when the service order ends with notes.
+
 ## Remote protocol
 
 GET /api/timer reports capabilities.timingModes=1, timingMode=duration or schedule, planTimeId, revision, index, now, deadline and remaining. The existing schedule field indicates active automatic playback, not the manually advancing schedule-aligned mode. A client should continue displaying the server-provided deadline (or frozen remaining) and must not implement an independent clock schedule.

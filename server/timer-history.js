@@ -25,20 +25,26 @@ function makeRun(state, now, partial = false) {
 function accrue(run, state, now, scheduled) {
   if (!run) return null;
   const from = Math.min(now, run.checkpointAt);
-  const next = { ...run, checkpointAt: now, items: run.items.map(item => ({ ...item })) };
+  const next = { ...run, checkpointAt: now };
   if (now === from || state.hold || !state.items) return next;
   const add = (index, start, end) => {
     if (index < 0 || !next.items[index] || end <= start) return;
-    next.items[index].actualMs += end - start;
+    if (next.items === run.items) next.items = run.items.slice();
+    const item = next.items[index];
+    next.items[index] = { ...item, actualMs: item.actualMs + (end - start) };
     if (next.startedAt == null || start < next.startedAt) next.startedAt = start;
   };
   if (state.schedule) {
     const view = scheduled(state, now);
-    const slots = planSlots(state, state.schedule);
-    const timed = slots.map(({ item, index }, slot) => ({ item, index, start: view.starts?.[slot] }))
-      .filter(entry => entry.item.seconds > 0 && Number.isFinite(entry.start));
-    timed.forEach((entry, i) => add(entry.index, Math.max(from, entry.start),
-      Math.min(now, timed[i + 1]?.start ?? now)));
+    // Walk back only as far as the previous checkpoint. The current item
+    // includes any overtime, and notes consume no time.
+    let end = now;
+    for (let i = view.index; i >= 0 && end > from; i--) {
+      const start = view.starts?.[i];
+      if (!Number.isFinite(start) || !view.items[i].seconds) continue;
+      add(view.itemSlots?.[i] ?? i, Math.max(from, start), end);
+      end = start;
+    }
   } else if (state.deadline != null) {
     const index = state.itemSlots?.[state.index] ?? state.index;
     add(index, from, now);
