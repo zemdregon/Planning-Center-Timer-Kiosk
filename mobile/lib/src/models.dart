@@ -128,6 +128,12 @@ class TimerSnapshot {
   bool get supportsProduction =>
       data['capabilities'] is Map &&
       data['capabilities']['productionSuite'] == 1;
+  Json? get automation =>
+      data['capabilities'] is Map &&
+          data['capabilities']['cues'] == 1 &&
+          data['automation'] is Json
+      ? data['automation'] as Json
+      : null;
   int get warning => (data['warning'] as num?)?.toInt() ?? 60;
   bool get showNext => data['showNext'] != false;
   final List<Json> items, times;

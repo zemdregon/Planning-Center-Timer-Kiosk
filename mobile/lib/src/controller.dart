@@ -1421,6 +1421,71 @@ class TimerController extends ChangeNotifier {
     return result;
   }
 
+  bool get supportsCues => !demoMode && timer?.automation != null;
+
+  Future<CueSettings?> readCues() async {
+    if (!supportsCues || page != Page.timer || reconnecting) return null;
+    CueSettings? settings;
+    await _action(() async {
+      settings = CueSettings(await _request('cues'));
+    });
+    return settings;
+  }
+
+  Future<CueSettings?> _changeCues(String path, Json body) async {
+    if (!supportsCues || !canSendProductionCommand) return null;
+    CueSettings? result;
+    await _action(() async {
+      result = CueSettings(await _request(path, body: body));
+    });
+    // A cue reply is not a timer snapshot. Refresh the console immediately,
+    // including after a conflict, without replaying an unconfirmed write.
+    if (page == Page.timer) await retryConnection();
+    return result;
+  }
+
+  Future<CueSettings?> enableCues(bool enabled) async {
+    final status = timer?.automation;
+    if (enabled && status?['configured'] != true) return null;
+    return _changeCues('cues/enabled', {
+      'enabled': enabled,
+      if (enabled) 'revision': status?['revision'],
+    });
+  }
+
+  Future<CueSettings?> saveCueConnection(
+    CueSettings settings,
+    Json? connection,
+  ) async {
+    if (!canAdminister) return null;
+    return _changeCues('cues/connections', {
+      'revision': settings.revision,
+      'connection': connection,
+    });
+  }
+
+  Future<CueSettings?> saveCues(CueSettings settings, List<Json> cues) async {
+    if (!canAdminister || settings.serviceId != timer?.data['id']) return null;
+    return _changeCues('cues', {
+      'revision': settings.revision,
+      'serviceId': settings.serviceId,
+      'cues': cues,
+    });
+  }
+
+  Future<CueSettings?> testCue(CueSettings settings, String id) async {
+    if (!canAdminister ||
+        timer?.held == true ||
+        settings.serviceId != timer?.data['id']) {
+      return null;
+    }
+    return _changeCues('cues/test', {
+      'revision': settings.revision,
+      'serviceId': settings.serviceId,
+      'id': id,
+    });
+  }
+
   Future<bool> saveOperator({
     required String username,
     required String role,

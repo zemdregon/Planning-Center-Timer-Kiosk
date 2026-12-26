@@ -109,6 +109,7 @@ class _Console extends StatelessWidget {
           _Restriction(c)
         else
           _Transport(c, t, essential: true),
+        if (c.supportsCues) _CueControls(c),
         for (final panel in context.prefs.controlPanels)
           if (!context.prefs.hiddenPanels.contains(panel)) ...[
             if (panel == ControlPanel.adjustments &&
@@ -685,6 +686,7 @@ class _Stage extends StatelessWidget {
                 focused ||
                 context.prefs.hiddenPanels.contains(ControlPanel.adjustments),
           ),
+        if (c.supportsCues) _CueControls(c),
         if (c.supportsProduction) ...[
           if (t.stageCue case final cue?)
             Text(cue, style: _type(16, color: context.accent)),

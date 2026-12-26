@@ -143,6 +143,17 @@ The [Mobile workflow](../.github/workflows/mobile.yml) runs the analyzer and tes
 
 Use **Production tools** for the grouped multi-kiosk dashboard, pre-service readiness checks, operator activity, service history, reminders, control layout, diagnostic export and companion preferences. Set each saved kiosk's custom name and group from the connection screen. The matching kiosk version adds administrator, operator and viewer accounts, schedule variance, exact countdowns, emergency hold, stage messages, revision-checked undo and plan-change detection. Review a plan before loading it or start an isolated rehearsal that leaves the live kiosk untouched. The idle kiosk screen shows a pairing QR code. On a kiosk that already has an administrator, a new phone still compares the five symbols after scanning it.
 
+### ProPresenter cues
+
+After loading a service on a [kiosk with cue output](../docs/CUES-PLAN.md), open **ProPresenter cues** below the timer. The kiosk sends the cues, so you can close the app during a service.
+
+1. As an administrator, open **ProPresenter connection**. Save the private IPv4 address and port shown in ProPresenter’s network settings. Only use a trusted network because these messages travel unencrypted.
+2. Choose **Add cue**, a service item, a trigger and an action. Save a macro ID or stage message, or choose **Clear stage message**. After a plan change, **Edit cue** can match a missing item to a new one or remove the cue.
+3. During rehearsal, **Send now** asks for confirmation and runs that saved action once, even with automatic cues off. Emergency hold blocks this test.
+4. An operator or administrator can switch **Automatic cues** on or off directly on the timer, including in focus mode. Check the switch after loading a service or saving changes. Both turn it off. Viewers can see the next cue and recent results.
+
+### Notifications and companion apps
+
 Phone notifications and companion apps require explicit enablement. The watch receives the last verified countdown from its paired phone through WatchConnectivity or Wear OS Data Layer. Its Start/Pause and Back/Next commands require a reachable, active and unlocked phone with a fresh matching timer snapshot and operator privileges. Lock-screen countdowns display the most recent synchronization time and estimate the remaining time locally in the background. The app refreshes when foregrounded. Android reminders are inexact wakeup alarms and are restored after reboot. iOS uses local notifications. Delivery follows operating-system notification settings.
 
 Build the phone and Wear OS bundles from the mobile directory:

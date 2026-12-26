@@ -17,6 +17,7 @@ import 'src/platform.dart';
 part 'ui/design.dart';
 part 'ui/connect.dart';
 part 'ui/console.dart';
+part 'ui/cues.dart';
 part 'ui/sheets.dart';
 part 'ui/preferences.dart';
 part 'ui/localization.dart';
