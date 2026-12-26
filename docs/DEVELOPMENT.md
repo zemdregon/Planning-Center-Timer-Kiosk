@@ -39,6 +39,11 @@ When several operators open the plan picker or import at once, the kiosk shares
 the current Planning Center catalog request. It discards the result after
 answering, so reopening the picker will reflect changes to the plans.
 
+Removing a loaded service saves the service list before closing the timer.
+If saving history fails, the kiosk tries to restore the list. Each file is
+replaced separately. A power loss between the writes can leave the timer
+running with no saved entry. Import the plan again to restore the entry.
+
 Both Mac apps run in the App Sandbox, which TestFlight requires. `macos/Mac.entitlements`
 lets them use the network and nothing else. Debug builds can also use `/private/tmp`,
 for test data.
