@@ -11,7 +11,7 @@ const { color } = require('../design/tokens.json');
 const files = new Map([
   ['/', ['index.html', 'text/html']],
   ['/panel.css', ['panel.css', 'text/css']],
-  ...['panel', 'timer', 'connection', 'services', 'report'].map(name => ['/' + name + '.mjs', [name + '.mjs', 'text/javascript']]),
+  ...['panel', 'edit', 'timer', 'connection', 'services', 'report'].map(name => ['/' + name + '.mjs', [name + '.mjs', 'text/javascript']]),
 ]);
 const palette = ':root {' + Object.entries(color).map(([key, value]) => '--' + key + ':' + value).join(';') + '}';
 const routes = new Set(['POST /api/auth/login', 'POST /api/auth/logout', 'GET /api/timer', 'POST /api/timer',
@@ -41,7 +41,7 @@ async function startRemote(kiosk) {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');
-    res.setHeader('Content-Security-Policy', "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'");
+    res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'");
     const json = (status, value) => res.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(value));
     const reject = () => json(403, { error: 'Open the remote from the link in the terminal.' });
     if (headers.host !== host || (headers.origin && headers.origin !== base) ||
