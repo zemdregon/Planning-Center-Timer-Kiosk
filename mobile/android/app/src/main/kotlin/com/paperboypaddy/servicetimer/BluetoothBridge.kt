@@ -50,7 +50,7 @@ class BluetoothBridge(private val activity: Activity, messenger: BinaryMessenger
     private var gatt: BluetoothGatt? = null
     private var limit = 20
     private var pendingPermission: MethodChannel.Result? = null
-    private var connecting: MethodChannel.Result? = null
+    private val connecting = BluetoothConnect<MethodChannel.Result>()
     private var writing: MethodChannel.Result? = null
     private val timeout = Runnable { lost() }
 
@@ -130,9 +130,10 @@ class BluetoothBridge(private val activity: Activity, messenger: BinaryMessenger
     private fun connect(address: String, result: MethodChannel.Result) {
         ready()
         drop()
-        connecting = result
+        gatt = connecting.start(result) {
+            adapter!!.getRemoteDevice(address).connectGatt(activity, false, callback, BluetoothDevice.TRANSPORT_LE)
+        }
         handler.postDelayed(timeout, 15000)
-        gatt = adapter!!.getRemoteDevice(address).connectGatt(activity, false, callback, BluetoothDevice.TRANSPORT_LE)
     }
 
     /** Android calls this from other threads. Everything moves to the main thread, in order. */
@@ -149,7 +150,7 @@ class BluetoothBridge(private val activity: Activity, messenger: BinaryMessenger
         }
         override fun onMtuChanged(source: BluetoothGatt, mtu: Int, status: Int) = on(source) {
             limit = if (status == BluetoothGatt.GATT_SUCCESS) minOf(mtu - 3, 512) else 20
-            if (connecting != null && !source.discoverServices()) lost()
+            if (connecting.isPending() && !source.discoverServices()) lost()
         }
         override fun onServicesDiscovered(source: BluetoothGatt, status: Int) = on(source) {
             val output = source.getService(SERVICE)?.getCharacteristic(TO_PHONE)
@@ -160,8 +161,7 @@ class BluetoothBridge(private val activity: Activity, messenger: BinaryMessenger
             if (status != BluetoothGatt.GATT_SUCCESS) lost()
             else {
                 handler.removeCallbacks(timeout)
-                connecting?.success(limit)
-                connecting = null
+                connecting.takeResult()?.success(limit)
             }
         }
         override fun onCharacteristicWrite(source: BluetoothGatt, characteristic: BluetoothGattCharacteristic, status: Int) = on(source) {
@@ -211,8 +211,8 @@ class BluetoothBridge(private val activity: Activity, messenger: BinaryMessenger
     private fun drop() {
         handler.removeCallbacks(timeout)
         val old = gatt
-        val waiting = listOfNotNull(connecting, writing)
-        gatt = null; connecting = null; writing = null
+        val waiting = listOfNotNull(connecting.takeResult(), writing)
+        gatt = null; writing = null
         try { old?.disconnect(); old?.close() } catch (_: Exception) {}
         waiting.forEach { it.error("lost", null, null) }
     }
