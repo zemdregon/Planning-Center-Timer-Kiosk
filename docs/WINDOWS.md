@@ -82,6 +82,10 @@ until you edit or remove its cue. **Send now** runs the saved action immediately
 after confirmation, even with automatic cues off. Saving changes turns cues off,
 so turn them on again when ready.
 
+The timer page says **On schedule** when the estimated finish matches the
+planned finish. While paused, the item countdown stays still and the
+estimated finish moves later.
+
 ## Network
 
 The kiosk listens on port 443 with HTTPS. If another program uses that port it

@@ -55,6 +55,39 @@ public class TimerTests
         Assert.Equal(0, command.Number("index"));
     }
 
+    [Fact]
+    public void A_paused_countdown_stays_fixed_while_its_estimated_finish_slips()
+    {
+        var timer = Timer(""","variance":{"varianceMs":-2000,"predictedFinishAt":1730000000000}""");
+        Assert.Equal(60000, timer.Left(3000));
+        Assert.Equal("Paused", timer.PhaseFor(timer.Left(3000)));
+        Assert.StartsWith("00:02 ahead", timer.VarianceText(0));
+        Assert.StartsWith("On schedule", timer.VarianceText(2000));
+        Assert.StartsWith("00:01 behind", timer.VarianceText(3000));
+    }
+
+    [Fact]
+    public void Following_the_clock_before_the_first_item_uses_the_pre_service_deadline()
+    {
+        var timer = new TimerState(Json.ParseObject("""
+            {"revision":"r1","items":[{"title":"Doors","pre":true,"seconds":30}],"index":-1,
+             "now":50000,"deadline":51000,"warning":0,"showNext":false,
+             "timingMode":"schedule","schedule":"s1","planTimeId":"s1","canSchedule":true,
+             "times":[{"id":"s1","startsAt":"2026-12-25T09:00:00Z"}],
+             "variance":{"varianceMs":0,"predictedFinishAt":1730000000000}}
+            """)!);
+        Assert.Equal("Pre-service starts in", timer.Title);
+        Assert.False(timer.ShowNext);
+        Assert.Equal("schedule", timer.Mode.Action);
+        Assert.True(timer.Rules(false) is { Next: true, Back: false, Reset: false, Adjust: false });
+        Assert.Equal("pause", Shortcuts.Action(ShortcutKey.Space, KeyboardFocus.Free, timer, false));
+        Assert.Equal(1, timer.Left(999));
+        Assert.Equal(Tone.Normal, timer.ToneFor(timer.Left(999)));
+        Assert.Equal(Tone.Warning, timer.ToneFor(timer.Left(1000)));
+        Assert.StartsWith("On schedule", timer.VarianceText(999));
+        Assert.Equal(timer.VarianceText(0), timer.VarianceText(999));
+    }
+
     [Theory]
     [InlineData(ShortcutKey.Space, KeyboardFocus.Free, "start")]
     [InlineData(ShortcutKey.Right, KeyboardFocus.Free, "next")]
