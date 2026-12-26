@@ -7,6 +7,7 @@ const { validNetwork } = require('./wifi');
 
 const SECOND = 1000, MINUTE = 60 * SECOND;
 const AT_START = 30 * SECOND, LATER = MINUTE; // Without a network for this long.
+const HOTSPOT_LOST = 30 * SECOND;
 const LOOK = 4 * MINUTE; // How often the kiosk goes back to the networks it knows,
 const PHONE = 15 * MINUTE; // or after this long if a phone is on the hotspot.
 const NEW_CODE = 3 * MINUTE, CODE = 10 * MINUTE;
@@ -31,7 +32,7 @@ function createNetwork({ call, run, wifi, setup, headless, claimed }) {
     : { ssid: 'ServiceTimer-' + randomBytes(4).toString('hex'), password: randomBytes(12).toString('hex') };
   let online = null, since = started, patience = AT_START;
   let mode = null, offered = false, ended = -Infinity, next = 0;
-  let hotspot = null; // { device, opened } while it is up
+  let hotspot = null; // { device, opened, missingSince } while it is up
   let joining = false, looking = false, error = null;
   let networks = [], listed = -Infinity, wifiSeen = -Infinity, phoneHeard = -Infinity;
   const codes = [];
@@ -49,9 +50,15 @@ function createNetwork({ call, run, wifi, setup, headless, claimed }) {
   const addresses = () => outside().map(({ url }) => url);
   async function check() {
     let up = outside().length > 0;
-    if (!up || (!wifi.supported() && now() - wifiSeen >= MINUTE)) {
+    // Even with Ethernet up, NetworkManager can gain or lose an adapter.
+    if (!up || now() - wifiSeen >= MINUTE) {
       wifiSeen = now();
+      const previous = wifi.device();
       up = await wifi.look() || up;
+      if (previous !== wifi.device()) {
+        networks = [];
+        listed = -Infinity;
+      }
     }
     if (online && !up) { since = now(); patience = LATER; }
     online = up;
@@ -81,7 +88,7 @@ function createNetwork({ call, run, wifi, setup, headless, claimed }) {
       // The radio cannot look for networks once the hotspot is up.
       await list();
       const device = wifi.device();
-      hotspot = { device, opened: now() };
+      hotspot = { device, opened: now(), missingSince: null };
       if ((await run('hotspot-add', { device, ...own })).ok && (await run('hotspot-start')).ok) {
         mode = 'hotspot';
         offered = true;
@@ -142,6 +149,18 @@ function createNetwork({ call, run, wifi, setup, headless, claimed }) {
       mode = null;
       next = 0;
       end();
+    }
+    // NetworkManager can drop the hotspot even if there are no saved
+    // networks to look for. Allow time for a transient address change.
+    if (hotspot && !online) {
+      if (call('addresses', {}).some(card => card.device === hotspot.device)) hotspot.missingSince = null;
+      else {
+        hotspot.missingSince ??= now();
+        if (now() - hotspot.missingSince >= HOTSPOT_LOST) {
+          await close();
+          next = 0;
+        }
+      }
     }
     const needed = online ? !claimed()
       : (offered || now() - since >= patience) && (wifi.supported() || !claimed());

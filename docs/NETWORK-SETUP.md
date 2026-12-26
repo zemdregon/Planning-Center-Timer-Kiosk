@@ -84,6 +84,10 @@ connection to the kiosk is encrypted and pinned in both cases. The kiosk is at
 `https://10.42.0.1:8443` there, NetworkManager's own address for a shared network.
 
 The kiosk looks for networks before it opens the hotspot and keeps that list.
+If the hotspot loses its address for 30 seconds while the kiosk is offline,
+the kiosk retries setup, even when it has no saved networks. In automatic
+mode it checks for Bluetooth again first. With Ethernet connected, Wi-Fi
+settings can take up to a minute to reflect an adapter change.
 
 ## Requests
 
