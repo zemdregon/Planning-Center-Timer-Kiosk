@@ -100,6 +100,8 @@
   "Unable to read the full Planning Center list": "No se pudo leer la lista completa de Planning Center.",
   "Unable to read the full service order": "No se pudo leer el orden completo del servicio.",
   "Unable to read the next Planning Center page": "No se pudo leer la siguiente página de Planning Center.",
+  "Update the Service Timer app to pair this phone.": "Actualiza la aplicación Service Timer para vincular este teléfono.",
+  "Pairing failed. Select the kiosk again.": "No se pudo vincular el dispositivo. Vuelve a elegir el quiosco.",
   "Unknown kiosk route.": "Ruta del quiosco desconocida.",
   "Use the Service Timer app.": "Usa la aplicación Service Timer.",
   "Use the TV app.": "Usa la aplicación del televisor.",

@@ -25,7 +25,7 @@ function playback(fields, planClock) {
   if (typeof fields.name !== 'string') delete fields.name;
   if (fields.hold && !isRecord(fields.hold)) fields.hold = {};
   if (fields.deadline != null && !validMs(fields.remaining)) delete fields.remaining;
-  if (fields.timingMode !== 'schedule') delete fields.starts;
+  if (fields.timingMode !== 'schedule' && fields.starts != null) delete fields.starts;
   const { order, itemSlots, index } = fields;
   if (order != null && !validItems(order)) return false;
   fields.times = Array.isArray(fields.times) ? fields.times.filter(time =>
