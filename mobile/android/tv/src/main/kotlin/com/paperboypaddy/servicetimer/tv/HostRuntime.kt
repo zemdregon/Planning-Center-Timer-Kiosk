@@ -11,8 +11,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
-import java.net.Inet4Address
-import java.net.NetworkInterface
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
@@ -109,15 +107,7 @@ object HostRuntime {
         }.get(45, TimeUnit.SECONDS)
     }
     @JvmStatic fun display(): JSONObject {
-        val addresses = JSONArray()
-        for (network in NetworkInterface.getNetworkInterfaces()) {
-            if (!network.isUp || network.isLoopback) continue
-            for (address in network.inetAddresses) {
-                if (address is Inet4Address && !address.isLoopbackAddress && !address.isLinkLocalAddress) {
-                    addresses.put("https://${address.hostAddress}:$port")
-                }
-            }
-        }
+        val addresses = JSONArray(HostAddresses.current(port))
         return evaluate("serviceTimerDisplay", addresses.toString())
     }
     @JvmStatic fun refresh() {

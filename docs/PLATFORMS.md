@@ -21,6 +21,12 @@ Related: [SETUP.md](SETUP.md) · [DEPLOYMENT.md](DEPLOYMENT.md) · [README](../R
 A TV can also [follow another kiosk](TV.md#follow-another-kiosk) instead of hosting. Every
 kiosk also has its own **Settings**, so a remote is never required.
 
+On Windows and Android TV, switching between Wi-Fi and Ethernet can briefly
+leave the kiosk without an address. The local screen keeps showing the loaded
+timer with **No network** and checks for an address again automatically.
+Android TV also keeps the local countdown in sync if it has to wait for
+Planning Center before updating the screen.
+
 ## Differences
 
 | Feature | Linux | Windows | macOS | TVs |

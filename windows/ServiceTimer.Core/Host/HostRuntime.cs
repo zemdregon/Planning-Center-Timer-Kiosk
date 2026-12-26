@@ -71,9 +71,11 @@ public sealed class HostRuntime : IAsyncDisposable
     }
 
     /// <summary>What the kiosk screen shows now.</summary>
-    public async Task<DisplaySnapshot> DisplayAsync()
+    public Task<DisplaySnapshot> DisplayAsync() => DisplayAsync(FindAddresses);
+
+    internal async Task<DisplaySnapshot> DisplayAsync(Func<int, JsonArray> scan)
     {
-        var raw = await engine.CallNowAsync("serviceTimerDisplay", Addresses().ToJsonString());
+        var raw = await engine.CallNowAsync("serviceTimerDisplay", Addresses(scan).ToJsonString());
         var current = DisplaySnapshot.Parse(raw);
         var previous = Interlocked.Exchange(ref latest, current);
         if (TimerChanged is { } changed && !current.SameTimer(previous))
@@ -93,9 +95,14 @@ public sealed class HostRuntime : IAsyncDisposable
         catch (Exception error) { AppLog.Write("Planning Center refresh failed", error); }
     }
 
-    private JsonArray Addresses()
+    private JsonArray Addresses(Func<int, JsonArray> scan)
     {
-        if (Environment.TickCount64 >= addresses.Until) addresses = (Environment.TickCount64 + 5000, FindAddresses(Port));
+        var now = Environment.TickCount64;
+        if (now < addresses.Until) return addresses.List;
+        // An adapter can disappear while Windows reads its properties. Keep
+        // drawing the local timer and retry the scan on the next display poll.
+        try { addresses = (now + 5000, scan(Port)); }
+        catch (NetworkInformationException) { return []; }
         return addresses.List;
     }
 

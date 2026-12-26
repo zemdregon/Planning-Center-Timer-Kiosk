@@ -10,6 +10,8 @@ import java.util.function.BooleanSupplier;
 public final class DisplayResponseTest {
     public static void main(String[] args) throws IOException {
         long sent = 3_000_000_000L;
+        check(DisplayResponse.sampledAt(true, sent, sent + 20000) == sent + 20000, "no queue time charged twice");
+        check(DisplayResponse.sampledAt(false, sent, sent + 500) == sent + 250, "estimate network transit");
         check(!DisplayResponse.expired(sent, sent + 9999), "within window");
         check(DisplayResponse.expired(sent, sent + 10000), "at cutoff");
         check(DisplayResponse.expired(sent, sent + 3600000), "wake after sleep");
