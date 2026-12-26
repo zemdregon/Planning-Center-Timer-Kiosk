@@ -18,6 +18,12 @@ POST /api/timer with action=timingMode, mode=duration or schedule, optional time
 
 Every kiosk screen, remote and watch shows the selected mode and uses the kiosk's deadline.
 
+## Display settings
+
+The warning threshold and the option to show the next item stay with the
+kiosk across plan changes, the idle screen and restarts. Ending a service
+clears its stage cue and undo history.
+
 ## Service history
 
 Actual time includes overtime and excludes pauses and emergency holds. Loading

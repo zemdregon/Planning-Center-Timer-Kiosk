@@ -215,9 +215,16 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
       fs.renameSync(file + '.tmp', file);
     }
   }
-  function save(next, now) {
+  function save(next) {
+    // Closing a run clears its playback and cue, but the screen settings
+    // belong to the kiosk and carry over just as they do on direct reload.
+    if (!next.items) {
+      next.warning = state.warning;
+      next.showNext = state.showNext;
+    }
     // A manual takeover may follow a scheduled checkpoint still in the
     // future after a clock correction. Start the new segment immediately.
+    const now = next.events.at(-1).at;
     if (!next.schedule && next.run?.checkpointAt > now) next.run = { ...next.run, checkpointAt: now };
     next.revision = randomUUID();
     persist(next);
@@ -232,7 +239,7 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
   }
   function commit(next, action, actor, now, detail = {}) {
     next.events = journal.appendEvent(state.events, action, actor, now, next, detail);
-    save(next, now);
+    save(next);
   }
   function close(actor, reason = 'deselect') {
     if (!state.items) return true;
