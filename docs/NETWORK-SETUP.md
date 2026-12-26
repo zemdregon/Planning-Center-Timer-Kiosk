@@ -113,7 +113,8 @@ join failed. `addresses` are the kiosk's `https://` addresses.
   `502` with `error`. The phone then uses `addresses`. If it cannot reach them it
   stays on Bluetooth, for Planning Center sign-in too.
 - On the hotspot it answers `202 {"accepted": true}` and closes the hotspot. If
-  the network does not work, the hotspot returns and `error` says why.
+  the network does not work, the same hotspot returns and `error` says why.
+  The phone can reconnect to that Wi-Fi even if Bluetooth has since started.
 
 The password goes to NetworkManager. The kiosk never logs, returns or saves it.
 A join that fails changes nothing about the networks that the kiosk knows. One
