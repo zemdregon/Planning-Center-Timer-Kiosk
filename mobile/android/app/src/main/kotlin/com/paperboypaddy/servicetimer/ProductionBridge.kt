@@ -116,17 +116,13 @@ class ProductionBridge(private val activity: Activity, messenger: BinaryMessenge
         val sync = DateFormat.getTimeFormat(activity).format(Date(synced))
         val next = data["next"] as? String
         val cue = data["cue"] as? String
-        val body = listOfNotNull(if (!running) formatTime(remaining) else null, cue ?: next?.let { "Next: $it" }, "Synced $sync · Open to refresh").joinToString(" · ")
+        val body = listOfNotNull(if (!running) CountdownFormat.format(remaining) else null, cue ?: next?.let { "Next: $it" }, "Synced $sync · Open to refresh").joinToString(" · ")
         val builder = Notification.Builder(activity, COUNTDOWN_CHANNEL).setSmallIcon(R.drawable.ic_service_notification)
             .setContentTitle(title).setContentText(body).setStyle(Notification.BigTextStyle().bigText(body))
             .setContentIntent(openApp(activity)).setOnlyAlertOnce(true).setOngoing(true).setVisibility(Notification.VISIBILITY_PRIVATE)
             .setShowWhen(running && deadline != null)
         if (running && deadline != null) builder.setWhen(deadline).setUsesChronometer(true).setChronometerCountDown(true)
         manager.notify(COUNTDOWN_ID, builder.build())
-    }
-    private fun formatTime(ms: Long): String {
-        val seconds = (kotlin.math.abs(ms) + 999) / 1000
-        return (if (ms < 0) "+" else "") + String.format(java.util.Locale.ROOT,"%02d:%02d",seconds / 60, seconds % 60)
     }
 
     private fun updateCompanion(data: Map<*, *>?) {

@@ -29,7 +29,7 @@ import android.widget.*;
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel;
 import com.google.zxing.qrcode.encoder.ByteMatrix;
 import com.google.zxing.qrcode.encoder.Encoder;
-import java.util.Locale;
+import com.paperboypaddy.servicetimer.CountdownFormat;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import org.json.JSONArray;
@@ -534,7 +534,7 @@ public class MainActivity extends Activity {
                 : age > 2500 ? (hostMode ? "Local update delayed · " : "Reconnecting · ") + age / 1000 + "s ago"
                              : view.optString("detail"));
 
-        String value = timing ? countdown(remaining)
+        String value = timing ? CountdownFormat.format(remaining)
             : lost || "ready".equals(view.optString("screen")) ? "--:--" : "";
         if (!value.contentEquals(clock.getText()))
             // Long countdowns start smaller, and any countdown shrinks when cues need the room.
@@ -561,12 +561,6 @@ public class MainActivity extends Activity {
     }
     private static String string(JSONObject data, String key) {
         return data.isNull(key) ? "" : data.optString(key);
-    }
-    private static String countdown(long remaining) {
-        long seconds = (long) Math.ceil(remaining / 1000.0), n = Math.abs(seconds);
-        return (seconds < 0 ? "+" : "")
-            + (n >= 3600 ? String.format(Locale.ROOT, "%d:%02d:%02d", n / 3600, n / 60 % 60, n % 60)
-                         : String.format(Locale.ROOT, "%02d:%02d", n / 60, n % 60));
     }
     /** The same screen for an external kiosk that predates the shared view. */
     private static JSONObject legacyView(JSONObject s) throws JSONException {

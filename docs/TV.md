@@ -27,6 +27,7 @@ history and accounts work as on every other kiosk.
 
 - **Leave the Apple TV app on the screen during a service.** It answers phones only
   while it is open. The Android TV app keeps answering in the background.
+  It accepts TLS 1.2 connections and supports TLS 1.3 when the device offers it.
 - Apple TV keeps the timer's files in a cache that tvOS may empty when storage is
   low. Accounts and the Planning Center sign-in are in the keychain and stay.
 

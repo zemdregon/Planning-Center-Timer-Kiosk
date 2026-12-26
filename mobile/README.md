@@ -8,6 +8,7 @@ Use `tool/build-release.sh` for device builds. It installs locked dependencies a
 
 - Use Flutter 3.50.1 (Dart 3.14), JDK 17, Android SDK 37, and Xcode for iOS. Dependencies are pinned in `pubspec.lock`.
 - Android supports API 26 and later; the target SDK is 36. iOS supports iOS 15 and later.
+- Run `android/test.sh` from this directory for the native Java unit tests. They need only JDK 17 or later.
 - From this directory run:
 
 ```sh
@@ -87,7 +88,7 @@ A computer that is only a kiosk offers this when it has no network. The rules an
 
 `BluetoothBridge.swift` and `BluetoothBridge.kt` carry bytes to and from the kiosk and decide nothing. `lib/src/bluetooth.dart` opens a listener on `127.0.0.1` and passes its bytes through, so the ordinary pinned TLS client in `api.dart` does the rest. That address is never saved. `lib/src/network_setup.dart` has the flow. When the phone can reach the kiosk on its network, the app closes Bluetooth.
 
-The phone asks for Bluetooth permission at the first use. Android 11 and older ask for the location instead, because they allow no Bluetooth search without it. The app never reads the location. Bluetooth hardware is optional. The app does not log or save Wi-Fi passwords or the tokens in a code.
+If Android cannot start a Bluetooth connection, the phone reports the failure immediately so you can retry. The phone asks for Bluetooth permission at the first use. Android 11 and older ask for the location instead, because they allow no Bluetooth search without it. The app never reads the location. Bluetooth hardware is optional. The app does not log or save Wi-Fi passwords or the tokens in a code.
 
 The tests cover the bridge with a fake radio and real TLS, and every step with fake kiosks. `tool/computer_contract_test.dart` runs each way against the real kiosk code, with stand-ins for its radios. The two native bridges can only be compiled on a runner. Test them with a phone and a Linux kiosk before a release.
 
@@ -144,6 +145,8 @@ The [Mobile workflow](../.github/workflows/mobile.yml) runs the analyzer and tes
 Use **Production tools** for the grouped multi-kiosk dashboard, pre-service readiness checks, operator activity, service history, reminders, control layout, diagnostic export and companion preferences. Set each saved kiosk's custom name and group from the connection screen. The matching kiosk version adds administrator, operator and viewer accounts, schedule variance, exact countdowns, emergency hold, stage messages, revision-checked undo and plan-change detection. Review a plan before loading it or start an isolated rehearsal that leaves the live kiosk untouched. The idle kiosk screen shows a pairing QR code. On a kiosk that already has an administrator, a new phone still compares the five symbols after scanning it.
 
 Phone notifications and companion apps require explicit enablement. The watch receives the last verified countdown from its paired phone through WatchConnectivity or Wear OS Data Layer. Its Start/Pause and Back/Next commands require a reachable, active and unlocked phone with a fresh matching timer snapshot and operator privileges. Lock-screen countdowns display the most recent synchronization time and estimate the remaining time locally in the background. The app refreshes when foregrounded. Android reminders are inexact wakeup alarms and are restored after reboot. iOS uses local notifications. Delivery follows operating-system notification settings.
+
+Wear OS, Android TV, and paused Android widgets and notifications round the countdown like the phone console. They show `00:01` through the last fraction of a second and `+00:01` after one full second of overtime.
 
 Build the phone and Wear OS bundles from the mobile directory:
 

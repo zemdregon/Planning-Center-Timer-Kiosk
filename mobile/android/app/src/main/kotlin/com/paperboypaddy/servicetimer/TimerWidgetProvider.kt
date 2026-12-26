@@ -14,7 +14,6 @@ import android.widget.RemoteViews
 import org.json.JSONObject
 import java.util.Date
 import java.util.Locale
-import kotlin.math.abs
 
 class TimerWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
@@ -82,11 +81,7 @@ class TimerWidgetProvider : AppWidgetProvider() {
                 views.setChronometerCountDown(R.id.widget_countdown, true)
                 views.setChronometer(R.id.widget_countdown, SystemClock.elapsedRealtime() + remaining, null, true)
             } else {
-                val seconds = (abs(remaining) + 999) / 1000
-                val hours = seconds / 3600
-                val duration = if (hours > 0) String.format(Locale.ROOT, "%d:%02d:%02d", hours, seconds / 60 % 60, seconds % 60)
-                    else String.format(Locale.ROOT, "%02d:%02d", seconds / 60, seconds % 60)
-                views.setTextViewText(R.id.widget_static_time, (if (remaining < 0) "+" else "") + duration)
+                views.setTextViewText(R.id.widget_static_time, CountdownFormat.format(remaining))
             }
             return views
         }
