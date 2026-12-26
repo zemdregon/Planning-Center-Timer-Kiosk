@@ -369,6 +369,14 @@ systemctl status service-timer-kiosk --no-pager
 journalctl -b -u service-timer-kiosk --no-pager -n 60
 ```
 
+If the journal shows the service starting but no **is ready on port** line,
+the app may be logging under the kiosk user's login session. On the kiosk,
+an administrator can check that session for the port and startup errors.
+
+```bash
+sudo journalctl -b "_UID=$(id -u kiosk)" --no-pager -n 60
+```
+
 `service-timer-status` checks systemd and reads the public setup status on
 loopback without signing in. It ignores certificate trust for this local
 reachability check. It cannot verify identity, LAN access, the display or

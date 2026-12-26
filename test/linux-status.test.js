@@ -25,6 +25,10 @@ function fixture(t) {
     '  *) echo unexpected > unexpected; exit 1 ;;',
     'esac', '',
   ].join('\n'), { mode: 0o700 });
+  // Give the operator a command to use separately. The check itself never reads logs.
+  for (const name of ['id', 'journalctl', 'sudo']) {
+    fs.writeFileSync(path.join(cwd, name), '#!/bin/sh\necho unexpected > unexpected\nexit 1\n', { mode: 0o700 });
+  }
   // A local curl configuration and proxy must have no effect.
   fs.writeFileSync(path.join(cwd, '.curlrc'), 'header = "X-Example: wrong"\n');
   return async (args, overrides = {}) => {
@@ -82,6 +86,8 @@ test('status rejects an unexpected reply without printing it or following redire
   const plain = await run([server.port]);
   assert.equal(plain.code, 1);
   assert.match(plain.stderr, /No local HTTPS reply/);
+  assert.match(plain.stderr, /journalctl -b -u service-timer-kiosk\.service/);
+  assert.ok(plain.stderr.includes('sudo journalctl -b "_UID=$(id -u kiosk)"'));
 });
 
 test('status stops for an inactive service or an invalid port and accepts only a port', linux, async t => {

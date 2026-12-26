@@ -277,7 +277,7 @@ if command -v nmcli > /dev/null; then
   # Four failures would otherwise be the end, even when the router is only slow.
   install -d /etc/NetworkManager/conf.d
   printf '[main]\nautoconnect-retries-default=0\n' > /etc/NetworkManager/conf.d/50-service-timer.conf
-  systemctl reload NetworkManager 2> /dev/null || true
+  if [[ "$staged" != 1 ]]; then systemctl reload NetworkManager 2> /dev/null || true; fi
 fi
 if [[ "$staged" != 1 ]] && compgen -G "/sys/class/net/*/wireless" > /dev/null &&
   ! nmcli -t -f TYPE,STATE device 2> /dev/null | grep '^wifi:' | grep -qv ':unmanaged$'; then
@@ -335,16 +335,22 @@ for manager in "${managers[@]}"; do
   if systemctl is-enabled --quiet "$manager" 2> /dev/null; then
     echo "The kiosk replaces the login screen ($manager). To bring it back:"
     echo "  sudo systemctl disable --now service-timer-kiosk && sudo systemctl enable --now $manager"
-    systemctl disable "$manager"
-    [[ "$staged" == 1 ]] || systemctl stop "$manager"
+    if [[ "$staged" == 1 ]]; then
+      systemctl --no-reload disable "$manager"
+    else
+      systemctl disable "$manager"
+      systemctl stop "$manager"
+    fi
   fi
 done
-systemctl daemon-reload
-systemctl enable --quiet service-timer-kiosk
 if [[ "$staged" == 1 ]]; then
+  # An offline image has unit files but no running system manager.
+  systemctl --no-reload enable --quiet service-timer-kiosk
   report 'done' 100 "The image is ready. Shut down before its first start"
   exit 0
 fi
+systemctl daemon-reload
+systemctl enable --quiet service-timer-kiosk
 systemctl restart polkit || true
 systemctl restart service-timer-kiosk
 report 'done' 100 "Installation complete. Service Timer is starting"

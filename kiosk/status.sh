@@ -29,19 +29,24 @@ if ! systemctl is-enabled --quiet "$unit" 2>/dev/null; then
   echo "Check whether $unit is enabled to start at boot." >&2
 fi
 
+port_error() {
+  echo "$1 on port $port. Look for 'is ready on port' in journalctl -b -u $unit" >&2
+  # PAM can put the app's output in the kiosk user's login session.
+  echo "If missing, check the login session with sudo journalctl -b \"_UID=\$(id -u kiosk)\" --grep='is ready on port'" >&2
+  exit 1
+}
+
 # A reachability check only. The kiosk has a self-signed certificate.
 # Ignore curl configuration, bypass proxies and never follow a redirect.
 if ! reply=$(curl -q --noproxy '*' --silent --insecure --http1.1 --max-time 5 \
     --max-filesize 8192 --write-out '%{http_code}' "https://127.0.0.1:$port/api/auth/status"); then
-  echo "No local HTTPS reply on port $port. Find the port with journalctl -b -u $unit" >&2
-  exit 1
+  port_error "No local HTTPS reply"
 fi
 if [[ "$reply" != *'}200' || "$reply" != *'"authenticated":false'* ]]; then
-  echo "Unexpected response on port $port. Check the kiosk port in the journal." >&2
-  exit 1
+  port_error "Unexpected response"
 fi
 case "$reply" in
   *'"setupRequired":true'*) echo "Port $port answers locally. Create the first administrator." ;;
   *'"setupRequired":false'*) echo "Port $port answers locally. The administrator is set up." ;;
-  *) echo "No setup status on port $port. Check the kiosk port in the journal." >&2; exit 1 ;;
+  *) port_error "No setup status" ;;
 esac

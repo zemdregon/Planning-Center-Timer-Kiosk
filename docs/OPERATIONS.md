@@ -23,6 +23,8 @@ touching the controls again. The live kiosk has more timing options.
 
 1. Join the kiosk's network and open it in Service Timer. On a phone, hold it
    upright and exit **Focus mode** to see the full controls.
+   If [One controller at a time](ACCOUNTS.md#one-controller-at-a-time) is on,
+   tap **Take control** and check for **You have control** before loading a plan.
 2. Tap **Choose service**, or the current service name if one is already loaded.
    If yours is missing, tap **Import from Planning Center**, check the date and
    service type, then select the plan. Back in the saved list, tap its name.
@@ -83,8 +85,11 @@ rejoin the clock.
 
 ### Change operators or recover a connection
 
-Have the next operator verify the kiosk, item and mode on their phone. Then
-tap **Lock controls** on yours. The lock applies only to this device.
+Have the next operator verify the kiosk, item and mode on their phone.
+With **One controller at a time** enabled, tap **Release control** on your
+phone and have the next operator tap **Take control** on theirs. The countdown
+keeps running during the handoff. Then tap **Lock controls** on your phone
+to prevent stray taps. The lock applies only to this device.
 
 If you see **Reconnecting…**, the phone is showing the last sync. Tap to retry.
 Check the TV and **Settings › Production tools › Operator activity** before
