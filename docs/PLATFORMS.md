@@ -169,6 +169,12 @@ at login*. Start it with `--windowed` to try it in a normal window.
 with the kiosk screen, then sign in. Space starts and pauses, and the left and
 right arrows change the item. **Timer › Compact Timer** stays above other apps.
 
+On both Mac apps, a service choice or hold release applies to the timer you
+saw when you chose it. If another operator changed it in the meantime, check
+the timer and try again. Closing setup during an import may leave the service
+saved, but stops the picker from sending a later load command. A failed stage
+cue leaves the text in place to retry.
+
 macOS asks once whether each app may use the local network. Allow it, or phones
 and remotes cannot connect. The kiosk's certificate, accounts and Planning
 Center tokens are in the login keychain.

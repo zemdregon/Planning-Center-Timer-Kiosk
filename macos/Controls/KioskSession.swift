@@ -16,6 +16,12 @@ struct Plan: Identifiable, Hashable {
   let saved: Bool
 }
 
+/// Keep the timer that was on screen when a confirmation opened.
+struct ServiceSelection {
+  let service: Service
+  let revision: String
+}
+
 struct TimerState {
   struct Item: Identifiable {
     let id: Int
@@ -168,13 +174,15 @@ struct TimerState {
     }
   }
 
-  func command(_ action: String, _ arguments: JSON = [:]) {
-    guard let timer, !busy else { return }
+  func command(_ action: String, _ arguments: JSON = [:], confirmed: TimerState? = nil,
+               onSuccess: @escaping @MainActor () -> Void = {}) {
+    guard let timer = confirmed ?? timer, !busy else { return }
     attempt { [self] in
       busy = true
       defer { busy = false }
       let body: JSON = ["action": action, "revision": timer.revision, "indexAtClick": timer.index].merging(arguments) { $1 }
       self.timer = TimerState(try await connection.post("timer", body))
+      onSuccess()
     }
   }
   func toggle() { if let timer, timer.loaded, !timer.held { command(timer.running ? "pause" : "start") } }
@@ -195,17 +203,33 @@ struct TimerState {
     }
   }
   /// Saves a plan if it is new, then puts it on every screen.
-  func use(_ plan: Plan) async throws {
+  func use(_ plan: Plan, revision: String) async throws {
+    try Task.checkCancellation()
     if !services.contains(where: { $0.planID == plan.id }) { try await connection.post("pco/import", ["planIds": [plan.id]]) }
-    await refresh()
+    try Task.checkCancellation()
+    let state = try await connection.get("state")
+    try Task.checkCancellation()
+    services = (state["services"] as? [JSON] ?? []).compactMap(Service.init)
     guard let service = services.first(where: { $0.planID == plan.id }) else { throw KioskError(status: 404, message: "This plan is no longer available.") }
-    try await load(service)
+    try await load(ServiceSelection(service: service, revision: revision))
   }
-  func load(_ service: Service) async throws {
-    let current = TimerState(try await connection.get("timer"))
-    timer = TimerState(try await connection.post("timer", ["action": "load", "id": service.id, "revision": current.revision]))
+  func load(_ selection: ServiceSelection) async throws {
+    do {
+      timer = TimerState(try await connection.post("timer", ["action": "load", "id": selection.service.id, "revision": selection.revision]))
+    } catch let error as KioskError where error.status == 409 {
+      // First-run setup can show the picker without a periodic polling task.
+      await refreshTimer()
+      throw error
+    }
   }
-  func clear() async throws { try await connection.post("deselect"); await refresh() }
+  func remove(_ selection: ServiceSelection) async throws {
+    try await connection.post("services/remove", ["id": selection.service.id, "revision": selection.revision])
+    await refresh()
+  }
+  func clear(revision: String) async throws {
+    try await connection.post("deselect", ["revision": revision])
+    await refresh()
+  }
 
   func createAdministrator(_ username: String, _ password: String, setupToken: String? = nil) async throws {
     try await connection.post("auth/setup", ["username": username, "password": password].merging(setupToken.map { ["setupToken": $0] } ?? [:]) { $1 })
