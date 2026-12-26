@@ -28,6 +28,7 @@ kiosk also has its own **Settings**, so a remote is never required.
 | Planning Center sign-in with a phone | ✅ | ✅ | ✅ | ✅ |
 | Planning Center sign-in on the kiosk itself | ✅ | ✅ | ✅ | |
 | Found automatically on the network | ✅ | ✅ | ✅ | ✅ |
+| [ProPresenter output](CUES-PLAN.md) | ✅ | ✅ | ✅ | Apple TV |
 | TV power (CEC) and daily reboot | ✅ | | | |
 | Network setup with a phone, over Bluetooth or a hotspot | ✅ | | | |
 | Update from the settings | Ubuntu, Debian | | | |

@@ -35,6 +35,18 @@ that file inside a native app:
 `node tv-host/build.js <file>` builds the bundle. Add `linux` for the Linux one.
 Every app's build does this by itself.
 
+### Apple cue bridge
+
+The Mac and Apple TV hosts use a dedicated ephemeral URL session and return
+results to JavaScriptCore on its serial queue. Stopping a host cancels its
+cue clock. A late network reply cannot update a replacement host. Check the
+request builder and synthetic HTTP responses without an Apple device:
+
+```sh
+swiftc apple/Host/PresenterOutput.swift tools/check-presenter.swift -o node_modules/check-presenter
+node_modules/check-presenter
+```
+
 ## Linux
 
 `linux/` is one Rust program. `linux/build.rs` puts the bundle into it, so a

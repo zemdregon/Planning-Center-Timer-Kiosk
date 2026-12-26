@@ -1,9 +1,12 @@
 # ProPresenter cues and MIDI plans
 
-Linux and Windows kiosks can run a ProPresenter macro or show or clear a stage message
+Linux, Windows, Mac and Apple TV kiosks can run a ProPresenter macro
+or show or clear a stage message
 when the timer reaches a chosen point. This is separate from **Stage cue**,
 which puts text on Service Timer's own screens. The kiosk sends the commands
-even with no remote connected and no screen attached.
+even with no remote connected. On Apple TV keep the hosting app open.
+A TV following another kiosk only displays its timer. Android TV does not
+send unencrypted HTTP commands.
 
 ## Setting it up
 
