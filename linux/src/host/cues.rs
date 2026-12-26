@@ -1,7 +1,10 @@
 //! ProPresenter's local HTTP interface. Keep this separate from the HTTPS
 //! client that handles Planning Center credentials and checks for updates.
 use serde_json::Value;
-use std::{net::{Ipv4Addr, SocketAddrV4}, time::Duration};
+use std::{
+    net::{Ipv4Addr, SocketAddrV4},
+    time::Duration,
+};
 
 const FAILED: &str = "ProPresenter request failed.";
 const STAGE: &str = "/v1/stage/message";
@@ -22,7 +25,11 @@ fn request(args: &Value) -> Option<(SocketAddrV4, Action<'_>)> {
     let action = match (args["method"].as_str()?, args["path"].as_str()?) {
         ("GET", path) if body.is_empty() => {
             let id = path.strip_prefix("/v1/macro/")?.strip_suffix("/trigger")?;
-            if !(1..=80).contains(&id.len()) || !id.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_')) {
+            if !(1..=80).contains(&id.len())
+                || !id
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+            {
                 return None;
             }
             Action::Macro(id)
@@ -47,12 +54,22 @@ fn deliver(target: SocketAddrV4, action: Action<'_>) -> Result<(), &'static str>
         .build()
         .new_agent();
     let response = match action {
-        Action::Macro(id) => agent.get(format!("http://{target}/v1/macro/{id}/trigger")).call(),
-        Action::Show(text) => agent.put(format!("http://{target}{STAGE}")).header("Content-Type", "text/plain; charset=utf-8").send(text),
+        Action::Macro(id) => agent
+            .get(format!("http://{target}/v1/macro/{id}/trigger"))
+            .call(),
+        Action::Show(text) => agent
+            .put(format!("http://{target}{STAGE}"))
+            .header("Content-Type", "text/plain; charset=utf-8")
+            .send(text),
         Action::Clear => agent.delete(format!("http://{target}{STAGE}")).call(),
-    }.map_err(|_| FAILED)?;
+    }
+    .map_err(|_| FAILED)?;
     // Never read or forward a device's response body.
-    if response.status().is_success() { Ok(()) } else { Err(FAILED) }
+    if response.status().is_success() {
+        Ok(())
+    } else {
+        Err(FAILED)
+    }
 }
 
 #[cfg(test)]
@@ -76,8 +93,21 @@ mod tests {
             args["address"] = address.into();
             assert!(request(&args).is_some());
         }
-        for address in ["127.0.0.1", "0.0.0.0", "169.254.1.1", "172.15.0.1", "172.32.0.1", "192.0.2.1",
-                        "::1", "::ffff:10.0.0.1", "192.168.1.09", "10.1", "example.test", "10.1.2.3:80", "10.1.2.3@host"] {
+        for address in [
+            "127.0.0.1",
+            "0.0.0.0",
+            "169.254.1.1",
+            "172.15.0.1",
+            "172.32.0.1",
+            "192.0.2.1",
+            "::1",
+            "::ffff:10.0.0.1",
+            "192.168.1.09",
+            "10.1",
+            "example.test",
+            "10.1.2.3:80",
+            "10.1.2.3@host",
+        ] {
             args["address"] = address.into();
             assert!(request(&args).is_none(), "{address}");
         }
@@ -100,9 +130,14 @@ mod tests {
             assert!(request(&args).is_none());
         }
         for (method, path, body) in [
-            ("GET", STAGE, ""), ("GET", "/v1/macro/123/trigger", "data"), ("GET", "/v1/macro/123/trigger?x", ""),
-            ("PUT", "/v1/macro/123/trigger", "Hello"), ("PUT", STAGE, "  "), ("PUT", STAGE, &"💬".repeat(181)),
-            ("POST", STAGE, "Hello"), ("DELETE", STAGE, "data"),
+            ("GET", STAGE, ""),
+            ("GET", "/v1/macro/123/trigger", "data"),
+            ("GET", "/v1/macro/123/trigger?x", ""),
+            ("PUT", "/v1/macro/123/trigger", "Hello"),
+            ("PUT", STAGE, "  "),
+            ("PUT", STAGE, &"💬".repeat(181)),
+            ("POST", STAGE, "Hello"),
+            ("DELETE", STAGE, "data"),
         ] {
             args["method"] = method.into();
             args["path"] = path.into();
@@ -124,13 +159,25 @@ mod tests {
             ("PUT", STAGE, "Hello", 503, false),
         ] {
             let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-            let target = SocketAddrV4::new(Ipv4Addr::LOCALHOST, listener.local_addr().unwrap().port());
+            let target =
+                SocketAddrV4::new(Ipv4Addr::LOCALHOST, listener.local_addr().unwrap().port());
             let server = thread::spawn(move || {
                 let mut stream = BufReader::new(listener.accept().unwrap().0);
-                stream.get_ref().set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+                stream
+                    .get_ref()
+                    .set_read_timeout(Some(Duration::from_secs(3)))
+                    .unwrap();
                 let mut lines = stream.by_ref().lines();
-                assert_eq!(lines.next().unwrap().unwrap(), format!("{method} {path} HTTP/1.1"));
-                let headers = lines.map(Result::unwrap).take_while(|line| !line.is_empty()).collect::<Vec<_>>().join("\n").to_ascii_lowercase();
+                assert_eq!(
+                    lines.next().unwrap().unwrap(),
+                    format!("{method} {path} HTTP/1.1")
+                );
+                let headers = lines
+                    .map(Result::unwrap)
+                    .take_while(|line| !line.is_empty())
+                    .collect::<Vec<_>>()
+                    .join("\n")
+                    .to_ascii_lowercase();
                 assert!(!headers.contains("authorization:") && !headers.contains("cookie:"));
                 if !body.is_empty() {
                     assert!(headers.contains("content-type: text/plain; charset=utf-8"));
@@ -151,7 +198,10 @@ mod tests {
             assert_eq!(deliver(target, action).is_ok(), ok);
             let listener = server.join().unwrap();
             listener.set_nonblocking(true).unwrap();
-            assert_eq!(listener.accept().unwrap_err().kind(), std::io::ErrorKind::WouldBlock);
+            assert_eq!(
+                listener.accept().unwrap_err().kind(),
+                std::io::ErrorKind::WouldBlock
+            );
         }
     }
 }

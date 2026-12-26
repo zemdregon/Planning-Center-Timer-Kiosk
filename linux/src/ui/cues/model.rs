@@ -20,7 +20,10 @@ pub fn list(value: &Value) -> &[Value] {
 
 pub fn describe(cue: &Value) -> String {
     let label = |choices: &[(&str, &'static str)], key: &str| {
-        choices.iter().find(|(value, _)| cue[key] == *value).map_or("", |(_, text)| *text)
+        choices
+            .iter()
+            .find(|(value, _)| cue[key] == *value)
+            .map_or("", |(_, text)| *text)
     };
     let when = match cue["seconds"].as_u64() {
         Some(seconds) => format!("{seconds} s left"),
@@ -42,7 +45,11 @@ pub fn item_name(items: &[Value], id: &Value) -> String {
 }
 
 pub fn title(at: usize, item: &Value) -> String {
-    format!("{}. {}", at + 1, item["title"].as_str().unwrap_or("Untitled item"))
+    format!(
+        "{}. {}",
+        at + 1,
+        item["title"].as_str().unwrap_or("Untitled item")
+    )
 }
 
 pub fn update(data: &Value, index: Option<usize>, change: Option<Value>) -> Value {
@@ -73,8 +80,14 @@ mod tests {
         assert_eq!(added["cues"], json!([first, second, change]));
         let edited = update(&data, Some(0), Some(change));
         assert_eq!(edited["cues"][0]["id"], "one");
-        assert_eq!(describe(&edited["cues"][0]), "60 s left · Show stage message · Next");
-        assert_eq!(update(&edited, Some(0), None), json!({ "serviceId": "s", "revision": "original", "cues": [second] }));
+        assert_eq!(
+            describe(&edited["cues"][0]),
+            "60 s left · Show stage message · Next"
+        );
+        assert_eq!(
+            update(&edited, Some(0), None),
+            json!({ "serviceId": "s", "revision": "original", "cues": [second] })
+        );
     }
 
     #[test]
