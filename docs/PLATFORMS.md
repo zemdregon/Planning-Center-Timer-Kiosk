@@ -178,6 +178,9 @@ at login*. Start it with `--windowed` to try it in a normal window.
 **Service Timer Remote** finds kiosks on the network. Match the five symbols
 with the kiosk screen, then sign in. Space starts and pauses, and the left and
 right arrows change the item. **Timer › Compact Timer** stays above other apps.
+You can close the main window and leave the compact timer open. It keeps
+checking the kiosk and shows **Reconnecting** until it gets a fresh countdown
+after losing the connection.
 
 macOS asks once whether each app may use the local network. Allow it, or phones
 and remotes cannot connect. The kiosk's certificate, accounts and Planning

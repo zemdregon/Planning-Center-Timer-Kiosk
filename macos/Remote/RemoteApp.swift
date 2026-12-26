@@ -214,7 +214,9 @@ struct CompactTimer: View {
   let model: RemoteModel
   var body: some View {
     Group {
-      if let session = model.session, let timer = session.timer, timer.loaded {
+      if let session = model.session, !session.reachable {
+        Label("Reconnecting to the kiosk…", systemImage: "wifi.exclamationmark")
+      } else if let session = model.session, let timer = session.timer, timer.loaded {
         let locked = !session.canOperate || timer.held
         VStack(spacing: 12) {
           TimerFace(timer: timer, size: 52)
@@ -232,6 +234,11 @@ struct CompactTimer: View {
     // Long titles and cues shrink to fit.
     .minimumScaleFactor(0.5).padding(20).frame(width: Self.size.width, height: Self.size.height)
     .background(WindowReader { $0.level = .floating; $0.collectionBehavior.insert(.canJoinAllSpaces) })
+    .task(id: model.session.map { ObjectIdentifier($0) }) {
+      guard let session = model.session else { return }
+      await session.run()
+      if session.signedOut && model.session === session { model.sessionEnded() }
+    }
   }
 }
 
