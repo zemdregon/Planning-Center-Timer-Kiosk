@@ -16,7 +16,7 @@ const sampleSunday = { id: 'sample-sunday', serviceId: '12', serviceTypeId: '1',
 // calls display() directly so no uncredentialed display route is needed.
 // `desktop` kiosks also have a settings window, which calls dispatchLocal().
 // `linux` adds what a Linux kiosk manages itself (see linux/index.js).
-function createHost({ store, credentials, tokens, randomToken, challenge, equal, fingerprint, symbols, now = Date.now, fingerprintHex, configPath, cueHttp, demo = false, desktop = false, linux = null }) {
+function createHost({ store, credentials, tokens, randomToken, challenge, equal, fingerprint, symbols, now = Date.now, elapsedMs = now, fingerprintHex, configPath, cueHttp, demo = false, desktop = false, linux = null }) {
   let config = store.load() || { admin: null, operators: [], services: [] };
   if (demo) config = { ...config, services: [sampleSunday] };
   const routes = new Map();
@@ -96,7 +96,7 @@ function createHost({ store, credentials, tokens, randomToken, challenge, equal,
     displays = nativeDisplays(api, { store: { list: () => config.nativeDisplays || [], save: displays => save({ ...config, nativeDisplays: displays }) },
       // The native listener speaks only HTTPS.
       secure: () => true, trusted: host.trusted, fingerprint: fingerprintHex, address: () => reachable()[0] || null,
-      qrTtl: pairing.qrTtl, screen: () => snapshot({ local: false }), now });
+      qrTtl: pairing.qrTtl, screen: () => snapshot({ local: false }), now: elapsedMs });
     displays.mountAdmin();
   }
   const planningCenter = mountPlanningCenter(api, host);

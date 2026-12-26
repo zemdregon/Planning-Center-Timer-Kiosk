@@ -23,6 +23,10 @@ that file inside a native app:
   The listener must never call it.
 - `serviceTimerDisplay` gives the app the picture for its own screen. The code on
   the screen, the PKCE verifier and tokens never leave through a network route.
+- The native bridge supplies `elapsedMs` for measuring intervals. It must
+  advance during sleep and ignore wall-clock changes. Its origin need only
+  stay the same while the host is running. Display connections and one-time
+  TV setup codes expire by this clock.
 - The port is part of the code on the screen and of the mDNS announcement.
 
 | Platform | Where secrets are kept |

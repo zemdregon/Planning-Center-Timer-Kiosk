@@ -41,11 +41,12 @@ function bundle(platform = '') {
 }
 
 // What the app answers at once. `other` handles anything platform specific.
-function nativeCalls({ storage, identity, other }) {
+function nativeCalls({ storage, identity, other, elapsedMs = Date.now }) {
   return (method, raw) => {
     const args = JSON.parse(raw);
     let value;
     switch (method) {
+      case 'elapsedMs': value = elapsedMs(); break;
       case 'qaPco': value = false; break;
       case 'read': value = storage.get(args.name); break;
       case 'save': storage.set(args.name, args.value); break;
@@ -82,7 +83,7 @@ function nativeCalls({ storage, identity, other }) {
 //               addresses  [{ device, address, prefix }], up now
 //               bluetooth  whether the adapter works; `running` and `phone` follow
 //               uptime     milliseconds; a kiosk that sleeps moves it on
-function createKiosk({ config, cueHttp, device, commands = {}, pcoBase, releases, people, refreshReply, accessToken = 'synthetic-access', now = Date.now, radio } = {}) {
+function createKiosk({ config, cueHttp, device, commands = {}, pcoBase, releases, people, refreshReply, accessToken = 'synthetic-access', now = Date.now, elapsedMs = now, radio } = {}) {
   const storage = new Map(config ? [['host.config', config]] : []);
   const identity = certificate();
   const ran = [], tokenRequests = [];
@@ -140,7 +141,7 @@ function createKiosk({ config, cueHttp, device, commands = {}, pcoBase, releases
 
   function boot() {
     const context = vm.createContext({ setTimeout, clearTimeout, TVNativeDemo: false, TVNativeDesktop: true,
-      TVNative: { run, cueHttp, call: nativeCalls({ storage, identity, other: method => {
+      TVNative: { run, cueHttp, call: nativeCalls({ storage, identity, elapsedMs, other: method => {
         if (method === 'device') return info;
         if (method === 'uptime') return cards.uptime;
         if (method === 'addresses') return addresses();

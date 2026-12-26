@@ -45,4 +45,8 @@ function cueOutput(native) {
     });
   });
 }
-module.exports = { call, fetchJson, nativeFetch, run, cueOutput };
+// The native clock measures intervals including sleep, independent of UTC.
+function elapsedMs() {
+  return call('elapsedMs', {});
+}
+module.exports = { elapsedMs, call, fetchJson, nativeFetch, run, cueOutput };

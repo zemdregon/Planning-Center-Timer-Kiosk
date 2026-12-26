@@ -164,3 +164,30 @@ test('a returning TV and remote follow the current scheduled item across a resta
   const { events } = (await phone('timer/events')).data;
   assert.deepEqual(events.slice(0, 2).map(e => [e.action, e.itemIndex]), [['deselect', 2], ['cue', 2]]);
 });
+
+test('wall clock changes do not expire or extend TV connections and setup codes', async () => {
+  let wall = Date.UTC(2030, 4, 1), ticks = 0;
+  const kiosk = createKiosk({ now: () => wall, elapsedMs: () => ticks, device: { headless: true } }).boot();
+  const tv = kiosk.phone();
+  const enroll = async () => (await kiosk.local('displays/enroll', { name: 'Side room' })).data.code;
+  const code = await enroll();
+  wall += 3600000;
+  const device = await tv('tv-display/enroll', { code });
+  assert.equal(device.status, 200);
+  const read = () => tv('tv-display/snapshot', undefined, { headers: { authorization: 'Bearer ' + device.data.token } });
+  const connected = async () => (await kiosk.local('health')).data.kiosk.connected;
+  assert.equal((await read()).status, 200);
+  wall += 3600000;
+  ticks += 9999;
+  assert.equal(await connected(), true);
+  wall -= 7200000;
+  ticks++;
+  assert.equal(await connected(), false);
+  assert.equal((await read()).status, 200);
+  assert.equal(await connected(), true);
+
+  const unused = await enroll();
+  ticks += 300000; // No polling while asleep.
+  assert.equal((await tv('tv-display/enroll', { code: unused })).status, 401);
+  assert.equal(await connected(), false);
+});

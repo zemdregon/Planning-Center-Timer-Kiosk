@@ -149,6 +149,7 @@ final class HostPlatform {
         try {
             JSONObject a = new JSONObject(raw); Object value = JSONObject.NULL;
             switch (method) {
+                case "elapsedMs": value = android.os.SystemClock.elapsedRealtime(); break;
                 case "qaPco": value = qaPco; break;
                 case "read": { String data = read(a.getString("name")); if(data!=null) value = new JSONObject(data); break; }
                 case "save": write(a.getString("name"), a.getJSONObject("value").toString()); break;
