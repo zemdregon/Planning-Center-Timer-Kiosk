@@ -41,6 +41,13 @@ test('a config from an older kiosk keeps accounts, services, TVs and schedules',
   assert.deepEqual(normalize(config), config);
 });
 
+test('single device control is opt-in and never restores a previous controller', () => {
+  for (const value of [false, 1, 'true', {}, null]) {
+    assert.deepEqual(normalize({ singleController: value, holder: 'somebody' }), empty);
+  }
+  assert.deepEqual(normalize({ singleController: true, holder: 'somebody' }), { ...empty, singleController: true });
+});
+
 test('only a private connection and well-formed per-service cues survive normalization', () => {
   const cue = { id: 'welcome', itemId: '45', when: 'start', action: 'stage', value: 'Welcome' };
   const proPresenter = { address: '172.31.0.1', port: 1025 };

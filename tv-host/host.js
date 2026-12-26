@@ -5,6 +5,7 @@ const { mountAuth, mountOperators, mountPlanningCenter, mountServices } = requir
 const { nativeDisplays } = require('../server/native-display');
 const { createPairing } = require('../server/pairing-session');
 const { displaySnapshot } = require('../server/display-view');
+const { mountControl } = require('../server/timer-control');
 const mountTimer = require('../server/timer');
 const pco = require('../server/pco');
 const auth = require('../server/auth');
@@ -66,7 +67,12 @@ function createHost({ store, credentials, tokens, randomToken, challenge, equal,
     const nonce = randomToken().replace(/-/g, '+').replace(/_/g, '/') + '=';
     return { nonce, emojis: symbols(nonce) };
   } });
-  const timer = mountTimer(api, { configPath, findService: id => config.services.find(s => s.id === id),
+  const localActor = { username: 'This kiosk', role: 'admin', local: true };
+  const control = demo ? null : mountControl(api, {
+    now, newId: randomToken, scope, enabled: () => config.singleController === true,
+    setEnabled: singleController => save({ ...config, singleController }),
+  });
+  const timer = mountTimer(api, { configPath, control, findService: id => config.services.find(s => s.id === id),
     pcoApiKey: host.credential, connected, activate() {},
     output: !demo && typeof cueHttp === 'function' ? {
       cueHttp, config: () => config, save: changes => save({ ...config, ...changes }),
@@ -137,7 +143,7 @@ function createHost({ store, credentials, tokens, randomToken, challenge, equal,
     if (!route) return response(404, { error: 'Unknown kiosk route.' });
     const req = { method, path: path.slice(4), headers, body, peer, query, local,
       via: local ? 'local' : via === 'bluetooth' ? via : 'network' };
-    req.actor = local ? { username: 'This kiosk', role: 'admin', local: true } : auth.getSession(auth.sessionToken(req), scope);
+    req.actor = local ? localActor : auth.getSession(auth.sessionToken(req), scope);
     const result = response(200, {});
     const res = { status(code) { result.status = code; return this; }, set(name, value) { result.headers[name] = value; return this; },
       setHeader(name, value) { return this.set(name, value); }, json(value) { result.body = value; return this; } };
@@ -148,6 +154,9 @@ function createHost({ store, credentials, tokens, randomToken, challenge, equal,
         if (key === 'GET /api/pco/status') allowed = true;
         else auth.requireRole(req, res, () => { allowed = true; });
         if (!allowed) return result;
+      }
+      if (control && !control.allows(req, timer.activeId())) {
+        return response(409, { code: 'control_required', error: 'Take control of the timer before making this change.' });
       }
       await route(req, res);
       // Sign-in, disconnect and an expired grant all change the TV screen.
