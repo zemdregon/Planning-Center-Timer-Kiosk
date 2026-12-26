@@ -93,6 +93,8 @@ A computer that is only a kiosk offers this when it has no network. The rules an
 
 The phone asks for Bluetooth permission at the first use. Android 11 and older ask for the location instead, because they allow no Bluetooth search without it. The app never reads the location. Bluetooth hardware is optional. The app does not log or save Wi-Fi passwords or the tokens in a code.
 
+If Android reports a failed Bluetooth write, the phone closes that link. Stay beside the kiosk and try again. The next request opens a new connection. The phone does not resend the failed request by itself.
+
 The tests cover the bridge with a fake radio and real TLS, and every step with fake kiosks. `tool/computer_contract_test.dart` runs each way against the real kiosk code, with stand-ins for its radios. The two native bridges can only be compiled on a runner. Test them with a phone and a Linux kiosk before a release.
 
 ## Architecture
