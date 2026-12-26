@@ -1,5 +1,6 @@
 //! Service Timer for Linux: the kiosk screen, its settings and the host that
 //! phones connect to, in one program. See docs/DEVELOPMENT.md.
+mod clock;
 mod colors;
 mod host;
 mod options;
