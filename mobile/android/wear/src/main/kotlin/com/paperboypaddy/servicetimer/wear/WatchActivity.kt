@@ -7,6 +7,7 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
@@ -20,8 +21,8 @@ import com.google.android.gms.wearable.DataMapItem
 import com.google.android.gms.wearable.MessageClient
 import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.Wearable
+import com.paperboypaddy.servicetimer.CountdownFormat
 import org.json.JSONObject
-import java.util.Locale
 
 class WatchActivity : Activity(), DataClient.OnDataChangedListener, MessageClient.OnMessageReceivedListener {
     private val handler = Handler(Looper.getMainLooper())
@@ -46,7 +47,13 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener, MessageClien
         super.onCreate(savedInstanceState)
         val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(dp(22),dp(16),dp(22),dp(30)); setBackgroundColor(Color.rgb(12,14,23)) }
         fun label(size: Float, color: Int = paper) = TextView(this).apply { textSize=size; setTextColor(color); gravity=Gravity.CENTER; maxLines=2; content.addView(this,LinearLayout.LayoutParams(-1,-2)) }
-        header=label(13f,accent); item=label(15f); clock=label(38f).apply { typeface=Typeface.MONOSPACE; setTypeface(typeface,Typeface.BOLD) }; next=label(12f); detail=label(11f,Color.rgb(165,172,198))
+        header=label(13f,accent); item=label(15f)
+        clock = label(38f).apply {
+            setTypeface(Typeface.MONOSPACE, Typeface.BOLD)
+            maxLines = 1
+            setAutoSizeTextTypeUniformWithConfiguration(12, 38, 1, TypedValue.COMPLEX_UNIT_SP)
+        }
+        next=label(12f); detail=label(11f,Color.rgb(165,172,198))
         val row = LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER }
         navigation = row
         fun control(label: String, action: String, parent: LinearLayout): Button = Button(this).apply {
@@ -70,8 +77,9 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener, MessageClien
     private fun enabled():Boolean { val value=snapshot?:return false;return node!=null&&!pending&&value.optBoolean("controlsEnabled")&&!value.optBoolean("held")&&System.currentTimeMillis()-value.optLong("synchronizedAtMs")<=15000 }
     private fun send(action:String){val value=snapshot?:return;val phone=node?:return;if(!enabled())return;pending=true;status="Sending…";render();val payload=JSONObject().put("identity",value.optString("identity")).put("revision",value.optString("revision")).put("index",value.optInt("index")).put("action",action);Wearable.getMessageClient(this).sendMessage(phone,"/servicetimer/command",payload.toString().toByteArray()).addOnFailureListener{pending=false;status="Phone unavailable";render()};handler.postDelayed({if(pending){pending=false;status="Refresh on phone";render()}},5000)}
     private fun render(){val value=snapshot;header.text=value?.optString("kioskName")?:"SERVICE TIMER";item.text=value?.let { listOfNotNull(it.optString("title"), it.optString("timingMode").takeIf { mode -> mode.isNotBlank() }).joinToString("\n") }?:"No shared countdown";val running=value?.optBoolean("running")==true;val held=value?.optBoolean("held")==true
-        val remaining=if(running&&value!=null) value.optLong("deadlineMs")-System.currentTimeMillis() else value?.optLong("remainingMs")?:0L
-        val seconds=kotlin.math.abs(remaining)/1000;clock.text=if(value==null)"--:--" else (if(remaining<0)"+" else "")+String.format(Locale.ROOT,"%02d:%02d",seconds/60,seconds%60)
+        val remaining = if (running) value.optLong("deadlineMs") - System.currentTimeMillis()
+            else value?.optLong("remainingMs") ?: 0L
+        clock.text = if (value == null) "--:--" else CountdownFormat.format(remaining)
         clock.setTextColor(if(held||remaining<0)Color.rgb(255,145,156)else if(value!=null&&remaining<=value.optInt("warningSeconds",60)*1000L)Color.rgb(255,202,119)else paper)
         next.text=value?.optString("next")?.takeUnless{it.isEmpty()||it=="null"}?.let{"Next: $it"}?:""
         play.visibility = if(value == null) View.GONE else View.VISIBLE;navigation.visibility = play.visibility

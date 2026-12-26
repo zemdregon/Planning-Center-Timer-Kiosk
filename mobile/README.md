@@ -146,6 +146,8 @@ Use **Production tools** for the grouped multi-kiosk dashboard, pre-service read
 
 Phone notifications and companion apps require explicit enablement. The watch receives the last verified countdown from its paired phone through WatchConnectivity or Wear OS Data Layer. Its Start/Pause and Back/Next commands require a reachable, active and unlocked phone with a fresh matching timer snapshot and operator privileges. Lock-screen countdowns display the most recent synchronization time and estimate the remaining time locally in the background. The app refreshes when foregrounded. Android reminders are inexact wakeup alarms and are restored after reboot. iOS uses local notifications. Delivery follows operating-system notification settings.
 
+Wear OS, Android TV, and paused Android widgets and notifications round the countdown like the phone console. They show `00:01` through the last fraction of a second and `+00:01` after one full second of overtime.
+
 Build the phone and Wear OS bundles from the mobile directory:
 
 ```sh
