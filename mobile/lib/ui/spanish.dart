@@ -737,6 +737,12 @@ const _spanish = <String, String>{
       'Actualiza la aplicación Service Timer para vincular este teléfono.',
   'Pairing failed. Select the kiosk again.':
       'No se pudo vincular el dispositivo. Vuelve a elegir el quiosco.',
+  'Could not remove the saved service. Check kiosk storage and try again.':
+      'No se pudo eliminar el servicio guardado. Revisa el almacenamiento del quiosco y vuelve a intentarlo.',
+  'The timer is still loaded but the saved service was removed. Check kiosk storage before importing again.':
+      'El temporizador sigue cargado, pero se eliminó el servicio guardado. Revisa el almacenamiento del quiosco antes de volver a importar.',
+  'Could not save timer history. The service is still loaded. Check kiosk storage and try again.':
+      'No se pudo guardar el historial del temporizador. El servicio sigue cargado. Revisa el almacenamiento del quiosco y vuelve a intentarlo.',
   'One controller at a time': 'Un controlador a la vez',
   'Operators must take control before running the timer.':
       'Los operadores deben tomar el control antes de usar el temporizador.',

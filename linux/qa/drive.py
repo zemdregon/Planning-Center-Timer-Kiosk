@@ -83,8 +83,8 @@ def press(name, exact=True):
     click(look(name, BUTTONS, exact=exact))
 
 
-def confirm(name):
-    """Activate the button even while the dialog is moving into place."""
+def activate(name):
+    """Activate the button even while a dialog or banner is moving into place."""
     button = look(name, BUTTONS)
     action = button.get_action_iface()
     if action and action.get_n_actions() and action.do_action(0):
@@ -193,7 +193,7 @@ try:
     press("Add cue…")
     macro = look("Macro ID", ("text", "entry"))
     macro.get_editable_text_iface().set_text_contents("Welcome")
-    confirm("Save")
+    activate("Save")
     look("Item starts · Run macro · Welcome")
     picture("13a-propresenter")
 
@@ -226,8 +226,8 @@ try:
     press("Enable")
     look("Disable…", BUTTONS)
     page("Timer")
-    press("Take control")
-    press("Release control")
+    activate("Take control")
+    activate("Release control")
     look("Take control", BUTTONS)
     press("Emergency Hold")
     look("Release Hold…", BUTTONS)
@@ -274,10 +274,10 @@ try:
 
     # The rule survives a restart. Reclaim control before resuming playback.
     page("Timer")
-    press("Take control")
+    activate("Take control")
     look("Release control", BUTTONS)
     press("Release Hold…")
-    confirm("Release Hold")
+    activate("Release Hold")
     look("Emergency Hold", BUTTONS)
     press("Start")
     look("Pause", BUTTONS)

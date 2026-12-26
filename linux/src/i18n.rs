@@ -347,7 +347,9 @@ fn spanish(text: &str) -> &str {
         "Checking the download" => "Comprobando la descarga",
         "Installing. This can take a few minutes" => "Instalando. Puede tardar unos minutos",
         "Setting up the kiosk" => "Configurando el quiosco",
-        "Service Timer is running" => "Service Timer está en ejecución",
+        "Installation complete. Service Timer is starting" => {
+            "Instalación terminada. Se está iniciando Service Timer"
+        }
         "The installation stopped. See: journalctl -u service-timer-update@*" => {
             "La instalación se detuvo. Consulta journalctl -u service-timer-update@*"
         }
