@@ -72,7 +72,7 @@ Each store needs only its own keys. To turn uploads on, create an environment na
 
 ## Test on the local network
 
-1. Start a kiosk on the same network. It answers on port 8443 and announces itself as `_servicetimer._tcp`. On iOS grant Local Network permission when prompted.
+1. Start a kiosk on the same network. It announces itself as `_servicetimer._tcp`. The [HTTPS port varies by platform](../docs/DEVELOPMENT.md#one-bundle-five-kiosks). Use the port the kiosk actually shows. On iOS grant Local Network permission when prompted.
 2. Connect the phone to the kiosk LAN. On a fresh kiosk use **Scan kiosk QR** and create the administrator. Planning Center sign-in then opens by itself, followed by choosing a service. A Linux kiosk without a network gets its Wi-Fi first; see [below](#give-a-kiosk-its-wi-fi).
 3. For a configured kiosk choose a discovered device or enter its HTTPS address. Compare the five pairing symbols with the TV and sign in.
 4. Choose or import a Planning Center service. Confirm loading. Verify start/pause, reset, back/next, arbitrary item selection, ±1 minute, schedule following, display preferences, idle and TV identification.
