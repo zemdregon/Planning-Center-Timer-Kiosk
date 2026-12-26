@@ -150,13 +150,38 @@ function transition(state, { action, index, seconds, showNext, timeId, mode }, n
 }
 
 function defaultTime(times, now, order = []) {
-  const ongoing = times.filter(time => {
+  // Count each row and each exclusion once, even for plans repeated many
+  // times. Post-service items are playable but don't extend the service.
+  const totals = { pre: 0, service: 0, post: 0 };
+  const excluded = new Map();
+  for (const item of order) {
+    const part = item.pre ? 'pre' : item.post ? 'post' : 'service';
+    const length = (item.seconds || 0) * 1000;
+    totals[part] += length;
+    if (!item.excluded?.length) continue;
+    for (const id of new Set(item.excluded)) {
+      if (!excluded.has(id)) excluded.set(id, { pre: 0, service: 0, post: 0 });
+      excluded.get(id)[part] += length;
+    }
+  }
+  let ongoing, warmup, nearest;
+  let distance = Infinity;
+  // readPlan sorts by absolute start, including offsets on clock-change days.
+  for (const time of times) {
     const start = Date.parse(time.startsAt);
-    const duration = journal.planSlots({ order }, time.id).reduce((sum, { item }) => sum + (item.pre || item.post ? 0 : item.seconds * 1000), 0);
-    return start <= now && now < start + duration;
-  });
-  return ongoing.at(-1)?.id || times.reduce((best, time) =>
-    !best || Math.abs(Date.parse(time.startsAt) - now) < Math.abs(Date.parse(best.startsAt) - now) ? time : best, null)?.id || null;
+    if (!time.id || !Number.isFinite(start)) continue;
+    const skip = excluded.get(time.id);
+    const pre = totals.pre - (skip?.pre || 0);
+    const service = totals.service - (skip?.service || 0);
+    if (!pre && !service && totals.post === (skip?.post || 0)) continue;
+    if (start <= now && now < start + service) ongoing = time.id;
+    if (start - pre <= now && now < start && !warmup) warmup = time.id;
+    if (Math.abs(start - now) < distance) {
+      distance = Math.abs(start - now);
+      nearest = time.id;
+    }
+  }
+  return ongoing || warmup || nearest || null;
 }
 
 function variance(state, now) {
