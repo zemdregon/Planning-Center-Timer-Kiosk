@@ -10,7 +10,7 @@ public final class HostService extends Service {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable refresh = new Runnable() {
         @Override public void run() {
-            HostRuntime.refresh();
+            HostRuntime.refresh(HostService.this);
             handler.postDelayed(this, 3 * 60 * 1000L);
         }
     };
