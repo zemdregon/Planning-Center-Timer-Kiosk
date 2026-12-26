@@ -61,7 +61,8 @@ the title bar keeps a small timer above other windows.
 
 When a kiosk supports [ProPresenter cues](CUES-PLAN.md), **Timer** shows the next
 timed cue and any recent failures or misses. Operators and administrators can
-turn cues on or off there, including during a hold.
+turn cues on or off there, including during a hold. The compact timer also
+offers **Turn cues off** while cues are on.
 
 Administrators can open **ProPresenter cues** in the sidebar. Save the private
 IPv4 address and port from ProPresenter’s network settings. Load a service on

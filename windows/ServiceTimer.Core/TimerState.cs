@@ -138,6 +138,7 @@ public sealed class TimerRules(TimerState timer, bool readOnly)
     public bool Hold => timer.Loaded && !readOnly;
     public bool Cue => timer.Loaded && !readOnly;
     public bool SwitchCues => timer.Loaded && !readOnly && timer.Automation is { Configured: true } or { Enabled: true };
+    public bool StopCues => SwitchCues && timer.Automation?.Enabled == true;
     public bool Display => timer.Loaded && !readOnly;
     public bool Undo => timer.Loaded && timer.CanUndo && !readOnly;
 }

@@ -9,10 +9,18 @@
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <TextBlock x:Name="TitleText" Margin="40,0" HorizontalAlignment="Center" VerticalAlignment="Center" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-        <Button x:Name="FullButton" HorizontalAlignment="Right" AutomationProperties.Name="Show the full window" ToolTipService.ToolTip="Show the full window">
-            <FontIcon FontSize="14" Glyph="&#xE740;" />
-        </Button>
+        <Grid ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Button x:Name="CuesOffButton" Content="Turn cues off" AutomationProperties.Name="Turn ProPresenter cues off" Visibility="Collapsed" />
+            <TextBlock x:Name="TitleText" Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+            <Button x:Name="FullButton" Grid.Column="2" AutomationProperties.Name="Show the full window" ToolTipService.ToolTip="Show the full window">
+                <FontIcon FontSize="14" Glyph="&#xE740;" />
+            </Button>
+        </Grid>
         <Viewbox Grid.Row="1">
             <TextBlock x:Name="ClockText" AutomationProperties.Name="Countdown" FontSize="96" Style="{StaticResource ClockStyle}" Text="--:--" />
         </Viewbox>

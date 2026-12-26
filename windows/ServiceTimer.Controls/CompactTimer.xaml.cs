@@ -11,6 +11,7 @@ public sealed partial class CompactTimer : UserControl
     private readonly DispatcherTimer ticker = new() { Interval = TimeSpan.FromMilliseconds(100) };
     private long nextPoll;
     private bool failed;
+    private bool cueError;
 
     /// <param name="full">Goes back to the full window.</param>
     public CompactTimer(ControlSession session, TimerSession live, Action full)
@@ -19,6 +20,13 @@ public sealed partial class CompactTimer : UserControl
         this.live = live;
         InitializeComponent();
         FullButton.Click += (_, _) => full();
+        CuesOffButton.Click += session.Click(async () =>
+        {
+            if (live.Timer?.Rules(session.ReadOnly).StopCues != true) return;
+            cueError = false;
+            try { await live.SwitchCuesAsync(); }
+            catch { cueError = true; throw; }
+        });
         BackButton.Click += session.Click(() => live.MoveAsync(-1));
         PlayButton.Click += session.Click(live.ToggleAsync);
         NextButton.Click += session.Click(() => live.MoveAsync(1));
@@ -46,11 +54,14 @@ public sealed partial class CompactTimer : UserControl
     {
         if (live.Timer is not { } timer) return;
         var left = timer.Left();
-        var phase = failed ? "Reconnecting" : timer.PhaseFor(left);
+        var rules = timer.Rules(session.ReadOnly);
+        if (!rules.StopCues) cueError = false;
+        CuesOffButton.Visibility = Ui.Visible(rules.StopCues);
+        CuesOffButton.IsEnabled = !live.SwitchingCues;
+        var phase = failed ? "Reconnecting" : cueError && !timer.Held ? "Check cues" : timer.PhaseFor(left);
         TitleText.Text = !timer.Loaded ? "No service loaded" : phase == "" ? timer.Title : phase + " · " + timer.Title;
         ClockText.Text = timer.Loaded ? TimeText.Clock(left) : "--:--";
         ClockText.Style = Ui.ClockStyle(timer.ToneFor(left));
-        var rules = timer.Rules(session.ReadOnly);
         PlayButton.Content = timer.Running ? "Pause" : "Start";
         PlayButton.IsEnabled = rules.Play;
         BackButton.IsEnabled = rules.Back;

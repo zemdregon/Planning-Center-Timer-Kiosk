@@ -9,6 +9,7 @@ public sealed class TimerSession(IKioskConnection kiosk)
     private int generation;
 
     public TimerState? Timer { get; private set; }
+    public bool SwitchingCues { get; private set; }
     public event Action? Changed;
 
     public async Task RefreshAsync()
@@ -40,6 +41,25 @@ public sealed class TimerSession(IKioskConnection kiosk)
     }
 
     public Task ToggleAsync() => SendAsync(Timer?.Running == true ? "pause" : "start");
+
+    // Both window sizes share this request. Keep playback and emergency
+    // controls responsive while waiting for the kiosk's next snapshot.
+    public async Task SwitchCuesAsync()
+    {
+        if (SwitchingCues || Timer?.Automation is not { } cues) return;
+        SwitchingCues = true;
+        try
+        {
+            Changed?.Invoke();
+            await kiosk.PostAsync("cues/enabled", cues.Toggle());
+            await RefreshAsync();
+        }
+        finally
+        {
+            SwitchingCues = false;
+            Changed?.Invoke();
+        }
+    }
     public Task MoveAsync(int step) => JumpAsync((Timer?.Index ?? 0) + step);
     public Task JumpAsync(int index) => SendAsync("jump", new JsonObject { ["index"] = index });
 
