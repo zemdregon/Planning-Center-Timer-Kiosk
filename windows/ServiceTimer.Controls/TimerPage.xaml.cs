@@ -27,6 +27,8 @@ public sealed partial class TimerPage : UserControl, IControlPage
         this.session = session;
         this.live = live;
         InitializeComponent();
+        PlayText.Text = Strings.Start;
+        HoldButton.Content = Strings.EmergencyHold;
 
         LoadButton.Click += session.Click(LoadAsync);
         HandoffButton.Click += session.Click(() => ChangeControlAsync(changeMode: false));
@@ -102,21 +104,21 @@ public sealed partial class TimerPage : UserControl, IControlPage
     private async Task LoadAsync()
     {
         if (ServicePicker.SelectedItem is not SavedService service) return;
-        if (live.Timer?.Loaded == true && !await Dialogs.ConfirmAsync(this, "Replace the current timer?", "The service loads fresh from Planning Center.", "Load")) return;
+        if (live.Timer?.Loaded == true && !await Dialogs.ConfirmAsync(this, Strings.ReplaceTimer, Strings.FreshService, Strings.Load)) return;
         await live.SendAsync("load", new JsonObject { ["id"] = service.Id });
     }
 
     private async Task HoldAsync()
     {
         if (live.Timer?.Held != true) await live.SendAsync("hold");
-        else if (await Dialogs.ConfirmAsync(this, "Release the emergency hold?", "The timer stays paused.", "Release")) await live.SendAsync("releaseHold");
+        else if (await Dialogs.ConfirmAsync(this, Strings.ReleaseConfirm, Strings.RemainsPaused, Strings.Release)) await live.SendAsync("releaseHold");
     }
 
     private Task AdjustAsync(int seconds) => live.SendAsync("adjust", new JsonObject { ["seconds"] = seconds });
 
     private Task SetDurationAsync() => int.TryParse(DurationBox.Text, NumberStyles.None, CultureInfo.InvariantCulture, out var seconds) && seconds <= 86400
         ? live.SendAsync("duration", new JsonObject { ["seconds"] = seconds })
-        : throw new KioskException(400, "Enter the countdown in seconds, up to 86400.");
+        : throw new KioskException(400, Strings.InvalidDuration);
 
     private Task SendCueAsync() => live.SendAsync("cue", new JsonObject { ["text"] = CueBox.Text });
 
@@ -189,17 +191,17 @@ public sealed partial class TimerPage : UserControl, IControlPage
         var rules = timer.Rules(session.ReadOnly);
         LoadButton.IsEnabled = rules.Load && services.Count > 0;
         ServicePicker.IsEnabled = LoadButton.IsEnabled;
-        ServiceText.Text = timer.Loaded ? timer.ServiceName : "No service loaded";
-        TitleText.Text = timer.Loaded ? timer.Title : services.Count > 0 ? "Load a service to begin" : "Add a service first";
+        ServiceText.Text = timer.Loaded ? timer.ServiceName : Strings.NoService;
+        TitleText.Text = timer.Loaded ? timer.Title : services.Count > 0 ? Strings.LoadToStart : Strings.AddServiceFirst;
         CueText.Text = timer.Cue;
         CueText.Visibility = Ui.Visible(timer.Cue != "");
         Transport.Visibility = Details.Visibility = OrderPanel.Visibility = Ui.Visible(timer.Loaded);
         if (!timer.Loaded) return;
 
-        PlayText.Text = timer.Running ? "Pause" : "Start";
+        PlayText.Text = timer.Running ? Strings.Pause : Strings.Start;
         PlayIcon.Glyph = timer.Running ? "\uE769" : "\uE768";
         AutomationProperties.SetName(PlayButton, PlayText.Text);
-        HoldButton.Content = timer.Held ? "Release hold" : "Emergency hold";
+        HoldButton.Content = timer.Held ? Strings.ReleaseHold : Strings.EmergencyHold;
         PlayButton.IsEnabled = rules.Play;
         BackButton.IsEnabled = rules.Back;
         NextButton.IsEnabled = rules.Next;
@@ -207,7 +209,7 @@ public sealed partial class TimerPage : UserControl, IControlPage
         UndoButton.IsEnabled = rules.Undo;
         ResetButton.IsEnabled = rules.Reset;
         MinusButton.IsEnabled = PlusButton.IsEnabled = DurationBox.IsEnabled = DurationButton.IsEnabled = rules.Adjust;
-        AdjustCard.Description = timer.Anchored ? "Switch to Full item length to change the countdown." : "Changes only the current countdown.";
+        AdjustCard.Description = timer.Anchored ? Strings.AdjustDisabled : Strings.AdjustDescription;
         CueBox.IsEnabled = SendCueButton.IsEnabled = ClearCueButton.IsEnabled = rules.Cue;
         WarningBox.IsEnabled = ShowNextSwitch.IsEnabled = rules.Display;
         ModePicker.IsEnabled = rules.Mode;
@@ -219,8 +221,8 @@ public sealed partial class TimerPage : UserControl, IControlPage
         ShowNextSwitch.IsOn = timer.ShowNext;
 
         var rows = timer.Items.Select(item => new OrderRow(item.Title,
-            string.Join(" · ", new[] { item.StartsAt?.ToString("t") ?? "", item.PreService ? "Pre-service" : "" }.Where(text => text != "")),
-            item.Seconds > 0 ? TimeText.Clock(item.Seconds * 1000d) : "Untimed")).ToList();
+            string.Join(" · ", new[] { item.StartsAt?.ToString("t") ?? "", item.PreService ? Strings.PreService : "" }.Where(text => text != "")),
+            item.Seconds > 0 ? TimeText.Clock(item.Seconds * 1000d) : Strings.Untimed)).ToList();
         if (OrderList.ItemsSource is not List<OrderRow> shown || !shown.SequenceEqual(rows)) OrderList.ItemsSource = rows;
         OrderList.IsItemClickEnabled = rules.Jump;
         MarkCurrent();

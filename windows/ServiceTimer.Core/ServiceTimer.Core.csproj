@@ -16,7 +16,8 @@
     <PackageReference Include="QRCoder" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" />
     <InternalsVisibleTo Include="ServiceTimer.Core.Tests" />
-    <HostSource Include="..\..\tv-host\*.js;..\..\server\*.js" />
+    <EmbeddedResource Include="Strings.es.json" LogicalName="Strings.es.json" WithCulture="false" />
+    <HostSource Include="..\..\tv-host\*.js;..\..\server\*.js;..\..\server\*.json;..\..\server\vendor\*;..\..\package-lock.json" />
   </ItemGroup>
 
   <!-- The same JavaScript host the TV apps run. Needs Node and "npm ci". -->

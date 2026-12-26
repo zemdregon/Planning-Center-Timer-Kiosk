@@ -68,7 +68,7 @@ public static class Plans
         if (service == null)
         {
             await ImportAsync(kiosk, [plan.Id]);
-            service = Find(await KioskState.LoadAsync(kiosk)) ?? throw new KioskException(404, "This plan is no longer available.");
+            service = Find(await KioskState.LoadAsync(kiosk)) ?? throw new KioskException(404, Strings.PlanUnavailable);
         }
         await kiosk.PostAsync("timer", timer.Command("load", new JsonObject { ["id"] = service.Id }));
     }

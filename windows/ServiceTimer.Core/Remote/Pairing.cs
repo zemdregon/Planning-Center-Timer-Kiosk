@@ -39,7 +39,7 @@ public static class Pairing
         }
         catch (FormatException)
         {
-            throw new KioskException(502, "The kiosk returned an invalid pairing response.");
+            throw new KioskException(502, Strings.InvalidPairing);
         }
     }
 
@@ -61,7 +61,7 @@ public static class Pairing
             }
             catch (KioskException) { }
         }
-        throw new KioskException(400, "Could not verify the kiosk in this link. Check that both devices use the same network.");
+        throw new KioskException(400, Strings.VerifyLink);
     }
 }
 

@@ -67,6 +67,7 @@ public class HostTests
     public async Task First_run_on_this_computer_ends_with_a_running_timer()
     {
         using var folder = new TemporaryFolder();
+        using var language = new TestLanguage("en-US");
         var changes = new List<TimerChange>();
         string revision;
         await using (var kiosk = await TestKiosk.StartAsync(folder.Path))
@@ -125,6 +126,24 @@ public class HostTests
             Assert.Contains(changes, change => change.Current.Title == "Welcome" && change.Current.Deadline != null);
             Assert.Contains(changes, change => change.Current.Hold && change.Previous?.Hold == false);
         }
+    }
+
+    [Fact]
+    public async Task The_display_and_remote_choose_languages_independently()
+    {
+        using var locale = new TestLanguage("es-ES");
+        using var folder = new TemporaryFolder();
+        await using var kiosk = await TestKiosk.StartAsync(folder.Path);
+        Assert.Equal("Configurar Service Timer", (await kiosk.Host.DisplayAsync()).View.Title);
+
+        var endpoint = await PinnedHttps.InspectAsync(kiosk.Address, "Kiosk");
+        using var remote = new RemoteConnection(endpoint.Id, kiosk.Address);
+        var spanish = await Assert.ThrowsAsync<KioskException>(() => remote.GetAsync("timer"));
+        Assert.Equal(401, spanish.Status);
+        Assert.Equal("Primero inicia sesión.", spanish.Message);
+        using var english = new TestLanguage("en-US");
+        Assert.Equal("Sign in first.", (await Assert.ThrowsAsync<KioskException>(() => remote.GetAsync("timer"))).Message);
+        Assert.Equal("Configurar Service Timer", (await kiosk.Host.DisplayAsync()).View.Title);
     }
 
     [Fact]
