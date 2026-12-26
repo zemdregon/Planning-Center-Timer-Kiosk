@@ -3,6 +3,7 @@ import { timerView, parseDuration, validCue, timeChoices } from './timer.mjs';
 // Keep the displayed context for the whole edit. A new snapshot must never
 // silently retarget an open form at another item, service or undo action.
 export function createEditor({ dialog, command }) {
+  const document = dialog.ownerDocument;
   const find = id => dialog.querySelector('#' + id);
   const fields = find('fields'), submit = find('apply'), error = find('edit-error');
   let state, draft;
@@ -12,10 +13,11 @@ export function createEditor({ dialog, command }) {
     if (!draft || !dialog.open) return;
     const { timer, phase, busy } = state;
     if (!timer || !timerView(timer).operator) return close();
+    if (draft.sending && phase === 'online' && !busy) return;
     const changed = timer.revision !== draft.revision || timer.index !== draft.index;
     const blocked = phase !== 'online' ? state.message || 'Waiting for the kiosk.'
       : changed ? 'The timer changed. Close this dialog and check the current item.' : '';
-    submit.disabled = !!(busy || blocked);
+    submit.disabled = !!(busy || blocked || draft.sending);
     const message = blocked || draft.failure;
     if (error.textContent !== message) error.textContent = message;
   }
@@ -23,7 +25,7 @@ export function createEditor({ dialog, command }) {
   function close() {
     draft = null;
     fields.replaceChildren();
-    dialog.close();
+    if (dialog.open) dialog.close();
   }
   dialog.onclose = () => { if (!dialog.open) close(); };
   find('cancel').onclick = close;
@@ -47,7 +49,12 @@ export function createEditor({ dialog, command }) {
     label.textContent = text;
     label.htmlFor = input.id = 'field-' + fields.childElementCount;
     input.setAttribute('aria-describedby', 'help edit-error');
-    for (const { id, label } of choices) input.add(new Option(label, id));
+    for (const { id, label } of choices) {
+      const option = document.createElement('option');
+      option.textContent = label;
+      option.value = id;
+      input.add(option);
+    }
     input.oninput = () => {
       input.setCustomValidity('');
       draft.failure = '';
@@ -59,13 +66,17 @@ export function createEditor({ dialog, command }) {
 
   dialog.querySelector('form').onsubmit = async event => {
     event.preventDefault();
-    if (!draft || submit.disabled) return;
+    if (!draft || !dialog.open || submit.disabled) return;
     const current = draft;
     const body = current.read();
     if (!body) return;
+    if (body.action === 'timingMode' && !state.timer.schedule && body.mode === state.timer.timingMode &&
+        (!body.timeId || body.timeId === state.timer.planTimeId)) return close();
+    current.sending = submit.disabled = true;
     const done = await command(body, current.revision, current.index);
     if (draft !== current) return;
     if (done) return close();
+    current.sending = false;
     current.failure = state.message || 'Check the timer and try again.';
     update(state);
   };

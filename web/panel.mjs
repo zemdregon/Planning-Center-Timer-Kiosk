@@ -21,7 +21,8 @@ async function request(path, body, { signal } = {}) {
       credentials: 'omit', redirect: 'error', signal: signal || AbortSignal.timeout(9000), body: JSON.stringify(body) });
     data = await response.json();
   } catch {
-    throw new Error('Cannot reach the local remote. Check that it is running on this computer.');
+    throw Object.assign(new Error('Cannot reach the local remote. Open the current link from the terminal.'),
+      { code: 'remote_unavailable' });
   }
   if (!response.ok) throw Object.assign(new Error(data.error || 'The kiosk could not complete the request.'),
     { status: response.status, code: data.code });
@@ -97,10 +98,12 @@ function updateClock() {
   text('clock', current.clock);
   const clock = byId('clock');
   clock.classList.toggle('long', current.clock.length > 6);
-  if (clock.getAttribute('aria-label') !== current.spoken) clock.setAttribute('aria-label', current.spoken);
-  byId('timer').dataset.tone = current.tone;
+  clock.classList.toggle('extra-long', current.clock.length > 10);
+  const spoken = (phase === 'online' ? '' : 'Last reading. ') + current.spoken;
+  if (clock.getAttribute('aria-label') !== spoken) clock.setAttribute('aria-label', spoken);
+  byId('timer').dataset.tone = phase === 'online' ? current.tone : 'stale';
   text('status', phase === 'online' ? current.status : 'Last reading · ' + current.status);
-  text('announcement', [current.title, current.status, current.mode].join('. '));
+  if (phase === 'online') text('announcement', [current.title, current.status, current.mode].join('. '));
 }
 
 // Reuse item nodes across polls so keyboard focus and the scroll position
@@ -118,6 +121,7 @@ function order(timer, locked) {
       number.textContent = index + 1;
       length.textContent = item.seconds ? formatDuration(item.seconds) : 'Untimed';
       row.append(number, item.title, length);
+      if (view.operator) row.setAttribute('aria-label', 'Item ' + (index + 1) + ', ' + item.title + ', ' + length.textContent);
       if (view.operator) row.onclick = () => {
         if (index !== state.timer.index) connection.command({ action: 'jump', index });
       };
@@ -140,6 +144,12 @@ function order(timer, locked) {
   }
 }
 
+function updateRetry() {
+  if (!state.retrying) return text('retry-time', '');
+  const seconds = Math.ceil((state.retryAt - performance.now()) / 1000);
+  text('retry-time', seconds > 0 ? 'Retrying in ' + seconds + ' s' : 'Checking connection…');
+}
+
 function render(next) {
   if (next.phase === 'expired') return signIn(next.message);
   const { timer, busy, message } = next;
@@ -154,7 +164,9 @@ function render(next) {
   phase(next.phase, offline ? (next.retrying ? 'Reconnecting' : 'Disconnected') :
     !online ? 'Connecting…' : busy ? 'Sending…' : 'Connected');
   show('notice', message);
-  text('message', message + (offline && timer ? ' Showing the last reading. Controls are unavailable.' : ''));
+  const reading = offline && timer ? ' Last kiosk reading at ' + new Date(timer.now).toLocaleTimeString() + '. Controls are unavailable.' : '';
+  text('message', message + reading);
+  updateRetry();
   show('retry', offline);
   show('dismiss', online);
   byId('logout').disabled = busy;
@@ -171,7 +183,7 @@ function render(next) {
   byId('history').disabled = locked;
   show('live', active);
   show('idle', !active);
-  if (first || (!active && document.activeElement === document.body)) byId('name').focus({ preventScroll: true });
+  if (first) byId('name').focus({ preventScroll: true });
   if (!active) {
     text('idle', operator ? 'Choose a service to preview its plan and load the timer.' : 'The timer will appear when an operator loads a service.');
     text('announcement', 'No service loaded.');
@@ -230,7 +242,11 @@ for (const [id, seconds] of [['add', 30], ['subtract', -30]]) {
 window.addEventListener('online', connection.resume);
 window.addEventListener('pageshow', event => { if (event.persisted) connection.resume(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) connection.resume(); });
-setInterval(() => { if (state?.phase === 'online' && !document.hidden) updateClock(); }, 200);
+setInterval(() => {
+  if (!state || document.hidden) return;
+  if (state.phase === 'online') updateClock();
+  if (state.retrying) updateRetry();
+}, 200);
 
 try {
   config = await request('/remote.json');

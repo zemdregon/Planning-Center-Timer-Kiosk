@@ -3,6 +3,19 @@ const changed = 'The timer changed. Check the current item and try again.';
 const uncertain = 'The kiosk did not confirm the change. Check the timer before trying again.';
 const clear = { message: '', code: '' };
 
+function connectionError(error) {
+  switch (error?.code) {
+    case 'certificate_changed': return error.message;
+    case 'remote_unavailable':
+      return 'Cannot reach the local remote. Check that it is running on this computer. If it restarted, open the new link in the terminal.';
+    case 'kiosk_unavailable':
+      return 'The remote cannot reach the kiosk. Check the kiosk’s power and network connection.';
+    case 'invalid_timer':
+      return 'The kiosk returned an unreadable timer. Check that the remote and kiosk versions are compatible.';
+    default: return 'No reply from the kiosk. Check your network and the kiosk.';
+  }
+}
+
 function isSnapshot(timer) {
   if (typeof timer?.revision !== 'string' || !timer.revision || !Number.isFinite(timer.now) ||
       !['admin', 'operator', 'viewer'].includes(timer.account?.role)) return false;
@@ -17,7 +30,8 @@ function isSnapshot(timer) {
 // Only reads run on a timer. A command supersedes a pending poll, never another
 // command. The request identity also protects against a late reply after logout.
 export function createConnection({ request, onChange, clock = globalThis, now = () => performance.now() }) {
-  const initial = { phase: 'connecting', timer: null, receivedAt: 0, busy: false, retrying: false, ...clear };
+  const initial = { phase: 'connecting', timer: null, receivedAt: 0, busy: false,
+    retrying: false, retryAt: null, ...clear };
   let state = initial;
   let active = false;
   let pending, wake, failures = 0;
@@ -37,13 +51,15 @@ export function createConnection({ request, onChange, clock = globalThis, now = 
 
   function offline(error) {
     const mismatch = error?.code === 'certificate_changed';
-    const message = mismatch ? error.message : 'Cannot reach the kiosk. Check your network and the kiosk.' +
-      (feedback.code === 'unconfirmed' ? ' ' + uncertain : '');
+    let message = connectionError(error);
+    let retryAt = null;
     if (!mismatch) {
+      if (feedback.code === 'unconfirmed') message += ' ' + uncertain;
       const delay = Math.min(15000, 1000 * 2 ** failures++);
+      retryAt = now() + delay;
       wake = clock.setTimeout(() => sync(), delay);
     }
-    publish({ phase: 'offline', busy: false, message, code: error?.code || '', retrying: !mismatch });
+    publish({ phase: 'offline', busy: false, message, code: error?.code || '', retrying: !mismatch, retryAt });
   }
 
   async function send(body, deselect, controller) {
@@ -58,7 +74,8 @@ export function createConnection({ request, onChange, clock = globalThis, now = 
       const response = request(deselect ? '/api/deselect' : '/api/timer',
         deselect ? { revision: body.revision } : body, { signal });
       const result = await Promise.race([response, aborted]);
-      if (signal.aborted || !(deselect ? result?.ok : isSnapshot(result))) throw new Error();
+      if (signal.aborted || (deselect && !result?.ok)) throw new Error();
+      if (!deselect && !isSnapshot(result)) throw Object.assign(new Error(), { code: 'invalid_timer' });
       return result;
     } finally {
       clock.clearTimeout(timeout);
@@ -70,7 +87,8 @@ export function createConnection({ request, onChange, clock = globalThis, now = 
     const controller = new AbortController();
     pending = controller;
     if (body) publish({ busy: true, ...feedback });
-    else if (refresh) publish({ phase: 'connecting', retrying: false, ...feedback });
+    else if (refresh) publish({ phase: 'connecting', retrying: false, retryAt: null, ...feedback });
+    else if (state.retryAt !== null) publish({ retryAt: null });
 
     const deselect = body?.action === 'deselect';
     let result;
@@ -82,7 +100,8 @@ export function createConnection({ request, onChange, clock = globalThis, now = 
       if (error?.status === 401) {
         active = false;
         publish({ ...initial, phase: 'expired', message: 'Your session ended. Sign in again.' });
-      } else if (body && error?.status >= 400 && error.status < 500) {
+      } else if (body && ((error?.status >= 400 && error.status < 500) ||
+          (body.action === 'load' && error?.status === 502 && error.code === 'load_failed'))) {
         // A conflict may be another operator, a scheduled transition or a role
         // change. Refresh before re-enabling controls. Never resubmit the action.
         feedback = { message: error.message || changed, code: error.code || '' };
@@ -101,7 +120,7 @@ export function createConnection({ request, onChange, clock = globalThis, now = 
     } else {
       failures = 0;
       wake = clock.setTimeout(() => sync(), 1000);
-      publish({ phase: 'online', timer: result, receivedAt: now(), busy: false, retrying: false, ...feedback });
+      publish({ phase: 'online', timer: result, receivedAt: now(), busy: false, retrying: false, retryAt: null, ...feedback });
     }
     return true;
   }
