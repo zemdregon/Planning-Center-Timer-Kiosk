@@ -81,7 +81,7 @@ pub fn plan_picker(session: &Rc<Session>, finished: Rc<dyn Fn()>) -> gtk::Widget
                     session.with_timer(row, |own, timer| {
                         list.set_sensitive(false);
                         async move {
-                            if timer.loaded() && !confirm(&parent, "Replace the current timer?", "The service loads fresh from Planning Center.", "Load", false).await {
+                            if timer.loaded() && !confirm(&parent, tr("Replace the current timer?"), tr("The service loads fresh from Planning Center."), tr("Load"), false).await {
                                 list.set_sensitive(true);
                                 return Ok(());
                             }

@@ -406,6 +406,15 @@ fn spanish(text: &str) -> &str {
         }
 
         // Timer control
+        "Take control of the timer before making this change." => {
+            "Toma el control del temporizador antes de hacer este cambio."
+        }
+        "Wait for the kiosk to answer and try again." => {
+            "Espera a que responda el quiosco y vuelve a intentarlo."
+        }
+        "Wait for the previous timer change and try again." => {
+            "Espera a que termine el cambio anterior del temporizador y vuelve a intentarlo."
+        }
         "This kiosk controls the timer." => "Este quiosco controla el temporizador.",
         "Release control" => "Ceder el control",
         "Release control…" => "Ceder el control…",

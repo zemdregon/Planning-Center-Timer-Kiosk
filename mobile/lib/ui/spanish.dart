@@ -733,6 +733,10 @@ const _spanish = <String, String>{
   'Scan the code on the kiosk screen.':
       'Escanea el código de la pantalla del quiosco.',
   'Set up this kiosk?': '¿Configurar este quiosco?',
+  'Update the Service Timer app to pair this phone.':
+      'Actualiza la aplicación Service Timer para vincular este teléfono.',
+  'Pairing failed. Select the kiosk again.':
+      'No se pudo vincular el dispositivo. Vuelve a elegir el quiosco.',
   'One controller at a time': 'Un controlador a la vez',
   'Operators must take control before running the timer.':
       'Los operadores deben tomar el control antes de usar el temporizador.',
