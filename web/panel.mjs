@@ -1,5 +1,5 @@
 import { createConnection } from './connection.mjs';
-import { timerView, formatDuration } from './timer.mjs';
+import { timerView, formatDuration, serviceDetails } from './timer.mjs';
 import { createServices } from './services.mjs';
 import { createReport } from './report.mjs';
 import { createEditor } from './edit.mjs';
@@ -48,7 +48,7 @@ function signIn(message = '') {
   session = state = view = orderKey = null;
   for (const dialog of [services, report, edit]) dialog.close();
   byId('items').replaceChildren();
-  for (const id of ['name', 'title', 'account', 'message', 'cue', 'announcement', 'up-next', 'help']) text(id, '');
+  for (const id of ['name', 'title', 'account', 'message', 'cue', 'announcement', 'up-next', 'help', 'last-action', 'finish', 'clock', 'status', 'position', 'mode']) text(id, '');
   show('console', false);
   show('panel', false);
   show('profile', false);
@@ -179,6 +179,10 @@ function render(next) {
   text('account', config.demo ? role : timer.account.username + ' · ' + role);
   text('name', active ? timer.name : 'No service loaded');
   show('choose', operator);
+  show('hold', operator && active);
+  const details = serviceDetails(timer);
+  text('last-action', details.last);
+  text('finish', online ? details.finish : '');
   byId('choose').disabled = locked || !can.load;
   byId('history').disabled = locked;
   show('live', active);
@@ -195,7 +199,7 @@ function render(next) {
   text('up-next', view.next ? 'Next · ' + view.next : '');
   updateClock();
   order(timer, locked);
-  for (const id of ['playback', 'safety', 'cue-actions']) show(id, operator);
+  for (const id of ['playback', 'deselect', 'cue-actions']) show(id, operator);
   text('cue', view.cue || 'No cue on screen.');
   byId('cue').classList.toggle('muted', !view.cue);
   text('send', view.cue ? 'Replace cue' : 'Send cue');
@@ -215,7 +219,8 @@ function render(next) {
   byId('hold').disabled = locked;
   text('hold', timer.hold ? 'Release hold' : 'Emergency hold');
   byId('hold').classList.toggle('engaged', !!timer.hold);
-  text('automatic', timer.hold ? 'Release the hold to change playback.' : timer.schedule
+  text('automatic', timer.hold ? (timer.hold.by ? 'Held by ' + timer.hold.by + '. ' : '') +
+    'Release the hold to change playback.' : timer.schedule
     ? 'Pausing or jumping takes over from the schedule.' : timer.timingMode === 'schedule'
     ? 'Switch to Full item length in Timing to change the countdown.' : '');
 }

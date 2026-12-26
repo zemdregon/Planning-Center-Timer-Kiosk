@@ -129,3 +129,19 @@ test('web exact duration and cue fields respect timer command limits', () => {
   assert.equal(validCue(' ' + '🎶'.repeat(180) + ' '), true);
   assert.equal(validCue('🎶'.repeat(181)), false);
 });
+
+test('the remote presents the kiosk forecast and the most recent shared action', async () => {
+  const { serviceDetails } = await import('../web/timer.mjs');
+  assert.deepEqual(serviceDetails({ now }), { last: '', finish: '' });
+  const lastAction = { actor: { username: 'Sound desk' }, action: 'pause', at: now };
+  const variance = { predictedFinishAt: now + 30000, varianceMs: 1500 };
+  const { last, finish } = serviceDetails({ now, lastAction, variance });
+  assert.match(last, /^Paused timer · Sound desk · /);
+  assert.match(finish, /00:02 behind$/);
+  variance.varianceMs = -61000;
+  assert.match(serviceDetails({ now, variance }).finish, /01:01 ahead$/);
+  variance.varianceMs = -49;
+  assert.match(serviceDetails({ now, variance }).finish, /On schedule$/);
+  variance.predictedFinishAt = 1e21;
+  assert.equal(serviceDetails({ now, variance }).finish, '');
+});
