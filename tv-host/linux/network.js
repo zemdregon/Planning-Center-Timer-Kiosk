@@ -73,9 +73,11 @@ function createNetwork({ call, run, wifi, setup, headless, claimed }) {
     if (offered) ended = now();
     offered = false;
   }
-  async function offer() {
+  async function offer({ resumeHotspot = false } = {}) {
     next = now() + MINUTE; // Try again if neither works.
-    if (setup !== 'hotspot' && (await run('bluetooth-start')).ok) {
+    // A phone already using the hotspot will be looking for that same Wi-Fi.
+    const tryBluetooth = setup !== 'hotspot' && !(resumeHotspot && wifi.supported());
+    if (tryBluetooth && (await run('bluetooth-start')).ok) {
       mode = 'bluetooth';
       offered = true;
       next = now() + LOOK;
@@ -136,7 +138,7 @@ function createNetwork({ call, run, wifi, setup, headless, claimed }) {
         await run('sleep', { ms: 5 * SECOND });
         await check();
       }
-      if (!online) await offer();
+      if (!online) await offer({ resumeHotspot: true });
     } finally { looking = false; }
   }
   async function phoneOnHotspot() {
@@ -175,7 +177,7 @@ function createNetwork({ call, run, wifi, setup, headless, claimed }) {
       const result = await wifi.connect(ssid, password);
       if (!result.ok) error = result.error;
       await check();
-      if (back && !online) await offer();
+      if (back && !online) await offer({ resumeHotspot: true });
       return result;
     } finally { joining = false; }
   }

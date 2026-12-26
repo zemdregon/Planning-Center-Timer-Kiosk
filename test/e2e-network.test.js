@@ -86,6 +86,28 @@ test('a regular Wi-Fi network can use the same address as the setup hotspot', as
   assert.equal(fixture.ran.filter(c => c.name === 'hotspot-stop').length, 1);
 });
 
+test('a phone can retry on the same hotspot even if Bluetooth becomes available', async () => {
+  const { fixture, radio, pass } = dedicated();
+  const kiosk = fixture.boot();
+  await pass(kiosk, 30000);
+  const initial = kiosk.display().network.hotspot;
+  const qr = scan(kiosk);
+  const phone = kiosk.phone('10.42.0.12');
+  assert.equal((await phone('network', undefined, token(qr))).data.mode, 'hotspot');
+  radio.bluetooth = true;
+  const typo = { ...wifi, password: 'wrong-password' };
+  assert.equal((await phone('network/join', typo, token(qr))).status, 202);
+  await waitFor(() => !kiosk.display().network.joining);
+  assert.deepEqual(kiosk.display().network.hotspot, initial);
+  const { data } = await phone('network', undefined, token(qr));
+  assert.deepEqual([data.mode, data.online, data.error], ['hotspot', false, 'Could not join.']);
+  assert.equal((await phone('network/join', wifi, token(qr))).status, 202);
+  await waitFor(() => !kiosk.display().network.joining);
+  const lan = kiosk.phone('192.0.2.30');
+  assert.equal((await lan('network', undefined, token(qr))).data.online, true);
+  assert.equal((await lan('auth/setup', { ...owner, setupToken: qr.get('setupToken') })).status, 200);
+});
+
 test('a failed hotspot handover can be retried, then Bluetooth restores a running service', async t => {
   const mock = await startMockPco({ requiredAuth: 'synthetic-access', items: [{ title: 'Opening', length: 300 }] });
   t.after(() => mock.close());
