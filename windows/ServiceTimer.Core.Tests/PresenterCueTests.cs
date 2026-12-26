@@ -75,6 +75,27 @@ public class PresenterCueTests
     }
 
     [Fact]
+    public void Send_now_requires_control_of_the_same_run_and_no_hold()
+    {
+        var settings = new PresenterCues(Json.ParseObject("""
+            {"revision":"run:settings","serviceId":"s","connection":{"address":"10.0.0.1","port":1025}}
+            """)!);
+        var data = Snapshot();
+        data["id"] = "s";
+        data["automation"]!["enabled"] = false;
+        Assert.True(settings.CanTest(new TimerState(data)));
+        data["control"] = Json.ParseObject("""{"revision":"controller","enabled":true,"holder":"Pat","mine":false}""");
+        Assert.False(settings.CanTest(new TimerState(data)));
+        data["control"]!["mine"] = true;
+        Assert.True(settings.CanTest(new TimerState(data)));
+        data["hold"] = new JsonObject();
+        Assert.False(settings.CanTest(new TimerState(data)));
+        data.Remove("hold");
+        data["automation"]!["revision"] = "new-run:settings";
+        Assert.False(settings.CanTest(new TimerState(data)));
+    }
+
+    [Fact]
     public void Connection_and_send_now_are_bound_to_the_open_settings()
     {
         var settings = new PresenterCues(Json.ParseObject("""{"revision":"r","serviceId":"service"}""")!);

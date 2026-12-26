@@ -58,7 +58,7 @@ pub fn control(session: &Rc<Session>) -> adw::ActionRow {
                 let state = timer.automation();
                 let enabled = state["enabled"] == true;
                 let configured = state["configured"] == true;
-                toggle.set_sensitive(enabled || configured);
+                toggle.set_sensitive(timer.control().can_toggle_cues(enabled, configured));
                 toggle.set_label(if enabled { "Turn off" } else { "Turn on" });
                 if enabled {
                     toggle.add_css_class("destructive-action")
@@ -89,6 +89,7 @@ pub fn control(session: &Rc<Session>) -> adw::ActionRow {
 pub fn settings(session: &Rc<Session>) -> gtk::Widget {
     let view = adw::ToolbarView::new();
     view.add_top_bar(&adw::HeaderBar::new());
+    view.add_top_bar(&super::pages::control_banner(session));
     // Fetch definitions only when the service or definitions change. The
     // timer already has the live results, so polling never resets the editor.
     let requested = Rc::new(RefCell::new(Value::Null));
@@ -209,7 +210,12 @@ fn editor(session: &Rc<Session>, data: Rc<Value>) -> gtk::ScrolledWindow {
         let entry = row(&item_name(items, &cue["itemId"]), &describe(cue));
         let send = wire(button("Send now…", ""), Command::Test(at));
         session.watch(&send, move |send, session| {
-            send.set_sensitive(connected && session.timer().is_some_and(|timer| !timer.held()));
+            send.set_sensitive(
+                connected
+                    && session
+                        .timer()
+                        .is_some_and(|timer| !timer.held() && timer.control().can_operate()),
+            );
         });
         entry.add_suffix(&send);
         entry.add_suffix(&wire(

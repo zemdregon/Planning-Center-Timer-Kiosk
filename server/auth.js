@@ -123,7 +123,7 @@ function clearSessionCookie(res) {
 // The loaded plan is in /timer. Both preview routes fetch fresh data from Planning Center.
 const viewerReads = new Set(['/cues', '/state', '/health', '/timer', '/timer/events', '/timer/history', '/timer/history/summary']);
 const operatorReads = new Set([...viewerReads, '/timer/plan', '/timer/plan/check', '/pco/status', '/pco/plans', '/tv/status']);
-const operatorWrites = new Set(['/cues/enabled', '/timer', '/deselect', '/pco/import', '/timer/plan', '/timer/plan/check', '/pairing/showqr']);
+const operatorWrites = new Set(['/timer/control', '/cues/enabled', '/timer', '/deselect', '/pco/import', '/timer/plan', '/timer/plan/check', '/pairing/showqr']);
 function requireRole(req, res, next) {
   const role = req.actor?.role;
   if (role === 'admin') return next();

@@ -58,6 +58,8 @@ public sealed partial class CompactTimer : UserControl
         if (!rules.StopCues) cueError = false;
         CuesOffButton.Visibility = Ui.Visible(rules.StopCues);
         CuesOffButton.IsEnabled = !live.SwitchingCues;
+        ControlText.Visibility = Ui.Visible(timer.Control?.Enabled == true);
+        ControlText.Text = timer.Control?.Status ?? "";
         var phase = failed ? "Reconnecting" : cueError && !timer.Held ? "Check cues" : timer.PhaseFor(left);
         TitleText.Text = !timer.Loaded ? "No service loaded" : phase == "" ? timer.Title : phase + " · " + timer.Title;
         ClockText.Text = timer.Loaded ? TimeText.Clock(left) : "--:--";

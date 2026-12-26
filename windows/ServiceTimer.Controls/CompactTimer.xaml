@@ -6,6 +6,7 @@
     <Grid Padding="16,8,16,16" RowSpacing="4">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
@@ -21,10 +22,11 @@
                 <FontIcon FontSize="14" Glyph="&#xE740;" />
             </Button>
         </Grid>
-        <Viewbox Grid.Row="1">
+        <TextBlock x:Name="ControlText" Grid.Row="1" HorizontalAlignment="Center" Style="{StaticResource SecondaryTextStyle}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Visibility="Collapsed" />
+        <Viewbox Grid.Row="2">
             <TextBlock x:Name="ClockText" AutomationProperties.Name="Countdown" FontSize="96" Style="{StaticResource ClockStyle}" Text="--:--" />
         </Viewbox>
-        <Grid Grid.Row="2" ColumnSpacing="8">
+        <Grid Grid.Row="3" ColumnSpacing="8">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="2*" />

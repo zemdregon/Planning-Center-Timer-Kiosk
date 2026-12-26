@@ -46,6 +46,7 @@ function normalize(data) {
   return {
     admin,
     operators,
+    ...(from.singleController === true && { singleController: true }),
     services: (Array.isArray(from.services) ? from.services : [])
       .filter(service => typeof service?.serviceId === 'string' && service.serviceId.trim())
       .map(service => ({

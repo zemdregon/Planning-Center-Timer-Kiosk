@@ -39,7 +39,7 @@ struct PresenterSheet: View {
                 if session.isAdmin {
                   Button("Edit…") { editing = cue }
                   Button("Send now…") { testing = cue }
-                    .disabled(settings.connection == nil || session.timer?.held != false)
+                    .disabled(!session.canControl || settings.connection == nil || session.timer?.held != false)
                 }
               }
             }

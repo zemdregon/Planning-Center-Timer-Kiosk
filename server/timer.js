@@ -204,7 +204,7 @@ class PlanError extends Error {
 }
 
 // `connected` reports whether any screen is currently showing this timer.
-module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, connected, activate, output }) {
+module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, connected, activate, output, control }) {
   const file = configPath && configPath + '.timer.json';
   let state = { revision: randomUUID(), events: [], history: [] };
   if (file && fs.existsSync(file)) {
@@ -284,6 +284,7 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
     res.set('Cache-Control', 'no-store').json({ ...visible, timingMode: view.timingMode || 'duration', revision: state.revision, canSchedule: !!order,
       now, connected: connected(), account: actor ? { username: actor.username, role: actor.role } : undefined,
       canUndo: !!state.undo && !state.hold, lastAction, variance: variance(state, now), capabilities: { productionSuite: 1, timingModes: 1, ...(cues && { cues: 1 }) },
+      ...(control && { control: control.snapshot(actor) }),
       ...(cues && { automation: cues.status({ ...view, now }) }) });
   }
   async function readPlan(id) {
@@ -334,6 +335,7 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
     try {
       if (body.action === 'load') {
         const plan = await readPlan(body.id);
+        if (req.controlCurrent && !req.controlCurrent()) return conflict();
         if (stale() || findService(body.id)?.serviceId !== plan.serviceId || findService(body.id)?.name !== plan.name) return conflict();
         if (body.planHash && body.planHash !== plan.planHash) return res.status(409).json({ error: 'The Planning Center plan changed. Review the updated plan before loading.', code: 'plan_changed' });
         const now = Date.now();

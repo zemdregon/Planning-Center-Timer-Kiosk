@@ -71,6 +71,15 @@ The compact timer and the full page share one countdown. Late responses cannot
 replace a newer reading. If another operator changes the timer first, wait for
 the updated item to appear before trying your command again.
 
+On **Timer**, administrators can turn on **One controller at a time**. Choose
+**Take control** before loading a service or running the timer. Choose **Release
+control** to hand over. Administrators can also release another controller.
+The compact window shows who has control. Return to the full timer to change
+it. On the kiosk itself open **All settings › Timer** to take control before
+using the playback menu. **Send now** also needs control. Any operator can
+still start an emergency hold or turn cues off. See
+[Accounts](ACCOUNTS.md) for how control expires.
+
 When a kiosk supports [ProPresenter cues](CUES-PLAN.md), **Timer** shows the next
 timed cue and any recent failures or misses. Operators and administrators can
 turn cues on or off there, including during a hold. The compact timer also

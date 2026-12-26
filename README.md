@@ -101,6 +101,7 @@ signing in, pairing and connecting a TV.
 | `GET`, `POST` | `/api/auth/*` | Status, setup, login, logout. See [ACCOUNTS.md](docs/ACCOUNTS.md) |
 | `POST` | `/api/pairing/start`, `/finish`, `/showqr` | Symbols for pairing a phone. `showqr` shows the code again and needs a login |
 | `GET`, `POST` | `/api/timer` | Current timer, and commands with a revision |
+| `POST` | `/api/timer/control` | [One controller at a time](docs/ACCOUNTS.md#one-controller-at-a-time) |
 | `GET` | `/api/timer/events`, `/history`, `/history/summary` | Who did what, and planned against actual times |
 | `GET`, `POST` | `/api/timer/plan`, `/plan/check` | Preview a plan and look for changes |
 | `POST` | `/api/deselect` | Return to the idle screen |
