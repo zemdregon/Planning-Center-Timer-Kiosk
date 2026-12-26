@@ -63,7 +63,8 @@ stores that church's id. From then on:
 
 - People from another church cannot sign in, even with a pairing code.
 - Connecting again with an account from another church is refused.
-- **Disconnect** clears the church, forgets its people and ends every Planning Center session.
+- **Disconnect** clears the church, forgets its people, cancels pending sign-ins
+  and ends every Planning Center session. Kiosk accounts stay signed in.
 
 A kiosk that was connected before this existed must be connected once more
 before people can use their Planning Center accounts.
@@ -75,7 +76,9 @@ Planning Center. An administrator gives each of them a role from the table above
 **No access**. **New people** says what somebody new can do before anyone has chosen.
 
 - New people are operators unless this is changed. Nobody can be made an
-  administrator that way. The person who connected the kiosk is one.
+  administrator that way. Connecting the kiosk makes that person an administrator
+  immediately, even if already signed in. An individually assigned role takes
+  precedence when reconnecting.
 - With **No access** for new people, they try to sign in once, and then an
   administrator finds them in the list and lets them in.
 - A change applies at once, also to people who are signed in. With **No access**
@@ -101,7 +104,8 @@ An administrator does this from a phone or remote, or on the kiosk itself.
 2. The app listens on its own `127.0.0.1:3001` and opens the address in the system
    browser.
 3. `POST /api/pco/oauth/finish` with `{ code, state }`, from the same account and
-   within ten minutes. The kiosk trades the code for tokens itself.
+   within ten minutes. The kiosk identifies a Planning Center account by its
+   person ID, even if the name changes. The kiosk trades the code for tokens itself.
 
 - The Planning Center app is a public one, so there is no client secret. The code is
   useless without the kiosk's verifier.

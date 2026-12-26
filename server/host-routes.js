@@ -231,6 +231,8 @@ function mountPlanningCenter(api, host) {
       ...(host.legacyKey?.() && !current.connected && { configured: true, legacyKey: true }) };
   }
   async function connected(name) {
+    const church = host.church.get();
+    host.sessions.updatePeople(id => personRole(church, id));
     organization.set(name);
     host.onConnected?.();
     return status();
