@@ -35,6 +35,7 @@ struct TimerState {
   let running, held, canUndo, canSchedule, showNext, anchored: Bool
   let schedule, planTimeID, cue, lastAction: String?
   let variance, finish: Double?
+  let automation: CueStatus?
   let role: String
   private let remainingAtRead: Double
   private let read = ProcessInfo.processInfo.systemUptime
@@ -53,6 +54,7 @@ struct TimerState {
       guard let text = time["startsAt"] as? String, let start = format.date(from: text) ?? precise.date(from: text) else { return nil }
       return Time(id: time["id"] as? String ?? "", start: start)
     }
+    automation = CueStatus(timer: json)
     revision = json["revision"] as? String ?? ""
     serviceID = json["id"] as? String
     name = json["name"] as? String ?? ""
@@ -180,6 +182,14 @@ struct TimerState {
   func toggle() { if let timer, timer.loaded, !timer.held { command(timer.running ? "pause" : "start") } }
   func step(_ by: Int) {
     if let timer, timer.items.indices.contains(timer.index + by) { command("jump", ["index": timer.index + by]) }
+  }
+
+  func setCues(_ enabled: Bool, revision: String) {
+    guard canOperate else { return }
+    attempt { [self] in
+      try await connection.post("cues/enabled", ["enabled": enabled, "revision": revision])
+      await refreshTimer()
+    }
   }
 
   // MARK: Services and Planning Center
