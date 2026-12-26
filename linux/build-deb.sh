@@ -13,6 +13,7 @@ chmod 0755 "$root"
 install -Dm 0755 target/release/service-timer "$root/usr/bin/service-timer"
 install -Dm 0755 data/session "$root/usr/lib/service-timer/session"
 install -Dm 0755 ../kiosk/install.sh "$root/usr/lib/service-timer/install"
+install -Dm 0755 ../kiosk/status.sh "$root/usr/bin/service-timer-status"
 install -Dm 0644 data/kiosk.rules "$root/usr/share/service-timer/kiosk.rules"
 install -Dm 0644 -t "$root/usr/lib/systemd/system" data/service-timer-kiosk.service "data/service-timer-update@.service"
 install -Dm 0644 -t "$root/usr/share/applications" data/com.paperboypaddy.ServiceTimer.desktop
