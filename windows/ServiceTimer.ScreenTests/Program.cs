@@ -136,6 +136,11 @@ try
     remote.Named("Emergency hold", ControlType.Button);
     remote.Picture($"{theme}-24-remote-timer", Remote);
 
+    // The controller and automation cards share this page with the cue editor.
+    // Keep all three in view for the mouse and keyboard walkthrough.
+    remote.Window(Remote).Patterns.Window.Pattern.SetWindowVisualState(WindowVisualState.Maximized);
+    remote.Named("Stage cue", ControlType.Edit);
+
     // --- Keyboard shortcuts ---
     bool Running() => remote.Has("Pause");
     remote.Click("Timer", ControlType.ListItem);
