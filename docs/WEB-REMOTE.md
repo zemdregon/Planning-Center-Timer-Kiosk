@@ -40,6 +40,17 @@ Playback commands carry the timer revision and item you saw. The remote never
 queues changes for later or repeats a command after a lost reply. Check the
 current item and time after reconnecting before deciding whether to try again.
 
+## Hand off the timer
+
+When [one controller at a time](ACCOUNTS.md#one-controller-at-a-time) is enabled
+on the kiosk, choose **Take control** before loading a service or running the
+timer. Each tab has its own session, even under the same account. Choose
+**Release control** to hand playback to another tab or device. The timer keeps
+running. Administrators can release another device after confirming its name.
+
+Any operator can start an emergency hold. Only the controller can release it.
+If a tab stops reading the timer for 30 seconds, another device can take over.
+
 ## Sample kiosk
 
 The sample runs the same JavaScript host with synthetic plans and temporary

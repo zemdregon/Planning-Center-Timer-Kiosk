@@ -56,6 +56,19 @@ test('a confirmation follows neither a scheduled transition nor a new revision',
   assert.equal(ui.dialog.open, false);
 });
 
+test('an open confirmation expires on a handoff even when playback has not changed', async () => {
+  const ui = await editor();
+  const control = { enabled: true, mine: true, revision: 'mine', holder: 'Pat' };
+  ui.change({ control });
+  ui.deselect();
+  ui.change({ control: { ...control, mine: false, revision: 'theirs' } });
+  await ui.submit();
+  ui.change({ control: { ...control, revision: 'mine-again' } });
+  await ui.submit();
+  assert.deepEqual(ui.sent, []);
+  assert.match(ui.error.textContent, /control changed/i);
+});
+
 test('edit preserves a draft during interruption and suppresses double submits', async () => {
   let finish;
   const ui = await editor(() => new Promise(resolve => { finish = resolve; }));

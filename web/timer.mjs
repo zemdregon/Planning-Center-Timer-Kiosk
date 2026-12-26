@@ -41,13 +41,24 @@ export function timeChoices(timer) {
   }));
 }
 
+// Ownership belongs to this tab's session, even for two identical account names.
+export function handoffAction(timer) {
+  const { control, account } = timer || {};
+  if (!control?.enabled || !control.revision || !['operator', 'admin'].includes(account?.role)) return null;
+  if (control.mine) return 'release';
+  if (control.holder == null) return 'take';
+  return account.role === 'admin' ? 'release' : null;
+}
+
 export function timerView(timer, elapsedMs = 0) {
   const { items = [], index, account, deadline, schedule, hold } = timer || {};
   const active = items.length > 0;
   const operator = account?.role === 'admin' || account?.role === 'operator';
   const running = deadline != null;
   const anchored = timer?.timingMode === 'schedule';
-  const editable = active && operator;
+  const inControl = operator && (!timer.control?.enabled || timer.control.mine === true);
+  const handoff = handoffAction(timer);
+  const editable = active && inControl;
   const playback = editable && !hold;
   const cue = timer?.cue?.text || '';
   // Automatic playback advances through timed items only. A manual operator
@@ -56,17 +67,17 @@ export function timerView(timer, elapsedMs = 0) {
   if (schedule) while (items[nextIndex]?.seconds === 0) nextIndex++;
   if (nextIndex >= items.length) nextIndex = -1;
   const can = {
-    load: operator && !hold, deselect: playback,
+    load: inControl && !hold, deselect: playback,
     start: playback && !running, pause: playback && running,
     previous: playback && index > 0, next: playback && nextIndex >= 0, jump: playback,
     reset: playback && index >= 0, undo: playback && !!timer.canUndo,
     adjust: playback && !anchored, duration: playback && !anchored && index >= 0,
-    hold: playback, releaseHold: editable && !!hold,
+    hold: active && operator && !hold, releaseHold: editable && !!hold,
     cue: editable, clearCue: editable && !!cue, settings: editable,
     timingMode: playback && timer.capabilities?.timingModes === 1,
     schedule: playback && !!timer.canSchedule && !!timer.times?.some(validTime) && items.some(item => item.seconds > 0),
   };
-  if (!active) return { active, operator, can };
+  if (!active) return { active, operator, can, handoff };
 
   const remainingMs = running ? deadline - timer.now - Math.max(0, elapsedMs) : timer.remaining;
   const seconds = Math.ceil(remainingMs / 1000);
@@ -75,7 +86,7 @@ export function timerView(timer, elapsedMs = 0) {
   const state = schedule ? 'Scheduled' : running ? 'Running' : 'Paused';
   const before = items[0].pre ? 'Pre-service starts in' : 'Service starts in';
   return {
-    active, operator, can, cue, remainingMs,
+    active, operator, can, handoff, cue, remainingMs,
     title: index < 0 ? before : items[index].title,
     position: index < 0 ? '' : 'Item ' + (index + 1) + ' of ' + items.length,
     nextIndex, next: timer.showNext === false ? '' : items[nextIndex]?.title || '',

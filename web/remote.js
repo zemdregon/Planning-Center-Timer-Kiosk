@@ -16,7 +16,7 @@ const files = new Map([
 const palette = ':root {' + Object.entries(color).map(([key, value]) => '--' + key + ':' + value).join(';') + '}';
 const routes = new Set(['POST /api/auth/login', 'POST /api/auth/logout', 'GET /api/timer', 'POST /api/timer',
   'GET /api/timer/history', 'GET /api/pco/plans', 'POST /api/pco/import',
-  'GET /api/state', 'POST /api/timer/plan', 'POST /api/deselect']);
+  'GET /api/state', 'POST /api/timer/plan', 'POST /api/deselect', 'POST /api/timer/control']);
 
 async function readBody(req) {
   if (req.headers['content-type'] !== 'application/json') throw new Error();
@@ -66,6 +66,9 @@ async function startRemote(kiosk) {
     if (method === 'POST') {
       try { body = await readBody(req); }
       catch { return json(400, { error: 'Expected a JSON object.' }); }
+      if (url === '/api/timer/control' && !['take', 'release'].includes(body.action)) {
+        return json(400, { error: 'Choose Take control or Release control.' });
+      }
     }
     if (url === '/api/auth/logout') sessions.delete(key);
     const abort = new AbortController();
