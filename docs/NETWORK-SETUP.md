@@ -113,8 +113,9 @@ join failed. `addresses` are the kiosk's `https://` addresses.
   the network does not work, the hotspot returns and `error` says why.
 
 The password goes to NetworkManager. The kiosk never logs, returns or saves it.
-A join that fails changes nothing about the networks that the kiosk knows. One
-that works replaces what the kiosk had for the same network name.
+A failed join leaves known networks alone. After a successful join, the kiosk
+removes older profiles for that Wi-Fi name only when NetworkManager can read
+back the replacement and confirm that the network names match.
 
 `GET /api/auth/status` adds `"networkSetup": true` while setup is offered, and
 `"nearbySetup": true` when the next section applies.

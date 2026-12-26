@@ -26,8 +26,35 @@ function sanitizeError(message, secret) {
 function createWifi({ run, enabled }) {
   let device = null; // Only a Wi-Fi that NetworkManager runs.
   const unsupported = { ok: false, error: 'Wi-Fi settings are not available on this computer.' };
-  const profiles = async () => rows((await run('wifi-saved')).out)
-    .filter(([, type, name]) => type === '802-11-wireless' && name !== PROFILE).map(([id, , name]) => ({ id, name }));
+  async function profiles() {
+    const { ok, out } = await run('wifi-saved');
+    if (!ok) return [];
+    return rows(out).filter(([id, type, name]) => id && type === '802-11-wireless' && name && name !== PROFILE)
+      .map(([id, , name]) => ({ id, name }));
+  }
+
+  async function tidyProfiles(profile, ssid, connected) {
+    const saved = await profiles();
+    const added = saved.filter(item => item.name === profile);
+    if (added.length !== 1) return;
+    if (!connected) return run('wifi-forget', { id: added[0].id });
+    // A connection can succeed before NetworkManager can read back its
+    // profile. Keep the old credentials until the replacement is confirmed.
+    const matches = async ({ id }) => {
+      const { ok, out } = await run('wifi-ssid', { id });
+      const values = rows(out);
+      return ok && values.length === 1 && values[0].length === 1 && values[0][0] === ssid;
+    };
+    if (saved.length === 1 || !await matches(added[0])) return;
+    // Each lookup starts nmcli. Bound the number of processes even on a
+    // computer with hundreds of saved networks, and delete one at a time.
+    const previous = saved.filter(item => item.id !== added[0].id);
+    for (let i = 0; i < previous.length; i += 4) {
+      const group = previous.slice(i, i + 4);
+      const same = await Promise.all(group.map(matches));
+      for (const [index, { id }] of group.entries()) if (same[index]) await run('wifi-forget', { id });
+    }
+  }
   return {
     supported: () => device !== null,
     device: () => device,
@@ -57,11 +84,7 @@ function createWifi({ run, enabled }) {
       // has, and a typo would lose a network that works.
       const profile = `${ssid} ${randomBytes(4).toString('hex')}`;
       const result = await run('wifi-connect', { ssid, password, profile });
-      // Only the profile that works stays.
-      for (const { id, name } of await profiles()) {
-        const remove = result.ok ? name !== profile && rows((await run('wifi-ssid', { id })).out)[0]?.[0] === ssid : name === profile;
-        if (remove) await run('wifi-forget', { id });
-      }
+      await tidyProfiles(profile, ssid, result.ok);
       return result.ok ? { ok: true } : { ok: false, error: sanitizeError(result.error, password) || 'Could not connect.' };
     },
   };
