@@ -8,6 +8,40 @@ namespace ServiceTimer.Tests;
 
 public class HostTests
 {
+    private sealed class Presenter : HttpMessageHandler
+    {
+        public TaskCompletionSource<string> Sent { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancel)
+        {
+            Sent.TrySetResult(request.RequestUri!.AbsolutePath);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NoContent));
+        }
+    }
+
+    [Fact]
+    public async Task Cues_run_without_a_window_or_controller_polling_the_kiosk()
+    {
+        using var folder = new TemporaryFolder();
+        var presenter = new Presenter();
+        await using var host = await HostRuntime.StartAsync(folder.Path, new FakePlanningCenter(), [0], presenter);
+        var local = host.Local;
+        await KioskAccounts.CreateAdministratorAsync(local, "owner", TestKiosk.Password);
+        await PlanningCenterSignIn.RunAsync(local, TestKiosk.Browser, CancellationToken.None);
+        await Plans.LoadAsync(local, Assert.Single(await Plans.UpcomingAsync(local)));
+        var initial = new PresenterCues(await local.GetAsync("cues"));
+        var connected = new PresenterCues(await local.PostAsync("cues/connections", initial.Connection("10.0.0.1", 1025)));
+        var cue = Json.ParseObject("""{"itemId":"1","action":"macro","value":"Intro","when":"remaining","seconds":59}""");
+        await local.PostAsync("cues", connected.Change(null, cue));
+        var timer = new TimerState(await local.GetAsync("timer"));
+        await local.PostAsync("cues/enabled", timer.Automation!.Toggle());
+        await local.PostAsync("timer", timer.Command("start"));
+        Assert.Equal("/v1/macro/Intro/trigger", await presenter.Sent.Task.WaitAsync(TimeSpan.FromSeconds(5)));
+        // A manual test exercises the promise callback all the way back to the caller.
+        var saved = new PresenterCues(await local.GetAsync("cues"));
+        await local.PostAsync("cues/test", saved.Test(Assert.Single(saved.Rules).Text("id")!)).WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
     [Fact]
     public async Task First_run_on_this_computer_ends_with_a_running_timer()
     {

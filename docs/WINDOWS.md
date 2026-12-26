@@ -115,8 +115,10 @@ The installers are written to `installer\windows\output`.
 | `ServiceTimer.ScreenTests` | Uses both apps through UI Automation and takes pictures |
 
 The kiosk runs the same JavaScript host as the TV apps (`tv-host/`) in an embedded
-V8 engine. `HostRuntime.TimerChanged` is raised once for every change to the timer
-and is the place to connect outputs such as MIDI or ProPresenter cues.
+V8 engine. The Windows kiosk checks ProPresenter cues on the host thread every
+quarter second, including while the kiosk window is closed. A separate HTTP
+client sends each action with a two-second timeout. It uses the saved private
+address directly and never follows redirects.
 
 The `Qa` build configuration can run on sample plans. It reads two environment
 variables: `SERVICE_TIMER_QA_DATA` (a folder for all data) and

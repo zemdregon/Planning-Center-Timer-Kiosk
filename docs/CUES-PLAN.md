@@ -1,6 +1,6 @@
 # ProPresenter cues and MIDI plans
 
-A Linux kiosk can run a ProPresenter macro or show or clear a stage message
+Linux and Windows kiosks can run a ProPresenter macro or show or clear a stage message
 when the timer reaches a chosen point. This is separate from **Stage cue**,
 which puts text on Service Timer's own screens. The kiosk sends the commands
 even with no remote connected and no screen attached.
@@ -54,7 +54,7 @@ Check ProPresenter before sending again. There are no automatic retries.
 | Show stage message | `PUT /v1/stage/message` with plain UTF-8 text |
 | Clear stage message | `DELETE /v1/stage/message` |
 
-The [native bridge](DEVELOPMENT.md#linux) accepts only these actions. A macro
+Each [native bridge](DEVELOPMENT.md) accepts only these actions. A macro
 ID uses 1–80 ASCII letters, digits, hyphens or underscores. See the
 [ProPresenter reference](https://openapi.propresenter.com/).
 
@@ -80,7 +80,7 @@ remaining, overtime, hold or release), `seconds` for remaining, `action`
 
 ## How it runs
 
-`server/cue-controller.js` checks timer commits and the Linux host clock
+`server/cue-controller.js` checks timer commits and the native host clock
 (four times per second) with `due()` in `server/cues.js`. It reserves each cue
 in the timer file before starting any output. Undo does not restore that
 ledger. If writing fails, nothing is sent. The kiosk allows up to eight
