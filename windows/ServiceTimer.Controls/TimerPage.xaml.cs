@@ -20,6 +20,7 @@ public sealed partial class TimerPage : UserControl, IControlPage
     private readonly DispatcherTimer ticker = new() { Interval = TimeSpan.FromMilliseconds(100) };
     private string drawn = "";
     private Tone drawnTone;
+    private bool changingControl;
 
     public TimerPage(ControlSession session, TimerSession live)
     {
@@ -28,6 +29,8 @@ public sealed partial class TimerPage : UserControl, IControlPage
         InitializeComponent();
 
         LoadButton.Click += session.Click(LoadAsync);
+        HandoffButton.Click += session.Click(() => ChangeControlAsync(changeMode: false));
+        ControlModeButton.Click += session.Click(() => ChangeControlAsync(changeMode: true));
         BackButton.Click += session.Click(() => live.MoveAsync(-1));
         PlayButton.Click += session.Click(live.ToggleAsync);
         NextButton.Click += session.Click(() => live.MoveAsync(1));
@@ -57,6 +60,50 @@ public sealed partial class TimerPage : UserControl, IControlPage
     public TimeSpan Every => TimeSpan.FromMilliseconds(750);
     public Task RefreshAsync() => live.RefreshAsync();
     public void Update() => Draw();
+
+    private void DrawControl(TimerControl? control)
+    {
+        ControlCard.Visibility = Ui.Visible(control != null && (control.Enabled || session.IsAdministrator));
+        if (control == null) return;
+        ControlCard.Description = control.Status;
+        var action = control.Handoff(session.ReadOnly, session.IsAdministrator);
+        HandoffButton.Visibility = Ui.Visible(action != null);
+        HandoffButton.Content = action == "take" ? "Take control" : "Release control";
+        ControlModeButton.Visibility = Ui.Visible(session.IsAdministrator);
+        ControlModeButton.Content = control.Enabled ? "Turn off" : "Turn on";
+        AutomationProperties.SetName(ControlModeButton, ControlModeButton.Content + " one controller at a time");
+        HandoffButton.IsEnabled = ControlModeButton.IsEnabled = !changingControl;
+    }
+
+    private async Task ChangeControlAsync(bool changeMode)
+    {
+        if (changingControl || live.Timer?.Control is not { } control) return;
+        if (changeMode && !session.IsAdministrator) return;
+        var action = changeMode ? (control.Enabled ? "disable" : "enable")
+            : control.Handoff(session.ReadOnly, session.IsAdministrator);
+        if (action == null) return;
+        if (action == "release" && !control.Mine && !await Dialogs.ConfirmAsync(this, "Release control?",
+            control.Status + ". Another operator can take over after you release control.", "Release")) return;
+        changingControl = true;
+        DrawControl(control);
+        try
+        {
+            // Keep the revision shown before confirmation. Never release a
+            // different person after a handoff while the dialog was open.
+            await session.Kiosk.PostAsync("timer/control", control.Command(action));
+            await live.RefreshAsync();
+        }
+        catch (KioskException error) when (error.Status == 409)
+        {
+            await live.RefreshAsync();
+            throw;
+        }
+        finally
+        {
+            changingControl = false;
+            DrawControl(live.Timer.Control);
+        }
+    }
 
     private async Task LoadAsync()
     {
@@ -106,7 +153,8 @@ public sealed partial class TimerPage : UserControl, IControlPage
     // These three run when the page itself sets a value too, so they compare first.
     private async Task ChangeModeAsync()
     {
-        if (live.Timer is not { } timer || ModePicker.SelectedItem is not CountdownMode mode || mode == timer.Mode) return;
+        if (live.Timer is not { } timer || !timer.Rules(session.ReadOnly).Mode ||
+            ModePicker.SelectedItem is not CountdownMode mode || mode == timer.Mode) return;
         var arguments = new JsonObject();
         if (mode.Mode != null) arguments["mode"] = mode.Mode;
         if (mode.TimeId != null) arguments["timeId"] = mode.TimeId;
@@ -116,7 +164,7 @@ public sealed partial class TimerPage : UserControl, IControlPage
 
     private async Task SaveDisplayAsync()
     {
-        if (live.Timer is not { } timer) return;
+        if (live.Timer is not { } timer || !timer.Rules(session.ReadOnly).Display) return;
         if (double.IsNaN(WarningBox.Value)) { WarningBox.Value = timer.Warning; return; }
         if ((int)WarningBox.Value == timer.Warning && ShowNextSwitch.IsOn == timer.ShowNext) return;
         await live.SendAsync("settings", new JsonObject { ["seconds"] = (int)WarningBox.Value, ["showNext"] = ShowNextSwitch.IsOn });
@@ -135,9 +183,10 @@ public sealed partial class TimerPage : UserControl, IControlPage
         // Cues can change between two reads of the same timer revision.
         DrawCues(timer);
         var services = session.State.Services;
-        var key = string.Join('|', [timer.Revision, timer.Index, timer.CanUndo, .. services]);
+        var key = string.Join('|', [timer.Revision, timer.Index, timer.CanUndo, timer.Control?.Revision, .. services]);
         if (key == drawn) return;
         drawn = key;
+        DrawControl(timer.Control);
 
         var chosen = (ServicePicker.SelectedItem as SavedService)?.Id ?? timer.ServiceId;
         if (ServicePicker.ItemsSource is not IReadOnlyList<SavedService> old || !old.SequenceEqual(services)) ServicePicker.ItemsSource = services;

@@ -17,7 +17,7 @@ public sealed partial class PresenterPage : CardPage
     private static readonly (string Id, string Name)[] Actions =
         [("macro", "Run a macro"), ("stage", "Show a stage message"), ("clear", "Clear the stage message")];
     private readonly StackPanel cards = Group();
-    private string? drawn;
+    private (string Revision, bool CanTest, bool Held)? drawn;
     private int request;
 
     public PresenterPage(ControlSession session) : base(session, "ProPresenter cues",
@@ -30,8 +30,11 @@ public sealed partial class PresenterPage : CardPage
     {
         var asked = ++request;
         var settings = new PresenterCues(await Session.Kiosk.GetAsync("cues"));
-        if (asked != request || settings.Revision == drawn) return;
-        drawn = settings.Revision;
+        var timer = new TimerState(await Session.Kiosk.GetAsync("timer"));
+        var canTest = settings.CanTest(timer);
+        var key = (settings.Revision, canTest, timer.Held);
+        if (asked != request || key == drawn) return;
+        drawn = key;
         var name = Session.State.Services.FirstOrDefault(item => item.Id == settings.ServiceId)?.Name;
         var disconnect = Ui.Button("Disconnect", "ProPresenter", Session.Click(() => DisconnectAsync(settings)));
         disconnect.Visibility = Ui.Visible(settings.Address != null);
@@ -44,14 +47,17 @@ public sealed partial class PresenterPage : CardPage
             cards.Children.Add(Ui.Card("No service loaded", "Load a service on Timer to add cues."));
             return;
         }
-        foreach (var cue in settings.Rules) cards.Children.Add(CueCard(settings, cue));
+        if (!canTest && settings.Address != null && settings.Rules.Count > 0)
+            cards.Children.Add(Ui.Card("Send now is unavailable", timer.Held
+                ? "Release the emergency hold first." : "Check the loaded service and take control on Timer."));
+        foreach (var cue in settings.Rules) cards.Children.Add(CueCard(settings, cue, canTest));
         if (settings.Items.Count == 0)
             cards.Children.Add(Ui.Card("No item IDs", "Reload this plan from Planning Center to add cues."));
         else if (settings.Rules.Count < 50)
             cards.Children.Add(Action("New cue", "Choose a service item, time and action.", "Add…", () => EditAsync(settings, null)));
     }
 
-    private UIElement CueCard(PresenterCues settings, JsonObject cue)
+    private UIElement CueCard(PresenterCues settings, JsonObject cue, bool canTest)
     {
         var id = cue.Text("id")!;
         var title = settings.Items.FirstOrDefault(item => item.Text("id") == cue.Text("itemId")).Text("title")
@@ -65,7 +71,7 @@ public sealed partial class PresenterPage : CardPage
                 "\nThis runs the action even when cues are off.", "Send",
                 () => Session.Kiosk.PostAsync("cues/test", settings.Test(id)))) Session.Notify("Sent to ProPresenter.");
         }));
-        send.IsEnabled = settings.Address != null;
+        send.IsEnabled = canTest;
         return Ui.Card(title, description, send,
             Ui.Button("Edit", title, Session.Click(() => EditAsync(settings, cue))),
             Ui.Button("Remove", title, Session.Click(async () =>

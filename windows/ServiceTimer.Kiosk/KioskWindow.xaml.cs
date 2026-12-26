@@ -170,7 +170,7 @@ public sealed partial class KioskWindow : Window
         if (Menu.Visibility != Visibility.Visible) return;
         // New buttons only when something changed, or a click could hit one that is being replaced.
         var state = timer?.Timer;
-        var key = $"{failure},{host != null},{snapshot?.SetupRequired},{snapshot?.PcoConnected},{state?.Loaded},{state?.Held},{state?.Running},{state?.Rules(false).Next}";
+        var key = $"{failure},{host != null},{snapshot?.SetupRequired},{snapshot?.PcoConnected},{state?.Loaded},{state?.Held},{state?.Running},{state?.Rules(false).Next},{state?.Control?.Revision}";
         if (key == drawnMenu) return;
         drawnMenu = key;
         var focused = (FocusManager.GetFocusedElement(Root.XamlRoot) as FrameworkElement)?.Tag as string;
@@ -180,17 +180,17 @@ public sealed partial class KioskWindow : Window
             if (timer != null && state is { Loaded: true })
             {
                 var rules = state.Rules(false);
-                if (state.Held) Add("Release hold", "\uE72E", () => timer.SendAsync("releaseHold"), stay: true);
+                if (state.Held) Add("Release hold", "\uE72E", () => timer.SendAsync("releaseHold"), rules.Hold, stay: true);
                 else
                 {
-                    Add(state.Running ? "Pause" : "Start", state.Running ? "\uE769" : "\uE768", timer.ToggleAsync, stay: true);
+                    Add(state.Running ? "Pause" : "Start", state.Running ? "\uE769" : "\uE768", timer.ToggleAsync, rules.Play, stay: true);
                     Add("Next item", "\uE893", () => timer.MoveAsync(1), rules.Next, stay: true);
                     Add("Emergency hold", "\uE7BA", () => timer.SendAsync("hold"), stay: true);
                 }
                 MenuItems.Children.Add(new MenuFlyoutSeparator());
             }
             if (now.SetupRequired || !now.PcoConnected) Add("Sign in on this computer", "\uE77B", SetUpAsync);
-            else Add("Choose service", "\uE787", SetUpAsync, state?.Held != true);
+            else Add("Choose service", "\uE787", SetUpAsync, state?.Rules(false).Load == true);
             if (!now.SetupRequired) Add("Show phone QR", "\uED14", () => host.Local.PostAsync("pairing/showqr"));
             Add("All settings", "\uE713", () => { openSettings(); return Task.CompletedTask; });
         }

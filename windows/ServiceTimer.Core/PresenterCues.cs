@@ -51,6 +51,11 @@ public sealed class PresenterCues(JsonObject data)
 
     public JsonObject Test(string id) => new() { ["serviceId"] = ServiceId, ["revision"] = Revision, ["id"] = id };
 
+    // Settings and timer arrive separately. Only test against the same run,
+    // and only when the administrator could operate this timer.
+    public bool CanTest(TimerState timer) => Address != null && ServiceId != null && ServiceId == timer.ServiceId &&
+        timer.Automation?.Revision == Revision && timer.Rules(readOnly: false).Play;
+
     // Preserve unknown and unmatched cues, including their order. The kiosk
     // assigns the ID when adding a cue, and keeps it across subsequent edits.
     public JsonObject Change(string? id, JsonObject? replacement)

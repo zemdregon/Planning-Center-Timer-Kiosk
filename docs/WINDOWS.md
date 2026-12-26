@@ -59,6 +59,15 @@ On the timer page, **Space** starts and pauses and the **left** and **right**
 arrow keys change the item. These keys do nothing while you type. The button in
 the title bar keeps a small timer above other windows.
 
+On **Timer**, administrators can turn on **One controller at a time**. Choose
+**Take control** before loading a service or running the timer. Choose **Release
+control** to hand over. Administrators can also release another controller.
+The compact window shows who has control. Return to the full timer to change
+it. On the kiosk itself open **All settings › Timer** to take control before
+using the playback menu. **Send now** also needs control. Any operator can
+still start an emergency hold or turn cues off. See
+[Accounts](ACCOUNTS.md) for how control expires.
+
 When a kiosk supports [ProPresenter cues](CUES-PLAN.md), **Timer** shows the next
 timed cue and any recent failures or misses. Operators and administrators can
 turn cues on or off there, including during a hold. The compact timer also
