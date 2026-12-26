@@ -17,6 +17,13 @@ accounts. Administrators cannot remove themselves or change their own role.
 | Operator | Also run the timer, load services from Planning Center and show the pairing code |
 | Administrator | Everything, including accounts, displays, Planning Center and the kiosk's settings |
 
+Viewers read the loaded items from `GET /api/timer`. Their service list contains
+only the current service and is empty when idle. Checking Planning Center status,
+previewing plans and checking for changes require an operator or administrator.
+
+Only administrators can remove a saved service. Removing the loaded service
+ends its run and keeps its history. Release an emergency hold first.
+
 ## Kiosk passwords and sessions
 
 New passwords need at least eight characters and can use up to 72 bytes in UTF-8.

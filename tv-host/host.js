@@ -104,8 +104,13 @@ function createHost({ store, credentials, tokens, randomToken, challenge, equal,
   });
   api.post('/api/pairing/finish', pairing.finish);
   api.post('/api/pairing/showqr', (req, res) => { pairing.showQr(); res.json({ ok: true, ttl: 60000 }); });
-  api.get('/api/state', (req, res) => res.json({ services: config.services, adminConfigured: !!config.admin,
-    activeServiceId: timer.active() ? timer.activeId() : null, kiosk: { connected: connected() }, capabilities, ...device?.state() }));
+  api.get('/api/state', (req, res) => {
+    const activeServiceId = timer.activeId();
+    const viewer = req.actor.role === 'viewer';
+    const services = viewer ? config.services.filter(service => service.id === activeServiceId) : config.services;
+    res.json({ services, adminConfigured: !!config.admin, activeServiceId, kiosk: { connected: connected() },
+      capabilities, ...(!viewer && device?.state()) });
+  });
   api.get('/api/health', (req, res) => res.json({ ok: true, kiosk: { connected: connected() } }));
   api.get('/api/tv/status', (req, res) => res.json({ supported: true, connected: true, power: 'on' }));
   const device = linux?.mount(api, { config: () => config, save: changes => save({ ...config, ...changes }),
@@ -141,8 +146,7 @@ function createHost({ store, credentials, tokens, randomToken, challenge, equal,
       if (!publicRoutes.has(key) && !device?.network.allows(key, req)) {
         if (!req.actor) return response(401, { error: 'Sign in first.' });
         let allowed = false;
-        if (key === 'GET /api/pco/status') allowed = true;
-        else auth.requireRole(req, res, () => { allowed = true; });
+        auth.requireRole(req, res, () => { allowed = true; });
         if (!allowed) return result;
       }
       await route(req, res);
