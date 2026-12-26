@@ -32,7 +32,7 @@ or removes the current plan, choose **Load sample** on the TV to start again.
 2. Open the app on the TV. In Service Timer on the phone, choose **Scan kiosk QR**
    and scan the TV. Create the administrator. The first phone does not have to
    compare symbols, because the code already identifies the TV.
-3. Planning Center sign-in opens on the phone by itself. The TV keeps the
+3. Tap **Sign in to Planning Center** on the phone. The TV keeps the
    sign-in. The phone only passes on a one-time code. See
    [ACCOUNTS.md](ACCOUNTS.md).
 4. Choose a plan on the phone and load it.

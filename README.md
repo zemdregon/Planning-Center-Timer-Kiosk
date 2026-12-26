@@ -33,8 +33,8 @@ iPhones and Android phones control every kiosk. See
 1. Start the kiosk. A Linux kiosk without a network can
    [get its Wi-Fi from a phone](docs/SETUP.md#give-the-kiosk-a-network).
 2. Join the kiosk's network with a phone. In Service Timer, choose **Scan kiosk
-   QR**, scan the screen and create the administrator. Planning Center sign-in then
-   opens by itself. On Linux, Windows and macOS you can also do this on the
+   QR**, scan the screen and create the administrator. Then tap **Sign in to
+   Planning Center**. On Linux, Windows and macOS you can also do this on the
    kiosk itself.
 3. Choose **Choose service**, select an upcoming plan and load it. The first item
    starts paused.
@@ -103,7 +103,7 @@ signing in, pairing and connecting a TV.
 | Method | Path | Purpose |
 | --- | --- | --- |
 | `GET`, `POST` | `/api/auth/*` | Status, setup, login, logout. See [ACCOUNTS.md](docs/ACCOUNTS.md) |
-| `POST` | `/api/pairing/start`, `/finish`, `/showqr` | Symbols for pairing a phone. `showqr` shows the code again and needs a login |
+| `POST` | `/api/pairing/start`, `/reveal`, `/finish`, `/showqr` | Symbols for pairing a phone. `showqr` shows the code again and needs a login |
 | `GET`, `POST` | `/api/timer` | Current timer, and commands with a revision |
 | `POST` | `/api/timer/control` | [One controller at a time](docs/ACCOUNTS.md#one-controller-at-a-time) |
 | `GET` | `/api/timer/events`, `/history`, `/history/summary` | Who did what, and planned against actual times |

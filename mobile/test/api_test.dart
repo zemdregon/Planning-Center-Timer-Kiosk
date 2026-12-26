@@ -20,6 +20,16 @@ Future<HttpServer> bind(int id, void Function(HttpRequest) handle) async {
 }
 
 void main() {
+  test('the pairing seed matches the kiosk and each commitment is new', () {
+    expect(
+      pairingSeed('kiosk', 'phone'),
+      'BKutokGAi4PQZr4vIpQVLQSKSIIMgtkhxltBuBqORsc=',
+    );
+    final one = pairingCommitment(), two = pairingCommitment();
+    expect(base64Decode(one.nonce), hasLength(32));
+    expect(one.commit, matches(r'^[A-Za-z0-9_-]{43}$'));
+    expect(one.nonce, isNot(two.nonce));
+  });
   test('discovery sends no HTTP; requests pin exact leaf and reject changed identity before cookies are sent', () async {
     final requests = <String>[];
     final cookies = <String?>[];

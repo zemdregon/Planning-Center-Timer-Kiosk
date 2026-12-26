@@ -1,7 +1,14 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
 const { certificate, createKiosk, symbols } = require('./helpers/kiosk');
+
+const sha = text => crypto.createHash('sha256').update(text).digest();
+const commitment = () => {
+  const nonce = crypto.randomBytes(32).toString('base64');
+  return { nonce, commit: sha(nonce).toString('base64url') };
+};
 
 test('every platform derives the same symbols', () => {
   assert.equal(symbols(Buffer.from('certificate'), Buffer.alloc(32, 7)), '🦊 🎩 🍇 🍉 🍩');
@@ -30,7 +37,15 @@ test('only the kiosk screen shows the symbols, and matching, cancel and expiry c
   let clock = Date.now();
   const kiosk = createKiosk({ now: () => clock }).boot();
   const phone = kiosk.phone();
-  const start = () => phone('pairing/start', {});
+  let own;
+  const begin = () => phone('pairing/start', { commit: (own = commitment()).commit });
+  const reveal = (id, nonce = own.nonce) => phone('pairing/reveal', { id, nonce });
+  // Both steps, as a phone does them.
+  const start = async () => {
+    const result = await begin();
+    if (result.status === 200) assert.equal((await reveal(result.data.id)).status, 200);
+    return result;
+  };
   const finish = (id, confirm) => phone('pairing/finish', { id, confirm });
   assert.equal((await start()).status, 409, 'a new kiosk is set up with its code instead');
   await kiosk.local('auth/setup', { username: 'owner', password: 'synthetic-password' });
@@ -43,7 +58,7 @@ test('only the kiosk screen shows the symbols, and matching, cancel and expiry c
   const seen = (await start()).data;
   const shown = kiosk.display().symbols;
   assert.equal(new Set(shown.split(' ')).size, 5);
-  assert.equal(shown, symbols(certificate(), Buffer.from(seen.nonce, 'base64')));
+  assert.equal(shown, symbols(certificate(), sha(`${seen.nonce}.${own.nonce}`)));
   assert.equal((await finish('wrong', true)).status, 409);
   assert.equal((await finish(seen.id, true)).status, 200);
   assert.equal((await finish(seen.id, true)).status, 409);
@@ -69,7 +84,14 @@ test('the kiosk shows symbols to one phone at a time, at most five times in two 
   const kiosk = createKiosk({ now: () => clock }).boot();
   await kiosk.local('auth/setup', { username: 'owner', password: 'synthetic-password' });
   const phone = kiosk.phone(), other = kiosk.phone('192.0.2.11');
-  const start = client => client('pairing/start', {});
+  const start = async client => {
+    const { commit, nonce } = commitment();
+    const result = await client('pairing/start', { commit });
+    if (result.status === 200) {
+      assert.equal((await client('pairing/reveal', { id: result.data.id, nonce })).status, 200);
+    }
+    return result;
+  };
   for (let i = 0; i < 5; i++) {
     clock = i * 5000;
     const { status, data } = await start(phone);
@@ -88,4 +110,34 @@ test('the kiosk shows symbols to one phone at a time, at most five times in two 
   assert.equal(kiosk.display().symbolsTtl, 1);
   clock++;
   assert.equal((await start(phone)).status, 200);
+});
+
+test('the symbols exist only after the phone reveals the number it committed to', async () => {
+  let clock = Date.now();
+  const kiosk = createKiosk({ now: () => clock }).boot();
+  const phone = kiosk.phone();
+  await kiosk.local('auth/setup', { username: 'owner', password: 'synthetic-password' });
+  assert.equal((await phone('pairing/start', {})).status, 400, 'no commitment, no pairing');
+
+  const own = commitment();
+  const { data } = await phone('pairing/start', { commit: own.commit });
+  assert.equal(data.emojis, undefined);
+  assert.equal(kiosk.display().symbols, null);
+  assert.equal((await phone('pairing/finish', { id: data.id, confirm: true })).status, 409);
+
+  clock += 5000;
+  const second = commitment();
+  const next = (await phone('pairing/start', { commit: second.commit })).data;
+  assert.equal((await phone('pairing/reveal', { id: next.id, nonce: commitment().nonce })).status, 400, 'another number');
+  assert.equal(kiosk.display().symbols, null);
+  assert.equal((await phone('pairing/reveal', { id: next.id, nonce: second.nonce })).status, 409, 'one try only');
+
+  clock += 5000;
+  const third = commitment();
+  const last = (await phone('pairing/start', { commit: third.commit })).data;
+  assert.equal((await phone('pairing/reveal', { id: last.id, nonce: third.nonce })).status, 200);
+  const shown = kiosk.display().symbols;
+  assert.equal(shown, symbols(certificate(), sha(`${last.nonce}.${third.nonce}`)));
+  assert.equal((await phone('pairing/reveal', { id: last.id, nonce: third.nonce })).status, 409);
+  assert.equal(kiosk.display().symbols, shown);
 });

@@ -253,3 +253,22 @@ test('identity tokens must be for this app, this sign-in and still valid', () =>
   assert.equal(readIdentity(`x.${real}.y`, { clientId: CLIENT_ID, nonce, now }).name, 'Zoë 김');
   for (const bad of ['', 'a.b', 'a.!.c', 'a.e30.c']) assert.equal(readIdentity(bad, { clientId: CLIENT_ID, nonce, now }), null);
 });
+
+for (const name of ['tv', 'linux']) test(`${name}: sign-ins that Planning Center refuses count against the limit`, async () => {
+  const kiosk = hosts[name]();
+  const owner = kiosk.client();
+  assert.equal((await owner('auth/setup', { ...admin, setupToken: kiosk.token() })).status, 200);
+  const state = new URL((await owner('pco/oauth/start', {})).data.url).searchParams.get('state');
+  assert.equal((await owner('pco/oauth/finish', { code: 'synthetic-code', state })).status, 200);
+  const stranger = kiosk.client();
+  const statuses = [];
+  for (let i = 0; i < 7; i++) {
+    const call = stranger;
+    const started = await call('auth/planning-center/start', {}, '192.0.2.66');
+    if (started.status !== 200) { statuses.push(started.status); continue; }
+    const params = new URL(started.data.url).searchParams;
+    statuses.push((await call('auth/planning-center/finish', { code: 'refused-code', state: params.get('state') }, '192.0.2.66')).status);
+  }
+  assert.equal(statuses.at(-1), 429);
+  assert.equal(statuses.filter(status => status !== 429).length, 5);
+});
