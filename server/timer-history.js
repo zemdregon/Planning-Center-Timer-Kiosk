@@ -80,7 +80,7 @@ function report(run, state, now, reason = null) {
 
 function appendEvent(events, action, actor, now, state, detail = {}) {
   const event = { id: crypto.randomUUID(), action, at: now,
-    actor: { username: actor?.username || 'Local kiosk', role: actor?.role || 'admin' },
+    actor: { username: actor?.username || 'Local kiosk', role: actor?.role || 'admin', ...(actor?.local === true && { local: true }) },
     runId: state.run?.id || null, serviceId: state.id || null, itemIndex: state.index ?? null, ...detail };
   return [...(events || []), event].slice(-MAX_EVENTS);
 }
