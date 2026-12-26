@@ -39,6 +39,13 @@ trap 'fail "The installation stopped. See: journalctl -u service-timer-update@*"
 [[ $EUID == 0 ]] || fail "Run this with sudo."
 [[ "${KIOSK_SETUP:-auto}" =~ ^(auto|bluetooth|hotspot|off)$ ]] || fail "KIOSK_SETUP must be auto, bluetooth, hotspot or off."
 
+valid_port() {
+  [[ "$1" =~ ^[1-9][0-9]{0,4}$ ]] && (( $1 <= 65535 ))
+}
+if [[ -n "${KIOSK_PANEL_PORT:-}" ]] && ! valid_port "$KIOSK_PANEL_PORT"; then
+  fail "KIOSK_PANEL_PORT must be a number from 1 to 65535 without leading zeros."
+fi
+
 # --- What this computer is -----------------------------------------------------
 # shellcheck disable=SC1091
 . /etc/os-release
@@ -141,13 +148,15 @@ if [[ ! -f "$SETTINGS" ]]; then
   ports=8443
   extra="${KIOSK_PANEL_PORT:-$old_port}"
   # Phones and TVs that paired with an older kiosk remember its port.
-  if [[ "$extra" =~ ^[1-9][0-9]{0,4}$ && "$extra" != 8443 ]] && ((extra <= 65535)); then ports="8443,$extra"; fi
+  if valid_port "$extra" && [[ "$extra" != 8443 ]]; then ports="8443,$extra"; fi
   {
     echo "# Service Timer kiosk. Restart it to use a change: sudo systemctl restart service-timer-kiosk"
     echo "SERVICE_TIMER_PORTS=$ports"
     echo "SERVICE_TIMER_SETUP=${KIOSK_SETUP:-auto}"
     [[ "$REPO" == Paperboypaddy/Planning-Center-Timer-Kiosk ]] || echo "SERVICE_TIMER_UPDATE_REPO=$REPO"
   } > "$SETTINGS"
+elif [[ -n "${KIOSK_PANEL_PORT:-}" || -n "${KIOSK_SETUP:-}" ]]; then
+  echo "Keeping $SETTINGS. Edit SERVICE_TIMER_PORTS or SERVICE_TIMER_SETUP there to change an existing kiosk."
 fi
 # A phone can choose the network of a kiosk whose Wi-Fi NetworkManager runs.
 # Whatever else runs the network of this computer stays in charge.
@@ -166,7 +175,17 @@ if [[ "$staged" != 1 ]] && compgen -G "/sys/class/net/*/wireless" > /dev/null &&
 fi
 # Low ports need one privilege, and only then.
 drop=/etc/systemd/system/service-timer-kiosk.service.d
-if grep -Eq '^SERVICE_TIMER_PORTS=(.*,)?[0-9]{1,3}(,|$)' "$SETTINGS"; then
+# Match the last assignment, including a list with spaces between ports.
+if awk -F= '
+  /^[[:space:]]*SERVICE_TIMER_PORTS[[:space:]]*=/ {
+    low = 0
+    gsub(/["\047]/, "", $2)
+    n = split($2, ports, ",")
+    for (i = 1; i <= n; ++i)
+      if (ports[i] ~ /^[[:space:]]*[0-9]+[[:space:]]*$/ && ports[i]+0 > 0 && ports[i]+0 < 1024) low = 1
+  }
+  END { exit !low }
+' "$SETTINGS"; then
   install -d "$drop"
   printf '[Service]\nAmbientCapabilities=CAP_NET_BIND_SERVICE\n' > "$drop/ports.conf"
 else

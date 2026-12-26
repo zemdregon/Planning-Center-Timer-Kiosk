@@ -43,21 +43,30 @@ sudo apt install ./service-timer_*.deb
 
 | Option for `install.sh` | Effect |
 | --- | --- |
-| `KIOSK_PANEL_PORT=443` | Also answer on this port. The kiosk always answers on 8443. An update from an older kiosk keeps its port by itself |
+| `KIOSK_PANEL_PORT=443` | Request a second HTTPS port (1–65535, no leading zeros). Leave unset to keep a detected legacy port |
 | `KIOSK_SETUP=hotspot` | How a phone gives the kiosk its Wi-Fi: `auto`, `bluetooth`, `hotspot` or `off`. See [below](#give-the-kiosk-a-network) |
 | `KIOSK_VERSION=2026.8.5` | Install this release and not the newest |
 | `KIOSK_STAGE_IMAGE=1` | Prepare a disk image. See [below](#prepare-a-disk-image) |
 
 Put the option before `bash`, for example `sudo KIOSK_PANEL_PORT=443 bash install.sh`.
-The choices are kept in `/etc/default/service-timer`:
+The installer writes the port and network choices to `/etc/default/service-timer`
+only when it creates the file. On a later run it keeps the file, even if you
+pass different options. Edit the file to change those settings.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `SERVICE_TIMER_PORTS` | `8443` | Ports to answer on, up to four. Phones are told the first |
+| `SERVICE_TIMER_PORTS` | `8443` | Up to four comma-separated ports, for example `8443,443`. Keep 8443 first for phone setup |
 | `SERVICE_TIMER_SETUP` | `auto` | How a phone gives the kiosk its Wi-Fi: `auto` (Bluetooth, or else a hotspot), `bluetooth`, `hotspot` or `off` |
 | `KIOSK_PCO_API_KEY` | — | Only from an older setup. Used until someone signs in to Planning Center |
 
-To use a change, run `sudo systemctl restart service-timer-kiosk`.
+Restart with `sudo systemctl restart service-timer-kiosk` between services.
+If you add or remove the last port below 1024, rerun the installer with the
+same version to update the systemd permission for low ports. Keep port 3001
+free for signing in on this computer.
+
+Check the journal for **is ready on port**. The kiosk announces the first
+port it could open. If all are busy, it requests a free port from the OS.
+Use the address on the screen in that case.
 
 ## 2. Sign in
 
