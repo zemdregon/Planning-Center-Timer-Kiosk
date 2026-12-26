@@ -81,8 +81,11 @@ arrow keys change the item. These keys do nothing while you type. The button in
 the title bar keeps a small timer above other windows.
 
 The compact timer and the full page share one countdown. Late responses cannot
-replace a newer reading. If another operator changes the timer first, wait for
-the updated item to appear before trying your command again.
+replace a newer reading.
+
+If another operator changes the timer during a confirmation, the kiosk can
+refuse the pending replacement, removal or hold release. Review the current
+timer before trying again. **Clear** also checks the timer shown in Services.
 
 On **Timer**, administrators can turn on **One controller at a time**. Choose
 **Take control** before loading a service or running the timer. Choose **Release

@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -20,7 +19,7 @@ public sealed partial class ServicesPage : CardPage
         Body.Children.Add(Section(Strings.Screens));
         Body.Children.Add(Action(Strings.ClearScreens, Strings.UnloadService, Strings.Clear, async () =>
         {
-            await session.Kiosk.PostAsync("deselect");
+            await session.Kiosk.PostAsync("deselect", session.State.ServiceCommand());
             await session.RefreshStateAsync();
         }));
     }
@@ -35,8 +34,9 @@ public sealed partial class ServicesPage : CardPage
 
     private async Task RemoveAsync(SavedService service)
     {
+        var command = Session.State.ServiceCommand(service);
         if (await Dialogs.ConfirmAsync(this, Strings.RemoveService, Strings.ServiceKept(service.Name), Strings.Remove,
-            () => Session.Kiosk.PostAsync("services/remove", new JsonObject { ["id"] = service.Id }))) await Session.RefreshStateAsync();
+            () => Session.Kiosk.PostAsync("services/remove", command))) await Session.RefreshStateAsync();
     }
 
     private async Task BrowseAsync()

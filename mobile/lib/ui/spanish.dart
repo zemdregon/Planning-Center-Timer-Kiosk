@@ -730,4 +730,110 @@ const _spanish = <String, String>{
   '1 second left': 'Queda 1 segundo',
   '1 kiosk online': '1 quiosco en línea',
   '{count} kiosks online': '{count} quioscos en línea',
+  'Scan the code on the kiosk screen.':
+      'Escanea el código de la pantalla del quiosco.',
+  'Set up this kiosk?': '¿Configurar este quiosco?',
+  'One controller at a time': 'Un controlador a la vez',
+  'Operators must take control before running the timer.':
+      'Los operadores deben tomar el control antes de usar el temporizador.',
+  'Control available': 'Control disponible',
+  'In control': 'Al mando',
+  'You have control': 'Tienes el control',
+  'Take control': 'Tomar el control',
+  'Release control': 'Ceder el control',
+  'Release another controller?': '¿Quitar el control a otro dispositivo?',
+  'Automatic cues': 'Señales automáticas',
+  'Cues on': 'Señales activadas',
+  'Cues off': 'Señales desactivadas',
+  'No cues configured': 'No hay señales configuradas',
+  'ProPresenter cues': 'Señales de ProPresenter',
+  'ProPresenter connection': 'Conexión a ProPresenter',
+  'Set up connection': 'Configurar conexión',
+  'Remove connection': 'Eliminar conexión',
+  'Use the address and port in ProPresenter network settings. Cues travel unencrypted on the local network.':
+      'Usa la dirección y el puerto de los ajustes de red de ProPresenter. Las señales se envían sin cifrar por la red local.',
+  'Private IPv4 address': 'Dirección IPv4 privada',
+  'Port': 'Puerto',
+  'Enter a private IPv4 address and port 1–65535.':
+      'Escribe una dirección IPv4 privada y un puerto entre 1 y 65535.',
+  'Add cue': 'Añadir señal',
+  'Edit cue': 'Editar señal',
+  'Remove cue': 'Eliminar señal',
+  'Remove cue?': '¿Eliminar esta señal?',
+  'No saved cues.': 'No hay señales guardadas.',
+  'Unmatched item': 'Elemento sin correspondencia',
+  'Service item': 'Elemento del servicio',
+  'When': 'Cuándo',
+  'Item starts': 'Inicio del elemento',
+  'Time remaining': 'Tiempo restante',
+  'Seconds left': 'Segundos restantes',
+  'Item goes overtime': 'Se supera el tiempo del elemento',
+  'Hold starts': 'Inicio de la pausa de emergencia',
+  'Hold ends': 'Fin de la pausa de emergencia',
+  'Action': 'Acción',
+  'Run macro': 'Ejecutar una macro',
+  'Macro ID': 'ID de macro',
+  'Start timer': 'Iniciar temporizador',
+  'Stop timer': 'Detener temporizador',
+  'Timer ID': 'ID de temporizador',
+  'Show stage message': 'Mostrar un mensaje en el escenario',
+  'Stage message': 'Mensaje para el escenario',
+  'Clear stage message': 'Borrar el mensaje del escenario',
+  'Choose a service item.': 'Elige un elemento del servicio.',
+  'Enter 1–86400 seconds.': 'Introduce entre 1 y 86400 segundos.',
+  'Enter 1–180 characters.': 'Introduce entre 1 y 180 caracteres.',
+  'Use 1–80 letters, numbers, hyphens or underscores.':
+      'Usa entre 1 y 80 letras, números, guiones o guiones bajos.',
+  'Saving changes turns off automatic cues.':
+      'Al guardar los cambios se desactivan las señales automáticas.',
+  'Refresh and try again.': 'Actualiza y vuelve a intentarlo.',
+  'Cues changed. Refresh to see the latest settings.':
+      'Las señales cambiaron. Actualiza para ver los ajustes actuales.',
+  'Send now': 'Enviar ahora',
+  'Send to ProPresenter now?': '¿Enviar a ProPresenter ahora?',
+  'This runs the cue once, even when automatic cues are off.':
+      'La señal se ejecutará una vez, aunque las señales automáticas estén desactivadas.',
+  'Test cue sent.': 'Se envió la señal de prueba.',
+  'Recent cues': 'Señales recientes',
+  'Next cue': 'Siguiente señal',
+  'Sent': 'Enviada',
+  'Missed': 'Omitida',
+  'Failed': 'Fallida',
+  'Check the cue timing, macro or timer ID, or stage message.':
+      'Comprueba el momento de la señal, el identificador de la macro o del temporizador, o el mensaje para el escenario.',
+  'Choose a timer control action.':
+      'Elige una acción de control del temporizador.',
+  'Choose on or off.': 'Elige activar o desactivar.',
+  'Could not send the cue to ProPresenter.':
+      'No se pudo enviar la señal a ProPresenter.',
+  'Cues or service changed. Refresh and try again.':
+      'Las señales o el servicio cambiaron. Actualiza y vuelve a intentarlo.',
+  'Only an administrator can do that.':
+      'Solo un administrador puede hacer eso.',
+  'Planning Center connection changed. Choose the service again.':
+      'Cambió la conexión con Planning Center. Vuelve a elegir el servicio.',
+  'Planning Center returned an incomplete list. Try again.':
+      'Planning Center devolvió una lista incompleta. Vuelve a intentarlo.',
+  'Planning Center took too long to answer. Try again.':
+      'Planning Center tardó demasiado en responder. Vuelve a intentarlo.',
+  'Save a connection and a matching cue first.':
+      'Primero guarda una conexión y una señal correspondiente.',
+  'Save the connection and cue first.':
+      'Primero guarda la conexión y la señal.',
+  'Send the settings as a JSON object.':
+      'Envía los ajustes como un objeto JSON.',
+  'Take control of the timer before making this change.':
+      'Toma el control del temporizador antes de hacer este cambio.',
+  'The available version changed. Check for updates again.':
+      'Cambió la versión disponible. Vuelve a buscar actualizaciones.',
+  'Timer control changed. Refresh and try again.':
+      'Cambió el control del temporizador. Actualiza y vuelve a intentarlo.',
+  'Unable to read the full Planning Center list':
+      'No se pudo leer la lista completa de Planning Center.',
+  'Unable to read the next Planning Center page':
+      'No se pudo leer la siguiente página de Planning Center.',
+  'Use true or false for TV auto-on and beta updates.':
+      'Usa true o false para el encendido automático del televisor y las actualizaciones beta.',
+  'Use up to 50 cues for items on this service.':
+      'Usa hasta 50 señales para los elementos de este servicio.',
 };

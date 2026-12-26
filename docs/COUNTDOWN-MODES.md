@@ -31,6 +31,16 @@ the display frozen. The estimated finish uses the deadline you would get
 by resuming now. A pause before the deadline therefore does not add delay
 to the estimate. Time past the deadline counts as overtime.
 
+If you join automatic playback partway through an item and then switch
+to **Full item length**, only time actually played on that item comes
+off its length. This includes any time you spent playing the same item
+manually immediately before joining. Pauses and holds do not count.
+
+When you advance manually from a running service to a post-service item,
+the finish time stays at that transition. Walkout music can continue
+without changing how early or late you finished. Returning to the service
+order before the walkout restores the running estimate.
+
 ## Undo and the next service
 
 Undo restores the last playback or display change, including after a restart.

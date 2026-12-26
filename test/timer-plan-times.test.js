@@ -36,7 +36,8 @@ function rehearsal(now, { serviceSeconds = 600, excluded = [] } = {}) {
   }
   const load = () => command('load', { id: 'service' });
   const history = async () => (await kiosk.local('timer/history')).data;
-  return { load, read, command, history, display: () => kiosk.display().view, restart() { kiosk = fixture.boot(); } };
+  return { load, read, command, history, display: () => kiosk.display().view, restart() { kiosk = fixture.boot(); },
+    keepOnlyExit() { data.splice(0, 2); } };
 }
 
 test('choose a service in pre-roll over a nearer finished service across the repeated hour', async () => {
@@ -137,4 +138,113 @@ test('history uses the actual manual order until a specific service time filters
   await f.command('undo');
   await f.command('schedule', { timeId: 'early' });
   assert.equal((await f.history()).active.plannedSeconds, 4200);
+});
+
+test('late automatic playback spends only the time actually played before switching to Full item length', async () => {
+  let now = anchor + 120_000;
+  const f = rehearsal(() => now, { excluded: [[0, 'late']] });
+  await f.load();
+  await f.command('jump', { index: 1 });
+  await f.command('start');
+  now += 20_000;
+  await f.command('pause');
+  now += 30_000;
+  const joined = await f.command('schedule', { timeId: 'late' });
+  assert.equal(joined.index, 0);
+  assert.equal(joined.deadline, anchor + 600_000);
+  now += 5_000;
+  await f.command('cue', { text: 'Stand by' });
+  f.restart();
+  now += 10_000;
+  const full = await f.command('timingMode', { mode: 'duration' });
+  assert.equal(full.deadline - now, 565_000);
+  assert.equal((await f.history()).active.actualMs, 35_000);
+});
+
+test('an emergency hold after joining late excludes time before joining and while held', async () => {
+  let now = anchor + 100_000;
+  const f = rehearsal(() => now);
+  await f.load();
+  await f.command('schedule', { timeId: 'late' });
+  now += 7_000;
+  await f.command('hold');
+  now += 120_000;
+  await f.command('releaseHold');
+  const full = await f.command('timingMode', { mode: 'duration' });
+  assert.equal(full.remaining, 593_000);
+  assert.equal(full.deadline, null);
+});
+
+test('an automatic transition starts a new item elapsed clock after a late join', async () => {
+  let now = anchor - 5_000;
+  const f = rehearsal(() => now);
+  await f.load();
+  await f.command('schedule', { timeId: 'late' });
+  now += 15_000;
+  await f.command('pause');
+  const full = await f.command('timingMode', { mode: 'duration' });
+  assert.equal(full.index, 1);
+  assert.equal(full.remaining, 590_000);
+});
+
+test('manual service finish stays at the actual transition to walkout music, even through overtime and restart', async () => {
+  let now = anchor;
+  const f = rehearsal(() => now);
+  await f.load();
+  await f.command('jump', { index: 1 });
+  await f.command('start');
+  now += 580_000;
+  const early = await f.command('jump', { index: 2 });
+  assert.equal(early.variance.varianceMs, -20_000);
+  now += 40_000;
+  const back = await f.command('jump', { index: 1 });
+  assert.equal(back.variance.predictedFinishAt, now + 600_000);
+  const restored = await f.command('undo');
+  assert.equal(restored.variance.predictedFinishAt, anchor + 580_000);
+  await f.command('jump', { index: 1 });
+  await f.command('jump', { index: 2 });
+  now += 1300_000;
+  f.restart();
+  const late = await f.read();
+  assert.ok(late.deadline < now);
+  assert.equal(late.variance.varianceMs, 20_000);
+  assert.equal(late.variance.predictedFinishAt, anchor + 620_000);
+});
+
+test('previewing walkout music before pressing Start does not end a service', async () => {
+  let now = anchor;
+  const f = rehearsal(() => now);
+  await f.load();
+  await f.command('jump', { index: 2 });
+  now += 700_000;
+  await f.command('start');
+  now += 30_000;
+  assert.equal((await f.command('pause')).variance.varianceMs, 100_000);
+});
+
+test('manual takeover during walkout music keeps the service boundary that already passed', async () => {
+  let now = anchor;
+  const f = rehearsal(() => now);
+  await f.load();
+  await f.command('schedule', { timeId: 'late' });
+  now += 1200_000;
+  const held = await f.command('hold');
+  assert.equal(held.variance.predictedFinishAt, anchor + 600_000);
+  assert.equal(held.variance.estimated, false);
+  now += 15_000;
+  assert.equal((await f.command('releaseHold')).variance.varianceMs, 0);
+});
+
+test('a replacement opening with a post-service item cannot inherit the previous service finish', async () => {
+  let now = anchor;
+  const f = rehearsal(() => now);
+  await f.load();
+  await f.command('schedule', { timeId: 'late' });
+  now += 750_000;
+  f.keepOnlyExit();
+  const preview = await f.load();
+  assert.equal(preview.items[0].title, 'Exit');
+  assert.equal(preview.variance.estimated, true);
+  now += 5_000;
+  assert.equal((await f.command('start')).variance.predictedFinishAt, now);
 });

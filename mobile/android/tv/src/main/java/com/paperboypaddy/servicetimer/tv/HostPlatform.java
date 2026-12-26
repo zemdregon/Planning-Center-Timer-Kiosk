@@ -96,7 +96,7 @@ final class HostPlatform {
         return generator.generateKey();
     }
     private String read(String name) throws Exception {
-        AtomicFile f = file(name); if (!f.getBaseFile().exists()) return null;
+        AtomicFile f = file(name); if (!HostFiles.exists(f.getBaseFile())) return null;
         byte[] data = f.readFully();
         if (name.equals("host.oauth") || name.equals("host.config")) {
             if (data.length < 28) throw new IOException();
@@ -149,7 +149,7 @@ final class HostPlatform {
                 case "read": { String data = read(a.getString("name")); if(data!=null) value = new JSONObject(data); break; }
                 case "save": write(a.getString("name"), a.getJSONObject("value").toString()); break;
                 case "remove": file(a.getString("name")).delete(); break;
-                case "exists": value = file(a.getString("name")).getBaseFile().exists(); break;
+                case "exists": value = HostFiles.exists(file(a.getString("name")).getBaseFile()); break;
                 case "readText": value = read(a.getString("name")); break;
                 case "writeText": write(a.getString("name"), a.getString("text")); break;
                 case "rename": { String from = a.getString("from"), to = a.getString("to"); write(to, read(from)); file(from).delete(); break; }

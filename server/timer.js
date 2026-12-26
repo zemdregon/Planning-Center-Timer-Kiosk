@@ -61,7 +61,12 @@ function plannedDeadline(state, index = state.index) {
 }
 
 function elapsedItem(state, now) {
-  if (state.schedule) return state.index >= 0 ? Math.max(0, now - state.starts[state.index]) : 0;
+  if (state.schedule) {
+    if (state.index < 0) return 0;
+    // Only the item we joined can have started before we were following.
+    // Later transitions run from the published starts, even with no polls.
+    if (state.index !== state.joinedIndex) return Math.max(0, now - state.starts[state.index]);
+  }
   if (Number.isFinite(state.itemElapsedMs)) {
     return state.itemElapsedMs + (state.itemRunStartedAt == null ? 0 : Math.max(0, now - state.itemRunStartedAt));
   }
@@ -216,10 +221,10 @@ function variance(state, now, view = scheduled(state, now), estimate = forecast(
   // Once automatic playback reaches walk-out music the service has already
   // finished on the scheduled boundary, even if the music itself runs over.
   const predictedFinishAt = view.items?.[view.index]?.post
-    ? (view.schedule ? expectedFinishAt : Math.max(expectedFinishAt, now))
+    ? (view.schedule ? expectedFinishAt : view.serviceEndedAt ?? Math.max(expectedFinishAt, now))
     : now + Math.max(0, remaining || 0) + future;
   return { timeId, expectedStartAt, expectedFinishAt, predictedFinishAt,
-    varianceMs: predictedFinishAt - expectedFinishAt, estimated: !view.schedule, paused: view.deadline == null };
+    varianceMs: predictedFinishAt - expectedFinishAt, estimated: !view.schedule && view.serviceEndedAt == null, paused: view.deadline == null };
 }
 
 function timerFields(state) {
@@ -336,6 +341,16 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
     return run ? [...(state.history || []), run].slice(-journal.MAX_RUNS) : state.history || [];
   }
   function commit(next, action, actor, now, detail = {}) {
+    // Entering walkout music records the manual finish. Previewing it before
+    // Start doesn't count, and Undo brings back the original finish, if any.
+    if (next.schedule || !next.items?.[next.index]?.post) {
+      delete next.serviceEndedAt;
+    } else if (action !== 'undo' && action !== 'load' && next.serviceEndedAt == null &&
+               (next.deadline != null || next.run?.startedAt != null || state.schedule)) {
+      const prior = scheduled(state, now);
+      next.serviceEndedAt = prior.schedule && prior.starts && prior.items[prior.index]?.post
+        ? prior.starts[prior.items.findIndex(item => item.post)] : now;
+    }
     // Automatic playback advances between commands without rewriting state.index.
     next.events = journal.appendEvent(state.events, action, actor, now, scheduled(next, now), detail);
     const batch = cues?.reserve(next, action, now);
@@ -361,7 +376,7 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
     const now = sampleTime();
     const view = currentView(now);
     if (!estimate || estimate.index !== view.index) estimate = forecast(state, view);
-    const { order, itemSlots, ...visible } = timerFields(view);
+    const { order, itemSlots, joinedIndex, serviceEndedAt, ...visible } = timerFields(view);
     const lastAction = state.events?.at(-1) || null;
     res.set('Cache-Control', 'no-store').json({ ...visible, timingMode: view.timingMode || 'duration', revision: state.revision, canSchedule: !!order,
       now, connected: connected(), account: actor ? { username: actor.username, role: actor.role } : undefined,
@@ -482,6 +497,15 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
           }
           const change = transition(view, body, now);
           if (!change) return res.status(400).json({ error: 'Invalid command or start time.' });
+          if (body.action === 'schedule') {
+            const joining = scheduled({ ...view, ...change }, now);
+            // Exclusions can change the on-screen index without changing
+            // which original row is playing. Carry only that row's elapsed time.
+            const current = view.itemSlots?.[view.index] ?? view.index;
+            change.joinedIndex = joining.index;
+            change.itemElapsedMs = joining.itemSlots?.[joining.index] === current ? elapsedItem(view, now) : 0;
+            change.itemRunStartedAt = now;
+          }
           const base = body.action === 'settings' || body.action === 'schedule' ? state : { ...view, schedule: null, starts: view.timingMode === 'schedule' ? view.starts : null };
           const next = { ...base, ...change, run };
           next.undo = state.hold ? null : undoPoint(state, next, body.action, now);

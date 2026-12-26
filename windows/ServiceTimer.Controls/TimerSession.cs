@@ -28,9 +28,9 @@ public sealed class TimerSession(IKioskConnection kiosk)
     /// Sends one command at a time. It carries the revision on screen, so the
     /// kiosk refuses it when somebody else was faster.
     /// </summary>
-    public async Task SendAsync(string action, JsonObject? arguments = null)
+    public async Task SendAsync(string action, JsonObject? arguments = null, TimerState? confirmed = null)
     {
-        if (playback != null || Timer is not { } timer) return;
+        if (playback != null || (confirmed ?? Timer) is not { } timer) return;
         var pending = playback = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         applied = ++requested;
         try { Apply(new TimerState(await kiosk.PostAsync("timer", timer.Command(action, arguments)))); }

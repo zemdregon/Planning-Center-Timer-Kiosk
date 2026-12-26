@@ -131,6 +131,11 @@ have their own checks. Linux also supports [nearby network setup](docs/NETWORK-S
 | `GET` | `/api/tv-display/snapshot` | Read the display with the TV credential |
 | `GET` | `/api/tv/status` | TV power, where the kiosk can read it |
 
+When clearing the screen or removing a saved service, send the `timerRevision`
+from `GET /api/state` as `revision` in the request body. If the timer has
+changed, the kiosk returns HTTP 409. Refresh and confirm the action again.
+Older clients can still omit the field.
+
 On kiosks with `capabilities.cues`, see the [ProPresenter API](docs/CUES-PLAN.md#remote-api).
 
 Only on Linux:

@@ -86,7 +86,14 @@ function createHost({ store, credentials, tokens, randomToken, challenge, equal,
   if (timer.cueTick) capabilities.cues = 1;
   mountAuth(api, host);
   mountOperators(api, host);
-  mountServices(api, { ...host, unload: (service, actor) => timer.activeId() !== service.id || timer.close(actor, 'deleted') });
+  // Older clients omit the revision. New confirmations carry the version
+  // the operator was looking at, even across a slow import or a restart.
+  function staleTimer(req, res) {
+    if (req.body?.revision === undefined || req.body.revision === timer.revision()) return false;
+    res.status(409).json({ error: 'The timer changed. Refresh and retry.' });
+    return true;
+  }
+  mountServices(api, { ...host, staleTimer, unload: (service, actor) => timer.activeId() !== service.id || timer.close(actor, 'deleted') });
   let addresses = [], displays;
   // Without its own screen, a Linux kiosk counts the TVs that follow it.
   function connected() { return !linux?.headless || displays.connected(); }
@@ -125,7 +132,7 @@ function createHost({ store, credentials, tokens, randomToken, challenge, equal,
     const activeServiceId = timer.activeId();
     const viewer = req.actor.role === 'viewer';
     const services = viewer ? config.services.filter(service => service.id === activeServiceId) : config.services;
-    res.json({ services: services.map(({ cues, ...service }) => service), adminConfigured: !!config.admin, activeServiceId, kiosk: { connected: connected() },
+    res.json({ services: services.map(({ cues, ...service }) => service), adminConfigured: !!config.admin, activeServiceId, timerRevision: timer.revision(), kiosk: { connected: connected() },
       capabilities, ...(!viewer && device?.state()) });
   });
   api.get('/api/health', (req, res) => res.json({ ok: true, kiosk: { connected: connected() } }));
@@ -133,7 +140,7 @@ function createHost({ store, credentials, tokens, randomToken, challenge, equal,
   const device = linux?.mount(api, { config: () => config, save: changes => save({ ...config, ...changes }),
     credential: host.credential, connected, claimed: () => !!config.admin });
   api.post('/api/deselect', (req, res) => {
-    if (req.body?.revision && req.body.revision !== timer.revision()) return res.status(409).json({ error: 'The timer changed. Refresh and retry.' });
+    if (staleTimer(req, res)) return;
     if (!timer.close(req.actor)) return res.status(409).json({ error: 'Release emergency hold first.', code: 'held' });
     res.json({ ok: true });
   });

@@ -48,6 +48,9 @@ history and accounts work as on every other kiosk.
 - On Android TV a slow import can keep the kiosk busy. A command still waiting
   to start after five seconds is dropped. A command already in progress may
   finish after the phone times out, so refresh before trying again.
+- If an Android TV loses power during a save, reopen the app. It also checks
+  for the backup Android 8–10 leave during a write, so Android can restore the
+  previous settings, sign-in or timer.
 
 ## Follow another kiosk
 
