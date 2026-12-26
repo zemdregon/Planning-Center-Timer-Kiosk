@@ -18,7 +18,7 @@ public sealed record CueStatus(string Revision, bool Configured, bool Enabled, s
         }
         var next = data.Child("next") is { } upcoming ? Describe(upcoming) : "";
         var problems = data.List("recent").Where(entry => entry.Text("status") is "failed" or "missed")
-            .Select(entry => (entry.Text("status") == "failed" ? "Failed · " : "Missed · ") + Describe(entry));
+            .Select(entry => (entry.Text("status") == "failed" ? Strings.FailedCue : Strings.MissedCue) + " · " + Describe(entry));
         return new(revision, data.Flag("configured"), data.Flag("enabled"), next, string.Join("\n", problems));
     }
 
@@ -28,7 +28,7 @@ public sealed record CueStatus(string Revision, bool Configured, bool Enabled, s
 /// <summary>Edits use the revision and service shown when the form opened.</summary>
 public sealed class PresenterCues(JsonObject data)
 {
-    public string Revision { get; } = data.Text("revision") ?? throw new KioskException(502, "The kiosk did not return cue settings.");
+    public string Revision { get; } = data.Text("revision") ?? throw new KioskException(502, Strings.MissingCueSettings);
     public string? ServiceId { get; } = data.Text("serviceId");
     public string? Address { get; } = data.Child("connection").Text("address");
     public int Port { get; } = (int)(data.Child("connection").Number("port") ?? 0);
@@ -37,12 +37,12 @@ public sealed class PresenterCues(JsonObject data)
 
     public static string ActionLabel(JsonObject? cue) => cue.Text("action") switch
     {
-        "macro" => "Macro " + cue.Text("value"),
-        "timerStart" => "Start timer " + cue.Text("value"),
-        "timerStop" => "Stop timer " + cue.Text("value"),
-        "stage" => "Stage message · " + cue.Text("value"),
-        "clear" => "Clear stage message",
-        _ => "Unknown action",
+        "macro" => Strings.MacroName(cue.Text("value")),
+        "timerStart" => Strings.StartTimer(cue.Text("value")),
+        "timerStop" => Strings.StopTimer(cue.Text("value")),
+        "stage" => Strings.StageMessage + " · " + cue.Text("value"),
+        "clear" => Strings.ClearStage,
+        _ => Strings.UnknownAction,
     };
 
     public static bool ValidId(string id) => id.Length is >= 1 and <= 80 &&

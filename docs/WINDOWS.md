@@ -10,8 +10,9 @@ Both need Windows 10 version 2004 or later, or Windows 11. They bring their own
 .NET and Windows App SDK files, so nothing else has to be installed.
 
 The kiosk, remote and browser sign-in page use Spanish when the Windows
-display language is Spanish, and English otherwise. Dates and times use
-Windows regional formats. Restart the app after changing the display language.
+display language is Spanish, and English otherwise. Controller names, cue
+messages and ProPresenter IDs stay as entered. Dates and times use Windows
+regional formats. Restart the app after changing the display language.
 Both apps share `windows/ServiceTimer.Core/Strings.cs` and `Strings.es.json`.
 Run `node --test test/windows-localization.test.js` from the repository root
 to check labels, accessibility text and formatting arguments.

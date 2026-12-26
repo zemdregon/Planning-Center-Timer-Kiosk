@@ -17,7 +17,7 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <Button x:Name="CuesOffButton" Content="Turn cues off" AutomationProperties.Name="Turn ProPresenter cues off" Visibility="Collapsed" />
+            <Button x:Name="CuesOffButton" Content="{x:Bind core:Strings.TurnCuesOff}" AutomationProperties.Name="{x:Bind core:Strings.TurnPresenterOff}" Visibility="Collapsed" />
             <TextBlock x:Name="TitleText" Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
             <Button x:Name="FullButton" Grid.Column="2" AutomationProperties.Name="{x:Bind core:Strings.FullWindow}" ToolTipService.ToolTip="{x:Bind core:Strings.FullWindow}">
                 <FontIcon FontSize="14" Glyph="&#xE740;" />

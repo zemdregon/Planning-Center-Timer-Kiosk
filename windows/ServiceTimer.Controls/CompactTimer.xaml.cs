@@ -60,7 +60,7 @@ public sealed partial class CompactTimer : UserControl
         CuesOffButton.IsEnabled = !live.SwitchingCues;
         ControlText.Visibility = Ui.Visible(timer.Control?.Enabled == true);
         ControlText.Text = timer.Control?.Status ?? "";
-        var phase = failed ? Strings.Reconnecting : cueError && !timer.Held ? "Check cues" : timer.PhaseFor(left);
+        var phase = failed ? Strings.Reconnecting : cueError && !timer.Held ? Strings.CheckCues : timer.PhaseFor(left);
         TitleText.Text = !timer.Loaded ? Strings.NoService : phase == "" ? timer.Title : phase + " · " + timer.Title;
         ClockText.Text = timer.Loaded ? TimeText.Clock(left) : "--:--";
         ClockText.Style = Ui.ClockStyle(timer.ToneFor(left));

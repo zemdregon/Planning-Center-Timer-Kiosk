@@ -70,10 +70,10 @@ public sealed partial class TimerPage : UserControl, IControlPage
         ControlCard.Description = control.Status;
         var action = control.Handoff(session.ReadOnly, session.IsAdministrator);
         HandoffButton.Visibility = Ui.Visible(action != null);
-        HandoffButton.Content = action == "take" ? "Take control" : "Release control";
+        HandoffButton.Content = action == "take" ? Strings.TakeControl : Strings.ReleaseControl;
         ControlModeButton.Visibility = Ui.Visible(session.IsAdministrator);
-        ControlModeButton.Content = control.Enabled ? "Turn off" : "Turn on";
-        AutomationProperties.SetName(ControlModeButton, ControlModeButton.Content + " one controller at a time");
+        ControlModeButton.Content = control.Enabled ? Strings.TurnOff : Strings.TurnOn;
+        AutomationProperties.SetName(ControlModeButton, ControlModeButton.Content + " · " + Strings.OneController);
         HandoffButton.IsEnabled = ControlModeButton.IsEnabled = !changingControl;
     }
 
@@ -84,8 +84,8 @@ public sealed partial class TimerPage : UserControl, IControlPage
         var action = changeMode ? (control.Enabled ? "disable" : "enable")
             : control.Handoff(session.ReadOnly, session.IsAdministrator);
         if (action == null) return;
-        if (action == "release" && !control.Mine && !await Dialogs.ConfirmAsync(this, "Release control?",
-            control.Status + ". Another operator can take over after you release control.", "Release")) return;
+        if (action == "release" && !control.Mine && !await Dialogs.ConfirmAsync(this, Strings.ReleaseControlConfirm,
+            Strings.ReleaseControlHelp(control.Status), Strings.Release)) return;
         changingControl = true;
         DrawControl(control);
         try
@@ -132,11 +132,11 @@ public sealed partial class TimerPage : UserControl, IControlPage
         CueProblems.IsOpen = cues?.Problems.Length > 0;
         if (cues == null) return;
         CueProblems.Message = cues.Problems;
-        AutomationCard.Description = !cues.Configured ? "No connection or matching cue for this service."
-            : !cues.Enabled ? "Off" : cues.Next == "" ? "On" : "On · Next · " + cues.Next;
+        AutomationCard.Description = !cues.Configured ? Strings.NoMatchingCue
+            : !cues.Enabled ? Strings.Off : cues.Next == "" ? Strings.On : $"{Strings.On} · {Strings.Next} · {cues.Next}";
         AutomationButton.Visibility = Ui.Visible(!session.ReadOnly);
         AutomationButton.IsEnabled = !live.SwitchingCues && timer.Rules(session.ReadOnly).SwitchCues;
-        AutomationButton.Content = cues.Enabled ? "Turn cues off" : "Turn cues on";
+        AutomationButton.Content = cues.Enabled ? Strings.TurnCuesOff : Strings.TurnCuesOn;
     }
 
     private void OnEnter(KeyRoutedEventArgs args, Func<Task> action)

@@ -16,6 +16,7 @@ public class PresenterCueTests
     [Fact]
     public void Timer_shows_predictions_and_failures_and_uses_the_cue_revision()
     {
+        using var locale = new TestLanguage("en-US");
         var data = Snapshot();
         var status = new TimerState(data).Automation!;
         Assert.Contains("Welcome · Macro Intro", status.Next);
@@ -29,8 +30,30 @@ public class PresenterCueTests
     }
 
     [Fact]
+    public void Spanish_handoffs_and_cues_preserve_names_ids_and_wire_values()
+    {
+        using var locale = new TestLanguage("es-MX");
+        var data = Snapshot();
+        data["control"] = Json.ParseObject("""{"revision":"c","enabled":true,"holder":"Start {0}","mine":false}""");
+        data["variance"] = Json.ParseObject("""{"varianceMs":0,"predictedFinishAt":120000}""");
+        var timer = new TimerState(data);
+        Assert.StartsWith("En horario", timer.VarianceText(0));
+        Assert.Equal("Start {0} tiene el control", timer.Control!.Status);
+        Assert.Equal("release", timer.Control.Handoff(readOnly: false, admin: true));
+        var status = timer.Automation!;
+        Assert.Contains("Welcome · Macro de ProPresenter Intro", status.Next);
+        Assert.Contains("Error al enviar · Mensaje para el escenario · Wrap up", status.Problems);
+        Assert.Contains("Señal omitida · Borrar mensaje del escenario", status.Problems);
+        Assert.Equal("run:settings", status.Toggle().Text("revision"));
+        var cue = Json.ParseObject("""{"action":"timerStart","value":"Start_1"}""")!;
+        Assert.Equal("Iniciar temporizador Start_1", PresenterCues.ActionLabel(cue));
+        Assert.Equal("timerStart", cue.Text("action"));
+    }
+
+    [Fact]
     public void Timer_actions_identify_the_timer_in_the_list_and_predictions()
     {
+        using var locale = new TestLanguage("en-US");
         var data = Snapshot();
         var cue = data.Child("automation").Child("next").Child("cue")!;
         cue["value"] = "Countdown_1";

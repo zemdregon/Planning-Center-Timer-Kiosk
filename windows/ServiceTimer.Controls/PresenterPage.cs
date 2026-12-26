@@ -11,20 +11,20 @@ public sealed partial class PresenterPage : CardPage
 {
     private static readonly (string Id, string Name)[] Events =
     [
-        ("start", "Item starts"), ("remaining", "Time remaining"), ("overtime", "Overtime"),
-        ("hold", "Hold starts"), ("release", "Hold ends")
+        ("start", Strings.ItemStarts), ("remaining", Strings.TimeRemaining), ("overtime", Strings.Overtime),
+        ("hold", Strings.HoldStarts), ("release", Strings.HoldEnds)
     ];
     private static readonly (string Id, string Name)[] Actions =
     [
-        ("macro", "Run a macro"), ("stage", "Show a stage message"), ("clear", "Clear the stage message"),
-        ("timerStart", "Start a ProPresenter timer"), ("timerStop", "Stop a ProPresenter timer")
+        ("macro", Strings.RunMacro), ("stage", Strings.ShowStageMessage), ("clear", Strings.ClearStageMessage),
+        ("timerStart", Strings.StartPresenterTimer), ("timerStop", Strings.StopPresenterTimer)
     ];
     private readonly StackPanel cards = Group();
     private (string Revision, bool CanTest, bool Held)? drawn;
     private int request;
 
-    public PresenterPage(ControlSession session) : base(session, "ProPresenter cues",
-        "The kiosk sends cues over your local network. Saving changes turns cues off. Turn them on from Timer.")
+    public PresenterPage(ControlSession session) : base(session, Strings.PresenterCues,
+        Strings.PresenterHelp)
     {
         Body.Children.Add(cards);
     }
@@ -39,77 +39,77 @@ public sealed partial class PresenterPage : CardPage
         if (asked != request || key == drawn) return;
         drawn = key;
         var name = Session.State.Services.FirstOrDefault(item => item.Id == settings.ServiceId)?.Name;
-        var disconnect = Ui.Button("Disconnect", "ProPresenter", Session.Click(() => DisconnectAsync(settings)));
+        var disconnect = Ui.Button(Strings.Disconnect, "ProPresenter", Session.Click(() => DisconnectAsync(settings)));
         disconnect.Visibility = Ui.Visible(settings.Address != null);
         cards.Show(
-            Ui.Card("Connection", settings.Address == null ? "No connection saved" : $"{settings.Address}:{settings.Port}",
-                Ui.Button("Edit", "connection", Session.Click(() => ConnectAsync(settings))), disconnect),
-            Section(name ?? "Loaded service"));
+            Ui.Card(Strings.Connection, settings.Address == null ? Strings.NoConnectionSaved : $"{settings.Address}:{settings.Port}",
+                Ui.Button(Strings.Edit, Strings.Connection, Session.Click(() => ConnectAsync(settings))), disconnect),
+            Section(name ?? Strings.LoadedService));
         if (settings.ServiceId == null)
         {
-            cards.Children.Add(Ui.Card("No service loaded", "Load a service on Timer to add cues."));
+            cards.Children.Add(Ui.Card(Strings.NoService, Strings.LoadForCues));
             return;
         }
         if (!canTest && settings.Address != null && settings.Rules.Count > 0)
-            cards.Children.Add(Ui.Card("Send now is unavailable", timer.Held
-                ? "Release the emergency hold first." : "Check the loaded service and take control on Timer."));
+            cards.Children.Add(Ui.Card(Strings.TestUnavailable, timer.Held
+                ? Strings.ReleaseFirst : Strings.ControlFirst));
         foreach (var cue in settings.Rules) cards.Children.Add(CueCard(settings, cue, canTest));
         if (settings.Items.Count == 0)
-            cards.Children.Add(Ui.Card("No item IDs", "Reload this plan from Planning Center to add cues."));
+            cards.Children.Add(Ui.Card(Strings.NoItemIds, Strings.ReloadForCues));
         else if (settings.Rules.Count < 50)
-            cards.Children.Add(Action("New cue", "Choose a service item, time and action.", "Add…", () => EditAsync(settings, null)));
+            cards.Children.Add(Action(Strings.NewCue, Strings.ChooseCue, Strings.AddMore, () => EditAsync(settings, null)));
     }
 
     private UIElement CueCard(PresenterCues settings, JsonObject cue, bool canTest)
     {
         var id = cue.Text("id")!;
         var title = settings.Items.FirstOrDefault(item => item.Text("id") == cue.Text("itemId")).Text("title")
-            ?? "Unmatched item " + cue.Text("itemId");
-        var when = cue.Text("when") == "remaining" ? $"{cue.Number("seconds")} seconds left"
+            ?? Strings.UnmatchedItem(cue.Text("itemId"));
+        var when = cue.Text("when") == "remaining" ? Strings.SecondsLeft((int)(cue.Number("seconds") ?? 0))
             : Events.FirstOrDefault(entry => entry.Id == cue.Text("when")).Name;
         var description = when + " · " + PresenterCues.ActionLabel(cue);
-        var send = Ui.Button("Send now", title, Session.Click(async () =>
+        var send = Ui.Button(Strings.SendNow, title, Session.Click(async () =>
         {
-            if (await Dialogs.ConfirmAsync(this, "Send this cue now?", PresenterCues.ActionLabel(cue) +
-                "\nThis runs the action even when cues are off.", "Send",
-                () => Session.Kiosk.PostAsync("cues/test", settings.Test(id)))) Session.Notify("Sent to ProPresenter.");
+            if (await Dialogs.ConfirmAsync(this, Strings.SendNowConfirm, PresenterCues.ActionLabel(cue) +
+                "\n" + Strings.SendNowHelp, Strings.Send,
+                () => Session.Kiosk.PostAsync("cues/test", settings.Test(id)))) Session.Notify(Strings.SentToPresenter);
         }));
         send.IsEnabled = canTest;
         return Ui.Card(title, description, send,
-            Ui.Button("Edit", title, Session.Click(() => EditAsync(settings, cue))),
-            Ui.Button("Remove", title, Session.Click(async () =>
+            Ui.Button(Strings.Edit, title, Session.Click(() => EditAsync(settings, cue))),
+            Ui.Button(Strings.Remove, title, Session.Click(async () =>
             {
-                if (await Dialogs.ConfirmAsync(this, "Remove this cue?", title + " · " + description, "Remove",
+                if (await Dialogs.ConfirmAsync(this, Strings.RemoveCue, title + " · " + description, Strings.Remove,
                     () => Session.Kiosk.PostAsync("cues", settings.Change(id, null)))) await RefreshAsync();
             })));
     }
 
     private async Task ConnectAsync(PresenterCues settings)
     {
-        var address = Dialogs.Text("Private IPv4 address", settings.Address ?? "", "192.168.1.50", 15);
-        var port = Dialogs.Text("Port", settings.Port == 0 ? "" : settings.Port.ToString(CultureInfo.InvariantCulture), max: 5);
-        if (await Dialogs.FormAsync(this, "ProPresenter connection",
-            "Use the address and port in ProPresenter’s network settings. Use a trusted network. Cue traffic is unencrypted.",
-            "Save", [address, port], () => Session.Kiosk.PostAsync("cues/connections",
+        var address = Dialogs.Text(Strings.PrivateAddress, settings.Address ?? "", "192.168.1.50", 15);
+        var port = Dialogs.Text(Strings.Port, settings.Port == 0 ? "" : settings.Port.ToString(CultureInfo.InvariantCulture), max: 5);
+        if (await Dialogs.FormAsync(this, Strings.PresenterConnection,
+            Strings.PresenterNetwork,
+            Strings.Save, [address, port], () => Session.Kiosk.PostAsync("cues/connections",
                 settings.Connection(address.Text, Number(port, 65535))))) await RefreshAsync();
     }
 
     private async Task DisconnectAsync(PresenterCues settings)
     {
-        if (await Dialogs.ConfirmAsync(this, "Disconnect ProPresenter?", "Saved cues stay on each service.", "Disconnect",
+        if (await Dialogs.ConfirmAsync(this, Strings.DisconnectPresenter, Strings.KeepCues, Strings.Disconnect,
             () => Session.Kiosk.PostAsync("cues/connections", settings.Connection(null)))) await RefreshAsync();
     }
 
     private async Task EditAsync(PresenterCues settings, JsonObject? cue)
     {
         var items = settings.Items.Select((item, i) => (Id: item.Text("id")!, Name: $"{i + 1}. {item.Text("title")}")).ToArray();
-        var item = Choice("Service item", items, cue.Text("itemId"));
-        var when = Choice("When", Events, cue.Text("when"));
-        var action = Choice("Action", Actions, cue.Text("action"));
-        var seconds = Dialogs.Text("Seconds remaining", cue.Number("seconds")?.ToString(CultureInfo.InvariantCulture) ?? "60", max: 5);
-        var macro = Dialogs.Text("Macro ID", cue.Text("action") == "macro" ? cue.Text("value") ?? "" : "");
-        var timer = Dialogs.Text("Timer ID", cue.Text("action") is "timerStart" or "timerStop" ? cue.Text("value") ?? "" : "");
-        var message = Dialogs.Text("Stage message", cue.Text("action") == "stage" ? cue.Text("value") ?? "" : "", max: 180);
+        var item = Choice(Strings.ServiceItem, items, cue.Text("itemId"));
+        var when = Choice(Strings.When, Events, cue.Text("when"));
+        var action = Choice(Strings.Action, Actions, cue.Text("action"));
+        var seconds = Dialogs.Text(Strings.SecondsRemaining, cue.Number("seconds")?.ToString(CultureInfo.InvariantCulture) ?? "60", max: 5);
+        var macro = Dialogs.Text(Strings.MacroId, cue.Text("action") == "macro" ? cue.Text("value") ?? "" : "");
+        var timer = Dialogs.Text(Strings.TimerId, cue.Text("action") is "timerStart" or "timerStop" ? cue.Text("value") ?? "" : "");
+        var message = Dialogs.Text(Strings.StageMessage, cue.Text("action") == "stage" ? cue.Text("value") ?? "" : "", max: 180);
         void Fields()
         {
             var selected = action.SelectedIndex < 0 ? null : Actions[action.SelectedIndex].Id;
@@ -121,11 +121,11 @@ public sealed partial class PresenterPage : CardPage
         when.SelectionChanged += (_, _) => Fields();
         action.SelectionChanged += (_, _) => Fields();
         Fields();
-        if (await Dialogs.FormAsync(this, cue == null ? "Add a cue" : "Edit a cue", "", "Save",
+        if (await Dialogs.FormAsync(this, cue == null ? Strings.AddCue : Strings.EditCue, "", Strings.Save,
             [item, when, seconds, action, macro, timer, message], () =>
             {
                 if (item.SelectedIndex < 0 || when.SelectedIndex < 0 || action.SelectedIndex < 0)
-                    throw new KioskException(400, "Choose a service item, time and action.");
+                    throw new KioskException(400, Strings.ChooseCue);
                 var update = new JsonObject
                 {
                     ["itemId"] = items[item.SelectedIndex].Id,
@@ -138,7 +138,7 @@ public sealed partial class PresenterPage : CardPage
                 {
                     var id = (selected == "macro" ? macro.Text : timer.Text).Trim();
                     if (!PresenterCues.ValidId(id))
-                        throw new KioskException(400, "Use 1–80 letters A–Z or a–z, digits, hyphens or underscores for the ID.");
+                        throw new KioskException(400, Strings.InvalidCueId);
                     update["value"] = id;
                 }
                 if (selected == "stage") update["value"] = message.Text;
@@ -156,5 +156,5 @@ public sealed partial class PresenterPage : CardPage
 
     private static int Number(TextBox box, int max) =>
         int.TryParse(box.Text, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number > 0 && number <= max
-            ? number : throw new KioskException(400, $"Enter a whole number from 1 to {max}.");
+            ? number : throw new KioskException(400, Strings.WholeNumber(max));
 }

@@ -46,6 +46,7 @@ public class HostTests
     [Fact]
     public async Task The_timer_survives_an_adapter_disappearing_during_a_scan()
     {
+        using var locale = new TestLanguage("en-US");
         using var folder = new TemporaryFolder();
         await using var kiosk = await TestKiosk.StartAsync(folder.Path);
         await kiosk.SetUpAsync();

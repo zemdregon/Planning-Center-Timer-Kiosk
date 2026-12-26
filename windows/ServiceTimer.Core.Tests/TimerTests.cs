@@ -63,6 +63,7 @@ public class TimerTests
     [Fact]
     public void A_different_controller_blocks_playback_and_shortcuts_but_keeps_emergency_actions()
     {
+        using var locale = new TestLanguage("en-US");
         const string other = """
             ,"control":{"revision":"c","enabled":true,"holder":"Pat","mine":false},
              "capabilities":{"cues":1},"automation":{"revision":"r","enabled":true},"canUndo":true
@@ -84,6 +85,7 @@ public class TimerTests
     [Fact]
     public void An_operator_can_release_their_own_control_and_enable_cues()
     {
+        using var locale = new TestLanguage("en-US");
         const string status = """
             ,"control":{"revision":"c","enabled":true,"holder":"Pat","mine":true},
              "capabilities":{"cues":1},"automation":{"revision":"r","enabled":false,"configured":true}
@@ -118,6 +120,7 @@ public class TimerTests
     [Fact]
     public void A_paused_countdown_stays_fixed_while_its_estimated_finish_slips()
     {
+        using var locale = new TestLanguage("en-US");
         var timer = Timer(""","variance":{"varianceMs":-2000,"predictedFinishAt":1730000000000}""");
         Assert.Equal(60000, timer.Left(3000));
         Assert.Equal("Paused", timer.PhaseFor(timer.Left(3000)));
@@ -129,6 +132,7 @@ public class TimerTests
     [Fact]
     public void Following_the_clock_before_the_first_item_uses_the_pre_service_deadline()
     {
+        using var locale = new TestLanguage("en-US");
         var timer = new TimerState(Json.ParseObject("""
             {"revision":"r1","items":[{"title":"Doors","pre":true,"seconds":30}],"index":-1,
              "now":50000,"deadline":51000,"warning":0,"showNext":false,

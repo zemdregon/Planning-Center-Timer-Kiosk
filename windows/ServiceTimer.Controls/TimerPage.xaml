@@ -40,7 +40,7 @@
                 <StackPanel Spacing="4">
                     <TextBlock Style="{StaticResource PageTitleStyle}" Text="{x:Bind core:Strings.Timer}" />
 
-                    <toolkit:SettingsCard x:Name="ControlCard" Header="One controller at a time" Visibility="Collapsed">
+                    <toolkit:SettingsCard x:Name="ControlCard" Header="{x:Bind core:Strings.OneController}" Visibility="Collapsed">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <Button x:Name="HandoffButton" />
                             <Button x:Name="ControlModeButton" />
@@ -127,10 +127,10 @@
                     </Border>
 
                     <StackPanel x:Name="Details" Spacing="4" Visibility="Collapsed">
-                        <toolkit:SettingsCard x:Name="AutomationCard" Header="ProPresenter cues" Visibility="Collapsed">
+                        <toolkit:SettingsCard x:Name="AutomationCard" Header="{x:Bind core:Strings.PresenterCues}" Visibility="Collapsed">
                             <Button x:Name="AutomationButton" />
                         </toolkit:SettingsCard>
-                        <InfoBar x:Name="CueProblems" Severity="Warning" IsClosable="False" Title="Recent cue problems" />
+                        <InfoBar x:Name="CueProblems" Severity="Warning" IsClosable="False" Title="{x:Bind core:Strings.RecentCueProblems}" />
                         <toolkit:SettingsCard x:Name="AdjustCard" HorizontalContentAlignment="Left" ContentAlignment="Vertical" Header="{x:Bind core:Strings.AdjustItem}">
                             <Grid ColumnSpacing="8">
                                 <Grid.ColumnDefinitions>

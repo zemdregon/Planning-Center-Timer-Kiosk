@@ -23,7 +23,7 @@
                     <FontIcon Glyph="&#xE787;" />
                 </NavigationViewItem.Icon>
             </NavigationViewItem>
-            <NavigationViewItem x:Name="PresenterItem" Content="ProPresenter cues" Tag="presenter" Visibility="Collapsed">
+            <NavigationViewItem x:Name="PresenterItem" Content="{x:Bind core:Strings.PresenterCues}" Tag="presenter" Visibility="Collapsed">
                 <NavigationViewItem.Icon>
                     <FontIcon Glyph="&#xE7F4;" />
                 </NavigationViewItem.Icon>

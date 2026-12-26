@@ -9,8 +9,8 @@ public sealed record TimerItem(string Title, int Seconds, bool PreService, DateT
 /// two remotes are signed in under the same name.</summary>
 public sealed record TimerControl(string Revision, bool Enabled, string? Holder, bool Mine)
 {
-    public string Status => !Enabled ? "Off · Operators share control" : Mine ? "You have control"
-        : Holder == null ? "No one has control" : Holder + " has control";
+    public string Status => !Enabled ? Strings.SharedControl : Mine ? Strings.InControl
+        : Holder == null ? Strings.NoController : Strings.ControllerName(Holder);
 
     public string? Handoff(bool readOnly, bool admin)
     {
