@@ -11,7 +11,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
-import android.text.Layout;
+import android.graphics.text.LineBreaker;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.net.nsd.NsdManager;
@@ -100,7 +100,7 @@ public class MainActivity extends Activity {
         t.setTypeface(bold ? Typeface.create("sans-serif", Typeface.BOLD)
                            : Typeface.create("sans-serif-medium", Typeface.NORMAL));
         t.setGravity(Gravity.CENTER);
-        t.setBreakStrategy(Layout.BREAK_STRATEGY_BALANCED);
+        t.setBreakStrategy(LineBreaker.BREAK_STRATEGY_BALANCED);
         return t;
     }
     private GradientDrawable shape(int fill, float radius, int stroke, float strokeWidth) {
