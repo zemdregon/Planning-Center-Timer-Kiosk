@@ -39,6 +39,18 @@ check for test data before packaging. Android TV generates separate assets for
 each build variant, so building debug and release together keeps the test data
 in the debug app only.
 
+### Apple cue bridge
+
+The Mac and Apple TV hosts use a dedicated ephemeral URL session and return
+results to JavaScriptCore on its serial queue. Stopping a host cancels its
+cue clock. A late network reply cannot update a replacement host. Check the
+request builder and synthetic HTTP responses without an Apple device:
+
+```sh
+swiftc apple/Host/PresenterOutput.swift tools/check-presenter.swift -o node_modules/check-presenter
+node_modules/check-presenter
+```
+
 ## Linux
 
 `linux/` is one Rust program. `linux/build.rs` puts the bundle into it, so a
