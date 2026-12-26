@@ -52,6 +52,11 @@ More phones pair by matching five symbols with the kiosk screen, and then sign i
 A restart of the kiosk brings the timer back. Showing the idle screen ends it.
 Load the plan again to get changes from Planning Center.
 
+If Planning Center takes more than 20 seconds to send a plan or the list of
+services, the kiosk discards the late result. The current timer stays loaded.
+Try again when the connection is back. A network request already in progress
+may take longer to report the error.
+
 ## Features
 
 - **Roles:** administrators, operators and viewers, with kiosk accounts or
