@@ -38,6 +38,12 @@ function playback(fields, planClock) {
     if (!clock) return false;
     fields.planTimeId = fields.schedule;
     Object.assign(fields, clock);
+    // Without a reliable join time, use the published start of the active item.
+    if (!nonnegative(fields.itemElapsedMs) || !validMs(fields.itemRunStartedAt)) {
+      delete fields.joinedIndex;
+      delete fields.itemElapsedMs;
+      delete fields.itemRunStartedAt;
+    }
     return true;
   }
 

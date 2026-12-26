@@ -154,6 +154,20 @@ test('automatic playback can recover offline from the published order without a 
   assert.equal(fixture.timerFile(), raw);
 });
 
+test('automatic playback falls back to the published start after a damaged join marker', async () => {
+  const fixture = createKiosk({ now: () => start + 40000 });
+  for (const damage of [{ itemRunStartedAt: 'unavailable' }, { itemElapsedMs: -1 }]) {
+    fixture.storage.set(file, JSON.stringify({ ...saved, schedule: 'early', joinedIndex: 1,
+      itemElapsedMs: 0, itemRunStartedAt: start + 35000, ...damage }));
+    const kiosk = fixture.boot();
+    const manual = await kiosk.local('timer', { revision: 'saved', indexAtClick: 1, action: 'timingMode', mode: 'duration' });
+    assert.equal(manual.status, 200);
+    assert.equal(manual.data.itemElapsedMs, 10000);
+    assert.equal(manual.data.remaining, 80000);
+    assert.equal(fixture.boot().display().deadline, start + 120000);
+  }
+});
+
 test('a broken elapsed marker falls back to the running deadline through pause and mode changes', async () => {
   const fixture = createKiosk({ now: () => start + 40000 });
   fixture.storage.set(file, JSON.stringify({ ...saved, deadline: start + 120000, itemElapsedMs: 1000,
