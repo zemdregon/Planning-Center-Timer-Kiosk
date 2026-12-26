@@ -138,3 +138,50 @@ test('history uses the actual manual order until a specific service time filters
   await f.command('schedule', { timeId: 'early' });
   assert.equal((await f.history()).active.plannedSeconds, 4200);
 });
+
+test('late automatic playback spends only the time actually played before switching to Full item length', async () => {
+  let now = anchor + 120_000;
+  const f = rehearsal(() => now, { excluded: [[0, 'late']] });
+  await f.load();
+  await f.command('jump', { index: 1 });
+  await f.command('start');
+  now += 20_000;
+  await f.command('pause');
+  now += 30_000;
+  const joined = await f.command('schedule', { timeId: 'late' });
+  assert.equal(joined.index, 0);
+  assert.equal(joined.deadline, anchor + 600_000);
+  now += 5_000;
+  await f.command('cue', { text: 'Stand by' });
+  f.restart();
+  now += 10_000;
+  const full = await f.command('timingMode', { mode: 'duration' });
+  assert.equal(full.deadline - now, 565_000);
+  assert.equal((await f.history()).active.actualMs, 35_000);
+});
+
+test('an emergency hold after joining late excludes time before joining and while held', async () => {
+  let now = anchor + 100_000;
+  const f = rehearsal(() => now);
+  await f.load();
+  await f.command('schedule', { timeId: 'late' });
+  now += 7_000;
+  await f.command('hold');
+  now += 120_000;
+  await f.command('releaseHold');
+  const full = await f.command('timingMode', { mode: 'duration' });
+  assert.equal(full.remaining, 593_000);
+  assert.equal(full.deadline, null);
+});
+
+test('an automatic transition starts a new item elapsed clock after a late join', async () => {
+  let now = anchor - 5_000;
+  const f = rehearsal(() => now);
+  await f.load();
+  await f.command('schedule', { timeId: 'late' });
+  now += 15_000;
+  await f.command('pause');
+  const full = await f.command('timingMode', { mode: 'duration' });
+  assert.equal(full.index, 1);
+  assert.equal(full.remaining, 590_000);
+});

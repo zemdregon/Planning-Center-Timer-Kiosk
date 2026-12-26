@@ -51,7 +51,12 @@ function plannedDeadline(state, index = state.index) {
 }
 
 function elapsedItem(state, now) {
-  if (state.schedule) return state.index >= 0 ? Math.max(0, now - state.starts[state.index]) : 0;
+  if (state.schedule) {
+    if (state.index < 0) return 0;
+    // Only the item we joined can have started before we were following.
+    // Later transitions run from the published starts, even with no polls.
+    if (state.index !== state.joinedIndex) return Math.max(0, now - state.starts[state.index]);
+  }
   if (Number.isFinite(state.itemElapsedMs)) {
     return state.itemElapsedMs + (state.itemRunStartedAt == null ? 0 : Math.max(0, now - state.itemRunStartedAt));
   }
@@ -253,7 +258,7 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
   function send(res, actor) {
     const now = Date.now();
     const view = scheduled(state, now);
-    const { order, itemSlots, ...visible } = timerFields(view);
+    const { order, itemSlots, joinedIndex, ...visible } = timerFields(view);
     const lastAction = state.events?.at(-1) || null;
     res.set('Cache-Control', 'no-store').json({ ...visible, timingMode: view.timingMode || 'duration', revision: state.revision, canSchedule: !!order,
       now, connected: connected(), account: actor ? { username: actor.username, role: actor.role } : undefined,
@@ -361,6 +366,15 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
           }
           const change = transition(view, body, now);
           if (!change) return res.status(400).json({ error: 'Invalid command or start time.' });
+          if (body.action === 'schedule') {
+            const joining = scheduled({ ...view, ...change }, now);
+            // Exclusions can change the on-screen index without changing
+            // which original row is playing. Carry only that row's elapsed time.
+            const current = view.itemSlots?.[view.index] ?? view.index;
+            change.joinedIndex = joining.index;
+            change.itemElapsedMs = joining.itemSlots?.[joining.index] === current ? elapsedItem(view, now) : 0;
+            change.itemRunStartedAt = now;
+          }
           const base = body.action === 'settings' || body.action === 'schedule' ? state : { ...view, schedule: null, starts: view.timingMode === 'schedule' ? view.starts : null };
           const next = { ...base, ...change, run, undo: state.hold ? null : { action: body.action, fields: timerFields(state) } };
           commit(next, body.action, actor, now);

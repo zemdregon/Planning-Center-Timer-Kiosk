@@ -31,6 +31,11 @@ the display frozen. The estimated finish uses the deadline you would get
 by resuming now. A pause before the deadline therefore does not add delay
 to the estimate. Time past the deadline counts as overtime.
 
+If you join automatic playback partway through an item and then switch
+to **Full item length**, only time actually played on that item comes
+off its length. This includes any time you spent playing the same item
+manually immediately before joining. Pauses and holds do not count.
+
 ## How history measures a service
 
 Planned lengths in history reflect the service order in use. A plan loaded
