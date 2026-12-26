@@ -44,6 +44,18 @@ test('a running timer from before service history keeps its first partial run ac
   });
 });
 
+test('restoring a legacy schedule keeps its first checkpoint across an idle restart', async () => {
+  let now = start;
+  const kiosk = legacyKiosk(() => now, {
+    schedule: 'early', times: [{ id: 'early', startsAt: new Date(start).toISOString() }],
+  });
+  const before = (await kiosk.boot().local('timer/history')).data.active;
+  now += 5000;
+  const after = (await kiosk.boot().local('timer/history')).data.active;
+  assert.equal(after.id, before.id);
+  assert.equal(after.actualMs, 5000);
+});
+
 test('a failed checkpoint write leaves the old timer intact and retries on the next command', async () => {
   let now = start;
   const kiosk = legacyKiosk(() => now);

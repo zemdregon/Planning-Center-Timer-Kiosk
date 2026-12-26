@@ -81,6 +81,21 @@ test('ProPresenter timers start and stop only by saved ID, including on hold', a
   ]));
 });
 
+test('damaged delivery history disarms output without interrupting playback', async t => {
+  const f = await setup(t);
+  const running = await f.command('start');
+  await flush();
+  const saved = JSON.parse(f.kiosk.timerFile());
+  saved.automation.used = {};
+  f.kiosk.storage.set('host.timer.json', JSON.stringify(saved));
+  f.restart();
+  f.tick(5000);
+  const timer = await f.get('timer');
+  assert.equal(timer.deadline, running.deadline);
+  assert.equal(timer.automation.enabled, false);
+  assert.equal(f.calls.length, 1);
+});
+
 test('bundled host reserves before sending, restores after restart and keeps transport revisions stable', async t => {
   const f = await setup(t);
   const running = await f.command('start');

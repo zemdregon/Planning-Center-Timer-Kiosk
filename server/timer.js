@@ -232,8 +232,11 @@ function timerFields(state) {
   return fields;
 }
 
-function undoPoint(state, next, action, now) {
+function undoPoint(state, view, next, action, now) {
   const point = { action, fields: timerFields(state) };
+  if (view.schedule && !next.schedule) {
+    point.automatic = { index: view.index, elapsed: elapsedItem(view, now) };
+  }
   // A cue or settings change leaves playback running. A pause, reset or
   // departure from a manually controlled item stops spending its time.
   const slot = timer => timer.itemSlots?.[timer.index] ?? timer.index;
@@ -262,7 +265,7 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
     if (state.items) {
       const now = Date.now();
       if (!state.planTimeId) state.planTimeId = state.schedule || defaultTime(state.times || [], now, state.order || state.items);
-      const legacy = state.run === undefined && !state.itemSlots;
+      const legacy = state.run === undefined;
       Object.assign(state, journal.legacySelection(state));
       // A timer saved before history was introduced may keep running across
       // several restarts without a command to persist its first checkpoint.
@@ -473,8 +476,19 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
           if (!state.undo) return res.status(400).json({ error: 'No timer action to undo.' });
           const prior = state.undo.action;
           const restored = { ...state.undo.fields, run, history: state.history, undo: null };
-          const { interruptedAt, playedMs } = state.undo;
-          if (interruptedAt != null) {
+          const { automatic, interruptedAt, playedMs } = state.undo;
+          if (automatic) {
+            // The schedule may have advanced during manual control. Keep
+            // only time played on the row due now, using its corrected start.
+            const current = scheduled(restored, now);
+            const slot = current.itemSlots?.[current.index];
+            restored.joinedIndex = current.index;
+            restored.itemElapsedMs = current.index === automatic.index ? automatic.elapsed : 0;
+            if (slot != null && slot === state.itemSlots?.[state.index] && state.itemRunStartedAt != null) {
+              restored.itemElapsedMs += Math.max(0, now - state.itemRunStartedAt);
+            }
+            restored.itemRunStartedAt = now;
+          } else if (interruptedAt != null) {
             const slot = restored.itemSlots?.[restored.index] ?? restored.index;
             const played = playedMs == null ? 0 : run.items[slot].actualMs - playedMs;
             restored.itemElapsedMs = elapsedItem(restored, interruptedAt) + played;
@@ -508,7 +522,7 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
           }
           const base = body.action === 'settings' || body.action === 'schedule' ? state : { ...view, schedule: null, starts: view.timingMode === 'schedule' ? view.starts : null };
           const next = { ...base, ...change, run };
-          next.undo = state.hold ? null : undoPoint(state, next, body.action, now);
+          next.undo = state.hold ? null : undoPoint(state, view, next, body.action, now);
           commit(next, body.action, actor, now);
           return send(res, actor);
         }

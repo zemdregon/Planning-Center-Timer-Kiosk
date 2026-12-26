@@ -2,6 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const restoreTimer = require('../server/timer-restore');
 const { createKiosk } = require('./helpers/kiosk');
 const { startMockPco } = require('./helpers/mock-pco');
 const { tvFixture } = require('./helpers/tv-fixture');
@@ -17,6 +18,67 @@ const saved = {
   revision: 'saved', id: 'morning', name: 'Morning', times: [{ id: 'early', startsAt: new Date(start).toISOString() }],
   index: 1, remaining: 12345, deadline: null, order, items: [order[0], order[2]], itemSlots: [0, 2],
 };
+
+test('only a timer from before service history is eligible for a first checkpoint', () => {
+  const automatic = { ...saved, schedule: 'early', items: null };
+  const clock = () => ({ items: saved.items, itemSlots: saved.itemSlots });
+  const restore = changes => restoreTimer(JSON.stringify({ ...automatic, ...changes }), clock);
+  const legacy = restore({ itemSlots: undefined });
+  assert.equal(legacy.run, undefined);
+  assert.deepEqual(legacy.itemSlots, [0, 2]);
+  for (const changes of [{}, { run: null, itemSlots: undefined }, { run: false }, { run: { items: null } }]) {
+    const recovered = restore(changes);
+    assert.equal(recovered.run, null);
+    assert.deepEqual(recovered.items, saved.items);
+  }
+});
+
+test('a checkpoint for a different service or order leaves the current display and file intact', async () => {
+  const fixture = createKiosk({ now: () => start });
+  const items = order.map(item => ({ title: item.title, plannedSeconds: item.seconds, actualMs: 3000 }));
+  const run = { id: 'old-run', serviceId: saved.id, checkpointAt: start, items };
+  for (const damage of [{ serviceId: 'evening' }, { items: [items[0], items[2], items[1]] }]) {
+    const raw = JSON.stringify({ ...saved, run: { ...run, ...damage } });
+    fixture.storage.set(file, raw);
+    const kiosk = fixture.boot();
+    assert.equal(kiosk.display().title, 'Reading');
+    const { active } = (await kiosk.local('timer/history')).data;
+    assert.equal(active.partial, true);
+    assert.equal(active.actualMs, 0);
+    assert.equal(fixture.timerFile(), raw);
+  }
+});
+
+test('undo must belong to this plan and use time accounted for by this run', async () => {
+  const fixture = createKiosk({ now: () => start });
+  const items = order.map(item => ({ title: item.title, plannedSeconds: item.seconds, actualMs: 3000 }));
+  const run = { id: 'active-run', serviceId: saved.id, checkpointAt: start, items };
+  const fields = { ...saved, deadline: start + 9000 };
+  const undo = { action: 'pause', fields, interruptedAt: start };
+  for (const damage of [
+    { fields: { ...fields, id: 'evening' } },
+    { fields: { ...fields, planHash: 'different' } },
+    { fields: { ...fields, order: [order[0], order[2], order[1]] } },
+    { automatic: { index: 0, elapsed: 'bad' } },
+    { interruptedAt: 'unknown' }, { playedMs: -1 }, { playedMs: 3001 },
+    { playedMs: 0, fields: { ...fields, index: -1 } },
+  ]) {
+    const raw = JSON.stringify({ ...saved, run, undo: { ...undo, ...damage } });
+    fixture.storage.set(file, raw);
+    const kiosk = fixture.boot();
+    assert.equal((await kiosk.local('timer')).data.canUndo, false);
+    assert.equal((await kiosk.local('timer', { action: 'undo', revision: 'saved' })).status, 400);
+    assert.equal((await kiosk.local('timer/history')).data.active.id, run.id);
+    assert.equal(kiosk.display().remaining, saved.remaining);
+    assert.equal(fixture.timerFile(), raw);
+  }
+  // A different selection from the same original order remains undoable.
+  const previous = { ...fields, index: 0, itemSlots: [0, 1, 2] };
+  fixture.storage.set(file, JSON.stringify({ ...saved, run, undo: { ...undo, action: 'jump', fields: previous } }));
+  const kiosk = fixture.boot();
+  assert.equal((await kiosk.local('timer', { action: 'undo', revision: 'saved' })).status, 200);
+  assert.equal(kiosk.display().title, 'Welcome');
+});
 
 test('a truncated timer boots idle and stays untouched until a new plan loads successfully', async t => {
   const pco = await startMockPco();

@@ -51,9 +51,13 @@ Undo restores the last playback or display change, including after a restart.
 In Full item length, undoing a pause, reset or move to another item resumes
 the time left on the original item, including overtime. Undoing a cue or
 display setting leaves playback running. End item on time keeps the published
-deadline, and automatic playback rejoins the item scheduled for the current
-time. If you undo switching to automatic playback, any time it spent on the
-original item still counts. History counts only the time each item actually ran.
+deadline. If you undo switching to automatic playback, any time it spent on
+the original item still counts. History counts only the time each item actually ran.
+
+If you pause or jump during automatic playback, **Undo** rejoins the item
+scheduled for the current time. Switching to **Full item length** then
+counts only the time that item actually played, even if it was due to start
+during the pause or the kiosk clock changed while you had manual control.
 
 Showing the idle screen ends the run and clears custom durations. See
 [Display settings](#display-settings) for what carries over.

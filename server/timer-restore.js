@@ -70,6 +70,37 @@ function playback(fields, planClock) {
   return fields.deadline == null ? validMs(fields.remaining) : validMs(fields.deadline);
 }
 
+function validRun({ run, id, order, items }) {
+  const plan = order || items;
+  return validId(run?.id) && run.serviceId === id && validMs(run.checkpointAt) &&
+    Array.isArray(run.items) && run.items.length === plan.length &&
+    run.items.every((item, i) => hasTotals(item) && item.title === plan[i].title &&
+      item.plannedSeconds === plan[i].seconds);
+}
+
+function validUndo(state, planClock) {
+  const { action, fields, interruptedAt, playedMs } = state.undo;
+  if (state.hold || typeof action !== 'string' || !playback(fields, planClock) || fields.hold) return false;
+  // Undo reuses the current run. The selection can change with service time,
+  // but the original plan and its item positions must still match.
+  if (fields.id !== state.id || fields.planHash !== state.planHash ||
+      JSON.stringify(fields.order || fields.items) !== JSON.stringify(state.order || state.items)) return false;
+  if (interruptedAt != null && (!validMs(interruptedAt) || fields.schedule || fields.deadline == null)) return false;
+  const { automatic } = state.undo;
+  if (automatic != null && (!fields.schedule || !Number.isInteger(automatic.index) ||
+      automatic.index < -1 || automatic.index >= fields.items.length || !nonnegative(automatic.elapsed))) return false;
+  if (playedMs == null) return true;
+  const slot = fields.itemSlots?.[fields.index] ?? fields.index;
+  return interruptedAt != null && nonnegative(playedMs) && playedMs <= state.run?.items[slot]?.actualMs;
+}
+
+function validAutomation(ledger) {
+  return isRecord(ledger) && validMs(ledger.at) &&
+    Array.isArray(ledger.used) && ledger.used.every(key => typeof key === 'string') &&
+    Array.isArray(ledger.recent) && ledger.recent.every(record =>
+      validMs(record?.at) && isRecord(record.cue) && ['sent', 'failed', 'missed'].includes(record.status));
+}
+
 // The native adapters only allow the committed file and its temporary
 // replacement. A leftover temporary write was never acknowledged. Do not
 // promote it or write anything back just because the kiosk was restarted.
@@ -90,15 +121,17 @@ module.exports = function restoreTimer(text, planClock) {
     }
     return idle;
   }
+  // Before service history, neither a checkpoint nor item positions existed.
+  // Check before playback reconstructs positions for automatic schedules.
+  const legacy = state.run === undefined && state.itemSlots === undefined;
   // Discard the old revision along with an unusable selection. A delayed
   // command for that selection must not apply to the recovered idle kiosk.
   if (!playback(state, planClock)) return { events, history };
-  if (state.undo && (state.hold || !playback(state.undo.fields, planClock))) delete state.undo;
-  const { run } = state;
-  if (run && (!validMs(run.checkpointAt) || !Array.isArray(run.items) ||
-      run.items.length !== (state.order || state.items).length || !run.items.every(hasTotals))) {
-    // Use the existing partial-run path without sacrificing playback.
-    state.run = null; // A damaged checkpoint is not a pre-history timer.
-  }
+  // Reserve undefined for migration. A damaged checkpoint is recoverable
+  // in memory, but booting the kiosk should never overwrite the source.
+  if (!legacy && !validRun(state)) state.run = null;
+  // Never resume automatic output without a usable record of prior sends.
+  if (!state.run || !validAutomation(state.automation)) delete state.automation;
+  if (state.undo && !validUndo(state, planClock)) delete state.undo;
   return { ...state, events, history };
 };

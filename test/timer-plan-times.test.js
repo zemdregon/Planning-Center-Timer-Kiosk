@@ -10,7 +10,7 @@ const first = '2030-11-03T01:30:00-04:00';
 const second = '2030-11-03T01:30:00-05:00';
 const anchor = Date.parse(second);
 
-function rehearsal(now, { serviceSeconds = 600, excluded = [] } = {}) {
+function rehearsal(now, { serviceSeconds = 600, excluded = [], elapsedMs = now } = {}) {
   const items = [
     { title: 'Warmup', service_position: 'pre', length: 2400 },
     { title: 'Welcome', length: serviceSeconds },
@@ -23,7 +23,7 @@ function rehearsal(now, { serviceSeconds = 600, excluded = [] } = {}) {
     relationships: { item: { data: { id: String(item) } }, plan_time: { data: { id: time } } },
   }));
   const data = items.map((attributes, i) => ({ id: String(i), attributes }));
-  const fixture = createKiosk({ now,
+  const fixture = createKiosk({ now, elapsedMs,
     services: ({ pathname }) => [200, pathname.endsWith('/items') ? { data, included } : { data: times }],
     config: { pco: { apiKey: 'test' }, services: [{ id: 'service', name: 'Morning', serviceTypeId: '11', serviceId: '12' }] } });
   let kiosk = fixture.boot();
@@ -173,6 +173,60 @@ test('an emergency hold after joining late excludes time before joining and whil
   const full = await f.command('timingMode', { mode: 'duration' });
   assert.equal(full.remaining, 593_000);
   assert.equal(full.deadline, null);
+});
+
+test('undoing Pause resumes the schedule without spending the paused time', async () => {
+  let now = anchor + 100_000;
+  const f = rehearsal(() => now);
+  await f.load();
+  await f.command('schedule', { timeId: 'late' });
+  now += 7_000;
+  await f.command('pause');
+  f.restart();
+  now += 120_000;
+  const resumed = await f.command('undo');
+  assert.equal(resumed.deadline, anchor + 600_000);
+  now += 3_000;
+  const full = await f.command('timingMode', { mode: 'duration' });
+  assert.equal(full.deadline - now, 590_000);
+  assert.equal((await f.history()).active.actualMs, 10_000);
+});
+
+test('undoing a takeover after an item boundary only credits playback of the new item', async () => {
+  for (const action of ['pause', 'jump']) {
+    let now = anchor - 10_000;
+    const f = rehearsal(() => now);
+    await f.load();
+    await f.command('schedule', { timeId: 'late' });
+    now += 5_000;
+    await f.command(action, { index: 1 });
+    now += 20_000;
+    assert.equal((await f.command('undo')).index, 1);
+    now += 2_000;
+    const full = await f.command('timingMode', { mode: 'duration' });
+    const played = action === 'jump' ? 22_000 : 2_000;
+    assert.equal(full.deadline - now, 600_000 - played);
+    assert.equal((await f.history()).active.items[1].actualMs, played);
+  }
+});
+
+test('undoing manual control counts elapsed playback across clock corrections', async () => {
+  for (const correction of [-90_000, 90_000]) {
+    let now = anchor + 100_000, ticks = 0;
+    const f = rehearsal(() => now, { elapsedMs: () => ticks });
+    await f.load();
+    await f.command('schedule', { timeId: 'late' });
+    now += 7_000;
+    ticks += 7_000;
+    await f.command('timingMode', { mode: 'duration' });
+    now += 12_000 + correction;
+    ticks += 12_000;
+    const resumed = await f.command('undo');
+    assert.equal(resumed.deadline, anchor + 600_000);
+    const full = await f.command('timingMode', { mode: 'duration' });
+    assert.equal(full.deadline - now, 581_000);
+    assert.equal((await f.history()).active.actualMs, 19_000);
+  }
 });
 
 test('an automatic transition starts a new item elapsed clock after a late join', async () => {

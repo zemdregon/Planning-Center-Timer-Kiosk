@@ -30,6 +30,9 @@ Cues stay with the saved service and match Planning Center item IDs, even if
 the order changes. A removed item leaves an unmatched cue. Removing the saved
 service deletes its cues. A new load starts a fresh run.
 
+If the saved delivery history is damaged, playback can resume but cues stay off.
+Check the current item and any previous sends before switching cues on again.
+
 ## When a cue runs
 
 | Trigger | Behavior |
