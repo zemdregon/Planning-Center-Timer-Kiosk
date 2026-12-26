@@ -147,7 +147,12 @@ function createHost({ store, credentials, tokens, randomToken, challenge, equal,
       }
       await route(req, res);
       // Sign-in, disconnect and an expired grant all change the TV screen.
-      if (!demo && req.path.startsWith('/pco/')) await pcoStatus().catch(() => {});
+      if (!demo && req.path.startsWith('/pco/')) {
+        // Status, finish and disconnect already read the native credential
+        // store. Use that result for the idle screen, never across requests.
+        if (result.status === 200 && typeof result.body.connected === 'boolean') pcoConnected = result.body.connected;
+        else await pcoStatus().catch(() => {});
+      }
       return result;
     } catch (error) {
       if (error instanceof SetupError) return response(error.status, { error: error.message, ...(error.code && { code: error.code }) });
@@ -158,9 +163,11 @@ function createHost({ store, credentials, tokens, randomToken, challenge, equal,
 
   // Only a kiosk with its own screen calls display(). Linux may have none.
   const reachable = () => device?.network.addresses() || addresses;
+  const ownLocation = { get addresses() { return addresses; }, fingerprint };
+  const remoteLocation = { get addresses() { return reachable(); }, fingerprint };
   function snapshot({ local }) {
     const network = local && device?.network.screen() || null;
-    const location = { get addresses() { return local ? addresses : reachable(); }, fingerprint };
+    const location = local ? ownLocation : remoteLocation;
     return displaySnapshot({ timer, setup, pairing, location, network, setupRequired: !config.admin,
       // A TV that asks for this has reached the kiosk over the network.
       offline: local && !demo && (network ? network.offline : !addresses.length),

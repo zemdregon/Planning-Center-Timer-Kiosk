@@ -3,6 +3,29 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { tvFixture } = require('./helpers/tv-fixture');
 
+test('one native status read per poll updates both the control and the idle screen', async () => {
+  const { boot, storage } = tvFixture();
+  const ctx = boot({ desktop: true });
+  const native = ctx.TVNative.call;
+  let reads = 0;
+  ctx.TVNative.call = (method, raw) => {
+    if (method === 'read' && JSON.parse(raw).name === 'host.oauth') reads++;
+    return native(method, raw);
+  };
+  const status = async () => JSON.parse(await ctx.serviceTimerDispatchLocal(JSON.stringify({
+    method: 'GET', path: '/api/pco/status',
+  }))).body;
+  const display = () => JSON.parse(ctx.serviceTimerDisplay('[]'));
+  storage.set('host.oauth', { refreshedAt: Date.now() });
+  assert.equal((await status()).connected, true);
+  assert.equal(display().pcoConnected, true);
+  assert.equal(reads, 1);
+  storage.delete('host.oauth');
+  assert.equal((await status()).connected, false);
+  assert.equal(display().pcoConnected, false);
+  assert.equal(reads, 2);
+});
+
 // Exercise the exact bundled JavaScript evaluated by the TV runtime. The
 // bridge below simulates OS-backed storage and HTTPS with fixture data only.
 test('portable TV runtime: QR, admin, OAuth, plan, timer and restart', async () => {
