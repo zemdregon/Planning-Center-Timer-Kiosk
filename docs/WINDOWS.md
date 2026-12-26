@@ -49,6 +49,11 @@ when you are ready to load it.
 
 Move the mouse or press **Esc** to show the menu: start, pause, next item, hold,
 choose a service, show the phone code, **All settings** and **Close kiosk screen**.
+If the screen receives no update for more than 2.5 seconds, **Local update
+delayed** shows the age of the last update. The clock keeps counting from that
+update. A paused item or hold stays frozen. The next update restores the usual
+connection status.
+
 Closing the screen keeps the kiosk running for other devices. Its icon in the
 notification area brings the screen back, opens the settings or quits.
 

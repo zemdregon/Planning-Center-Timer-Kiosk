@@ -13,9 +13,6 @@ function shiftItem(fields, delta) {
 
 function shiftTimer(state, delta) {
   let next = shiftItem(state, delta);
-  if (next !== state && state.run) {
-    next.run = { ...state.run, checkpointAt: state.run.checkpointAt + delta };
-  }
   if (next.deadline !== state.deadline && Number.isFinite(state.automation?.at)) {
     next.automation = { ...state.automation, at: state.automation.at + delta };
   }
@@ -25,6 +22,11 @@ function shiftTimer(state, delta) {
   if (undo && undo.interruptedAt == null) {
     const fields = shiftItem(undo.fields, delta);
     if (fields !== undo.fields) next = { ...next, undo: { ...undo, fields } };
+  }
+  // A pause may still have a running undo point. Move its checkpoint with
+  // it so another restart cannot apply the same correction twice.
+  if (next !== state && !state.schedule && state.run) {
+    next.run = { ...state.run, checkpointAt: state.run.checkpointAt + delta };
   }
   return next;
 }

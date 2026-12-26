@@ -52,8 +52,9 @@ automatic playback still follow the published times. An automatic service can
 therefore move to an earlier or later item. Pauses and emergency holds stay frozen.
 
 The kiosk saves a corrected deadline without logging an operator action or
-changing the revision. If storage is unavailable it keeps counting in memory
-and retries on the next timer update after five seconds. After a restart only
+changing the revision. A headless Linux kiosk also checks its clock on each
+scheduler tick while all screens are offline. If storage is unavailable it keeps
+counting in memory and retries on the next timer update after five seconds. After a restart only
 the saved clock times are available. The kiosk counts time away using the wall
 clock, treating a restart before the last saved command as zero time away.
 
@@ -62,7 +63,8 @@ clock, treating a restart before the last saved command as zero time away.
 The kiosk reads the last committed timer and ignores unfinished temporary writes.
 It can rebuild the selected items offline from the saved service order and item
 positions, or from the automatic schedule. A damaged undo record or history
-checkpoint does not prevent playback. A manual countdown whose published time
+checkpoint does not prevent playback. A screen can still show the timer if its
+saved name, warning, or cue is unreadable. A manual countdown whose published time
 is missing switches to Full item length and keeps its current countdown.
 
 If the file is incomplete or the selection cannot be recovered, the kiosk starts

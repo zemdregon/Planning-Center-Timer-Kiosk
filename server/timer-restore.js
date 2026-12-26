@@ -1,17 +1,31 @@
 'use strict';
 
 const isRecord = value => value && typeof value === 'object' && !Array.isArray(value);
-const nonnegative = value => Number.isFinite(value) && value >= 0;
+const validMs = value => Number.isFinite(value) && Math.abs(value) <= Number.MAX_SAFE_INTEGER;
+const nonnegative = value => validMs(value) && value >= 0;
 const validId = id => typeof id === 'string' ? id.trim().length > 0 : Number.isSafeInteger(id);
 const hasTotals = entry => nonnegative(entry?.plannedSeconds) && nonnegative(entry.actualMs);
 const validItems = items => Array.isArray(items) && items.length > 0 && items.every(item =>
-  typeof item?.title === 'string' && nonnegative(item.seconds) &&
+  typeof item?.title === 'string' && nonnegative(item.seconds) && validMs(item.seconds * 1000) &&
   (item.excluded == null || Array.isArray(item.excluded)));
+
+// Drop invalid optional fields that would prevent typed native clients
+// from decoding an otherwise usable snapshot.
+function preferences(fields) {
+  if (!Number.isInteger(fields.warning) || fields.warning < 0 || fields.warning > 3600) delete fields.warning;
+  if (typeof fields.showNext !== 'boolean') delete fields.showNext;
+  if (!['duration', 'schedule'].includes(fields.preferredTimingMode)) delete fields.preferredTimingMode;
+}
 
 // Validate both the current selection and the one an undo would put back on
 // screen. Never guess an item from a title, which can occur more than once.
 function playback(fields, planClock) {
   if (!isRecord(fields)) return false;
+  preferences(fields);
+  if (typeof fields.name !== 'string') delete fields.name;
+  if (fields.hold && !isRecord(fields.hold)) fields.hold = {};
+  if (fields.deadline != null && !validMs(fields.remaining)) delete fields.remaining;
+  if (fields.timingMode !== 'schedule') delete fields.starts;
   const { order, itemSlots, index } = fields;
   if (order != null && !validItems(order)) return false;
   fields.times = Array.isArray(fields.times) ? fields.times.filter(time =>
@@ -42,7 +56,7 @@ function playback(fields, planClock) {
   if (fields.deadline == null) fields.itemRunStartedAt = null;
   // A broken elapsed marker would turn pauses and mode switches into NaN.
   // Fall back to the deadline or frozen time just as older timers do.
-  if (!nonnegative(fields.itemElapsedMs) || (fields.deadline != null && !Number.isFinite(fields.itemRunStartedAt))) {
+  if (!nonnegative(fields.itemElapsedMs) || (fields.deadline != null && !validMs(fields.itemRunStartedAt))) {
     delete fields.itemElapsedMs;
     delete fields.itemRunStartedAt;
   }
@@ -53,7 +67,7 @@ function playback(fields, planClock) {
     if (!clock) fields.timingMode = 'duration';
     fields.starts = clock?.starts ?? null;
   }
-  return fields.deadline == null ? Number.isFinite(fields.remaining) : Number.isFinite(fields.deadline);
+  return fields.deadline == null ? validMs(fields.remaining) : validMs(fields.deadline);
 }
 
 // The native adapters only allow the committed file and its temporary
@@ -69,6 +83,7 @@ module.exports = function restoreTimer(text, planClock) {
   const history = Array.isArray(state.history) ? state.history.filter(hasTotals) : [];
   if (typeof state.revision !== 'string' || !state.revision) delete state.revision;
   if (state.items == null && !state.order && !state.schedule && !state.hold) {
+    preferences(state);
     const idle = { events, history };
     for (const key of ['revision', 'preferredTimingMode', 'warning', 'showNext']) {
       if (state[key] != null) idle[key] = state[key];
@@ -80,7 +95,7 @@ module.exports = function restoreTimer(text, planClock) {
   if (!playback(state, planClock)) return { events, history };
   if (state.undo && (state.hold || !playback(state.undo.fields, planClock))) delete state.undo;
   const { run } = state;
-  if (run && (!Number.isFinite(run.checkpointAt) || !Array.isArray(run.items) ||
+  if (run && (!validMs(run.checkpointAt) || !Array.isArray(run.items) ||
       run.items.length !== (state.order || state.items).length || !run.items.every(hasTotals))) {
     // Use the existing partial-run path without sacrificing playback.
     state.run = null; // A damaged checkpoint is not a pre-history timer.

@@ -39,9 +39,10 @@ struct TimerState {
   let automation: CueStatus?
   let role: String
   private let remainingAtRead: Double
-  private let read = SnapshotTime()
+  private let read: SnapshotTime
 
-  init(_ json: JSON) {
+  init(_ json: JSON, read: SnapshotTime = SnapshotTime()) {
+    self.read = read
     let starts = json["starts"] as? [Any] ?? []
     let date = { (value: Any?) in (value as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue / 1000) } }
     items = (json["items"] as? [JSON] ?? []).enumerated().map { at, item in
@@ -114,6 +115,8 @@ struct TimerState {
   private(set) var signingIn = false
   var errorMessage: String?
   private var busy = false
+  @ObservationIgnored private var polling = false
+  @ObservationIgnored private var pollNumber = 0
   private let signIn = PlanningCenterSignIn()
 
   init(connection: KioskConnection, isLocal: Bool) {
@@ -138,8 +141,15 @@ struct TimerState {
     }
   }
 
-  /// Polls until the task is cancelled or the session ends.
+  /// Either window can own polling. A second window waits for the first
+  /// to close so we never send two periodic requests for the same session.
   func run() async {
+    while polling && !Task.isCancelled && !signedOut {
+      try? await Task.sleep(for: .milliseconds(750))
+    }
+    guard !Task.isCancelled, !signedOut else { return }
+    polling = true
+    defer { polling = false }
     var turn = 0
     while !Task.isCancelled && !signedOut {
       if turn % 7 == 0 { await refresh() } else { await refreshTimer() }
@@ -155,19 +165,33 @@ struct TimerState {
       guard isLocal || status["authenticated"] as? Bool == true else { signedOut = true; return }
       let state = try await connection.get("state")
       services = (state["services"] as? [JSON] ?? []).compactMap(Service.init)
-      await refreshTimer()
+      guard await refreshTimer() else { return }
       if timer?.role != "viewer" { try await refreshPlanningCenter() }
-      reachable = true
     } catch { note(error) }
   }
-  private func refreshTimer() async {
-    guard !busy else { return }
+  @discardableResult private func refreshTimer() async -> Bool {
+    guard !busy, !signedOut, !Task.isCancelled else { return false }
+    // Automatic transitions can have the same revision. Order overlapping
+    // manual and periodic refreshes by request, even when one fails.
+    pollNumber += 1
+    let request = pollNumber
     let before = timer?.revision
+    let sent = ContinuousClock().now
+    func current() -> Bool {
+      !Task.isCancelled && !signedOut && !busy && request == pollNumber && timer?.revision == before
+    }
     do {
-      let next = TimerState(try await connection.get("timer"))
-      if !busy && timer?.revision == before { timer = next }
+      let data = try await connection.get("timer")
+      guard current() else { return false }
+      let sample = SnapshotTime(sent: isLocal ? nil : sent)
+      guard sample.isFresh() else { reachable = false; return false }
+      timer = TimerState(data, read: sample)
       reachable = true
-    } catch { note(error) }
+      return true
+    } catch {
+      if current() { note(error) }
+      return false
+    }
   }
   private func refreshPlanningCenter() async throws {
     let status = try await connection.get("pco/status")
@@ -188,12 +212,19 @@ struct TimerState {
   }
 
   func command(_ action: String, _ arguments: JSON = [:]) {
-    guard let timer, !busy, canControl || (action == "hold" && canOperate) else { return }
+    guard let timer, !busy, !signedOut, canControl || (action == "hold" && canOperate) else { return }
+    busy = true
+    pollNumber += 1
     attempt { [self] in
-      busy = true
       defer { busy = false }
       let body: JSON = ["action": action, "revision": timer.revision, "indexAtClick": timer.index].merging(arguments) { $1 }
-      self.timer = TimerState(try await connection.post("timer", body))
+      do {
+        self.timer = TimerState(try await connection.post("timer", body))
+        reachable = true
+      } catch {
+        note(error)
+        throw error
+      }
     }
   }
   func toggle() { if let timer, timer.loaded, !timer.held { command(timer.running ? "pause" : "start") } }

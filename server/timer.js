@@ -284,7 +284,13 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
   // the wall clock, but never give time back before the last saved command.
   const sampleClock = playbackClock(elapsedMs);
   const boot = Date.now();
-  if (state.run?.checkpointAt > boot) state = shiftTimer(state, boot - state.run.checkpointAt);
+  if (!state.schedule && state.run?.checkpointAt > boot) {
+    const corrected = shiftTimer(state, boot - state.run.checkpointAt);
+    if (corrected !== state) {
+      state = corrected;
+      retryAt = 0; // Persist on the first sample, even if no command follows.
+    }
+  }
 
   const cues = output && mountCues(app, { ...output, read: () => state, persist, scheduled, sampleTime, elapsedMs });
   function persist(next) {
@@ -502,7 +508,7 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
       remaining: view.remaining, warning: view.warning ?? 60, hold: !!view.hold, cue: view.cue?.text || null,
       mode: view.schedule ? 'Automatic schedule' : view.timingMode === 'schedule' ? 'End item on time' : 'Full item length' };
   }
-  return { displaySnapshot, cueTick: cues?.tick, revision: () => state.revision, active: () => !!state.items, activeId: () => state.items ? state.id : null, holding: () => !!state.hold, close };
+  return { displaySnapshot, syncClock: sampleTime, cueTick: cues?.tick, revision: () => state.revision, active: () => !!state.items, activeId: () => state.items ? state.id : null, holding: () => !!state.hold, close };
 };
 module.exports.transition = transition;
 module.exports.scheduled = scheduled;
