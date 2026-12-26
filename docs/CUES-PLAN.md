@@ -1,7 +1,7 @@
 # ProPresenter cues and MIDI plans
 
-Linux, Windows, Mac and Apple TV kiosks can run a ProPresenter macro
-or show or clear a stage message when the timer reaches a chosen point.
+Linux, Windows, Mac and Apple TV kiosks can run a ProPresenter macro,
+start or stop a ProPresenter timer, or show or clear a stage message.
 This is separate from **Stage cue**,
 which puts text on Service Timer's own screens. The kiosk sends the commands
 even with no remote connected. On Apple TV keep the hosting app open.
@@ -17,7 +17,8 @@ send unencrypted HTTP commands.
    it to get Planning Center item IDs.
 3. As an administrator, save the ProPresenter computer's private IPv4 address
    and port on the kiosk. Add a cue for an item. A macro ID identifies the macro
-   in ProPresenter. A stage message can have up to 180 characters.
+   in ProPresenter. For timer actions, enter the ProPresenter timer ID.
+   A stage message can have up to 180 characters.
 4. **Send now** performs the saved action immediately, even while automation is
    switched off. Try this in rehearsal. It does not count as the automatic send.
 5. An administrator or operator switches cues on for this run. Saving edits,
@@ -55,11 +56,12 @@ Check ProPresenter before sending again. There are no automatic retries.
 | Action | Request |
 | --- | --- |
 | Run a macro | `GET /v1/macro/{id}/trigger` |
+| Start or stop a timer | `GET /v1/timer/{id}/start` or `GET /v1/timer/{id}/stop` |
 | Show stage message | `PUT /v1/stage/message` with plain UTF-8 text |
 | Clear stage message | `DELETE /v1/stage/message` |
 
 Each [native bridge](DEVELOPMENT.md) accepts only these actions. A macro
-ID uses 1–80 ASCII letters, digits, hyphens or underscores. See the
+or timer ID uses 1–80 ASCII letters, digits, hyphens or underscores. See the
 [ProPresenter reference](https://openapi.propresenter.com/).
 
 ## Remote API
@@ -82,7 +84,8 @@ back on.
 Every successful write returns the GET response. A stale edit returns 409.
 Keep each cue's `id`, omitting it for a new cue. Set `itemId`, `when` (start,
 remaining, overtime, hold or release), `seconds` for remaining, `action`
-(macro, stage or clear) and `value` for the macro ID or stage text.
+(macro, timerStart, timerStop, stage or clear) and `value` for the macro ID,
+timer ID or stage text.
 
 ## How it runs
 
@@ -96,8 +99,8 @@ The Linux transport tests use a local HTTP server.
 
 ## Future work
 
-ProPresenter message triggers and timer start/stop, native output on other
-kiosks and MIDI are still planned. The proposed MIDI bridge lists devices with
+ProPresenter message triggers, native output on other kiosks and MIDI are
+still planned. The proposed MIDI bridge lists devices with
 `midiOutputs()` and sends one message with `midiSend(output, bytes)`. Start with
 Note On and Off, Control Change, Program Change and MIDI Show Control "GO".
 

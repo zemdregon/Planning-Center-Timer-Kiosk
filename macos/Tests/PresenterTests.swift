@@ -41,6 +41,12 @@ final class PresenterTests: XCTestCase {
     cue.seconds = 60
     XCTAssertTrue(cue.valid)
     XCTAssertNil(cue.json["id"])
+    for action in [PresenterCue.Action.timerStart, .timerStop] {
+      cue.action = action
+      XCTAssertTrue(cue.valid)
+      XCTAssertEqual(cue.json["action"] as? String, action.rawValue)
+      XCTAssertEqual(cue.json["value"] as? String, "house-lights_1")
+    }
     cue.value = "abc/def"
     XCTAssertFalse(cue.valid)
     cue.action = .stage

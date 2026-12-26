@@ -56,6 +56,10 @@ Load the plan again to get changes from Planning Center.
 
 - **Roles:** administrators, operators and viewers, with kiosk accounts or
   [Planning Center accounts](docs/ACCOUNTS.md).
+- **Operator handoff:** [one controller at a time](docs/ACCOUNTS.md#one-controller-at-a-time)
+  on kiosks that choose it. Shared control is the default.
+- **[ProPresenter cues](docs/CUES-PLAN.md)** on Linux, Windows, Mac and Apple TV.
+  Trigger macros, stage messages or timers from the service countdown.
 - **During a service:** emergency hold, stage cues, exact times, undo, and planned
   against actual times.
 - **More screens:** a TV can [follow another kiosk](docs/TV.md#follow-another-kiosk).

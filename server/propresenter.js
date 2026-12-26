@@ -24,7 +24,7 @@ function rule(value) {
   }
   if (action === 'clear') return cue;
   if (typeof argument !== 'string') return null;
-  if (action === 'macro') {
+  if (['macro', 'timerStart', 'timerStop'].includes(action)) {
     if (!/^[A-Za-z0-9_-]{1,80}$/.test(argument)) return null;
   } else if (action === 'stage') {
     if (!argument.trim() || Array.from(argument).length > 180 || /[\u0000\ud800-\udfff]/u.test(argument)) return null;
@@ -42,7 +42,13 @@ function rules(values) {
 function send(cueHttp, target, cue) {
   const { address, port } = target;
   if (cue.action === 'macro') return cueHttp(address, port, 'GET', '/v1/macro/' + cue.value + '/trigger', '');
-  return cueHttp(address, port, cue.action === 'stage' ? 'PUT' : 'DELETE', '/v1/stage/message', cue.value || '');
+  if (cue.action === 'timerStart' || cue.action === 'timerStop') {
+    const command = cue.action === 'timerStart' ? 'start' : 'stop';
+    return cueHttp(address, port, 'GET', '/v1/timer/' + cue.value + '/' + command, '');
+  }
+  if (cue.action === 'stage') return cueHttp(address, port, 'PUT', '/v1/stage/message', cue.value);
+  if (cue.action === 'clear') return cueHttp(address, port, 'DELETE', '/v1/stage/message', '');
+  throw new Error('Unknown ProPresenter action.');
 }
 
 module.exports = { connection, rules, send };

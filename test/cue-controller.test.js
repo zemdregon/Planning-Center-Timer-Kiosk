@@ -62,6 +62,23 @@ test('only fixed actions, canonical private IPv4 addresses and bounded messages 
   assert.equal(rules([{ ...warning, id: '2', value: '🎤'.repeat(180) }]).length, 1);
 });
 
+test('ProPresenter timers start and stop only by saved ID, including on hold', async t => {
+  const value = 'countdown_2-A';
+  const f = await setup(t, null, [
+    { ...intro, action: 'timerStart', value },
+    { ...intro, action: 'timerStop', when: 'hold', value },
+  ]);
+  for (const invalid of ['', 'a/b', 'abc?x', '%2F', 'x'.repeat(81)]) {
+    assert.equal((await f.local('cues', { ...f.saved, cues: [{ ...intro, action: 'timerStart', value: invalid }] })).status, 400);
+  }
+  await f.command('start');
+  await f.command('hold');
+  await flush();
+  assert.deepEqual(f.calls, ['start', 'stop'].map(command => [
+    target.address, target.port, 'GET', '/v1/timer/' + value + '/' + command, '',
+  ]));
+});
+
 test('bundled host reserves before sending, restores after restart and keeps transport revisions stable', async t => {
   const f = await setup(t);
   const running = await f.command('start');

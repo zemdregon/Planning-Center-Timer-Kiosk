@@ -3,7 +3,7 @@ import Foundation
   import FoundationNetworking
 #endif
 
-/// Separate from the authenticated Planning Center session. Only the three
+/// Separate from the authenticated Planning Center session. Only the
 /// supported requests can be constructed, even if saved settings are damaged.
 struct PresenterOutput: Decodable {
   let address, method, path, body: String
@@ -20,7 +20,9 @@ struct PresenterOutput: Decodable {
     case "GET":
       let fields = path.components(separatedBy: "/")
       guard body.isEmpty, fields.count == 5, fields[0].isEmpty, fields[1] == "v1",
-        fields[2] == "macro", fields[4] == "trigger", (1...80).contains(fields[3].utf8.count),
+        (fields[2] == "macro" && fields[4] == "trigger") ||
+          (fields[2] == "timer" && ["start", "stop"].contains(fields[4])),
+        (1...80).contains(fields[3].utf8.count),
         fields[3].allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") })
       else { return nil }
     case "PUT":

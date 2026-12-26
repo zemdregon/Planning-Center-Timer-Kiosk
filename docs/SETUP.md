@@ -104,8 +104,10 @@ for the timeout and the emergency controls that remain available.
 1. Open **Settings › ProPresenter** and choose **Set up…**. Enter the private
    IPv4 address and port from ProPresenter's network settings. Use a trusted
    network because these messages travel without encryption.
-2. With a service loaded, choose **Add cue…**. Pick an item, when to act and
-   the macro or stage message. An unmatched cue stays available for editing.
+2. With a service loaded, choose **Add cue…**. Pick an item and when to act.
+   Choose a macro, a stage message or a ProPresenter timer. For **Start timer**
+   or **Stop timer**, enter the timer ID from ProPresenter. These actions leave
+   the kiosk countdown alone. Unmatched cues stay available for editing.
 3. During rehearsal, choose **Send now…** to test a saved cue. Confirming runs
    the action immediately, even when automatic cues are off.
 4. Choose **Turn on** for the current service. The **Timer** page also shows the

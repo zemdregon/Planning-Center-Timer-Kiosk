@@ -12,7 +12,18 @@ pub const ACTION: &[(&str, &str)] = &[
     ("macro", "Run macro"),
     ("stage", "Show stage message"),
     ("clear", "Clear stage message"),
+    ("timerStart", "Start timer"),
+    ("timerStop", "Stop timer"),
 ];
+
+pub fn value_title(action: &str) -> Option<&'static str> {
+    match action {
+        "macro" => Some("Macro ID"),
+        "stage" => Some("Stage message"),
+        "timerStart" | "timerStop" => Some("Timer ID"),
+        _ => None,
+    }
+}
 
 pub fn list(value: &Value) -> &[Value] {
     value.as_array().map_or(&[], Vec::as_slice)
@@ -62,6 +73,17 @@ pub fn update(data: &Value, index: Option<usize>, change: Option<Value>) -> Valu
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn timer_actions_use_the_presenter_timer_id() {
+        for (action, title) in [("timerStart", "Start timer"), ("timerStop", "Stop timer")] {
+            let cue = json!({ "when": "start", "action": action, "value": "Timer_1-A" });
+            assert_eq!(value_title(action), Some("Timer ID"));
+            assert_eq!(describe(&cue), format!("Item starts · {title} · Timer_1-A"));
+        }
+        assert_eq!(value_title("clear"), None);
+        assert_eq!(value_title("macro"), Some("Macro ID"));
+    }
 
     #[test]
     fn revisions_and_cue_ids_survive_edits_and_removal() {

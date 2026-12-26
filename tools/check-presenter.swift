@@ -17,6 +17,7 @@ private final class Fixture: URLProtocol {
     let status: Int
     switch (request.httpMethod, url.path) {
     case ("GET", "/v1/macro/intro_1-A/trigger"): status = 204
+    case ("GET", "/v1/timer/clock_1/start"), ("GET", "/v1/timer/clock_1/stop"): status = 204
     case ("PUT", "/v1/stage/message"):
       precondition(request.value(forHTTPHeaderField: "Content-Type") == "text/plain; charset=utf-8")
       status = 200
@@ -41,6 +42,9 @@ private final class Fixture: URLProtocol {
       precondition(PresenterOutput(address: address, method: "GET", path: macro, body: "", port: 80).request() == nil)
     }
     for (method, path, body, expected) in [
+      ("GET", "/v1/timer/clock_1/start", "", true), ("GET", "/v1/timer/clock_1/stop", "", true),
+      ("GET", "/v1/timer/clock_1/trigger", "", false), ("GET", "/v1/macro/clock_1/start", "", false),
+      ("GET", "/v1/timer/a/b/start", "", false), ("GET", "/v1/timer/clock_1/start", "x", false),
       ("GET", macro, "", true), ("PUT", stage, "Ready 🎤", true), ("DELETE", stage, "", true),
       ("GET", "/v1/macro/error/trigger", "", false), ("GET", "/v1/macro/moved/trigger", "", false),
       ("GET", "/v1/macro/../trigger", "", false), ("GET", macro + "?query", "", false),

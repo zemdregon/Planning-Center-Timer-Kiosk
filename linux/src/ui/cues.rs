@@ -236,8 +236,9 @@ async fn edit(parent: &gtk::Button, data: &Value, at: Option<usize>) -> Option<V
     when.connect_selected_notify(show_seconds);
     let show_value = clone!(#[weak] value, move |action: &adw::ComboRow| {
         let Some(&(name, _)) = ACTION.get(action.selected() as usize) else { return };
-        value.set_title(if name == "stage" { "Stage message" } else { "Macro ID" });
-        value.set_visible(name != "clear");
+        let title = model::value_title(name);
+        value.set_title(title.unwrap_or_default());
+        value.set_visible(title.is_some());
     });
     show_value(&action);
     action.connect_selected_notify(show_value);
@@ -254,6 +255,8 @@ async fn edit(parent: &gtk::Button, data: &Value, at: Option<usize>) -> Option<V
         "action": ACTION.get(action.selected() as usize)?.0,
     });
     if change["when"] == "remaining" { change["seconds"] = (seconds.value() as u32).into(); }
-    if change["action"] != "clear" { change["value"] = value.text().as_str().into(); }
+    if model::value_title(change["action"].as_str()?).is_some() {
+        change["value"] = value.text().as_str().into();
+    }
     Some(change)
 }
