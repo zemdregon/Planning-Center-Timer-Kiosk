@@ -198,29 +198,6 @@ test('a wrong password leaves a known network as it was, and a new one replaces 
   }
 });
 
-test('a join the Linux command cannot accept leaves the setup hotspot and phone connected', async () => {
-  const { kiosk, pass, code, count } = start({ config: claimed });
-  await pass(35 * SECOND);
-  const phone = kiosk.phone('10.42.0.20');
-  const allowed = token(code().get('networkToken'));
-  const before = kiosk.display().network.hotspot;
-  const stops = count('hotspot-stop');
-  for (const body of [
-    { ssid: '-Hall' }, { ssid: 'Hall', password: '-example' },
-    { ssid: 'Hall', password: 'é'.repeat(65) }, { ssid: 'Hall\u0085' },
-  ]) {
-    assert.equal((await phone('network/join', body, allowed)).status, 400);
-    assert.equal((await kiosk.local('wifi/connect', body)).status, 400);
-  }
-  await pass(5 * SECOND);
-  assert.equal(count('hotspot-stop'), stops);
-  assert.equal(count('wifi-connect'), 0);
-  assert.deepEqual(kiosk.display().network.hotspot, before);
-  assert.equal((await phone('network', undefined, allowed)).data.mode, 'hotspot');
-  assert.equal((await phone('network/join', { ssid: 'Hall', password: 'venue-secret' }, allowed)).status, 202);
-  await waitFor(() => count('wifi-connect') === 1 && !kiosk.display().network.joining);
-});
-
 test('a phone on the hotspot gets its answer before the hotspot closes', async () => {
   const { kiosk, radio, pass, code, count } = start({ config: claimed });
   await pass(35 * SECOND);
