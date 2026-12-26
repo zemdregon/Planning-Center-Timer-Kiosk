@@ -9,6 +9,15 @@ a Service Timer kiosk. For NixOS, Windows, macOS and TVs, see
 > 2026.8.5-beta.2 are the older kiosk and have no `install.sh` to download, so the
 > commands below work only after the next release.
 
+## Display language
+
+The Linux app, its browser sign-in page and command-line help use the language
+set at startup. To try Spanish on the desktop, run
+`LANGUAGE=es service-timer --windowed`. The first nonempty setting in
+`LANGUAGE`, `LC_ALL`, `LC_MESSAGES` and `LANG` applies. Regional variants such
+as `es_MX.UTF-8` work. The default is English. Translations live in
+`linux/src/i18n.rs` and [the shared display](DEVELOPMENT.md#languages).
+
 ## What you need
 
 | System | Oldest version | Computers |

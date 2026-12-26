@@ -3,6 +3,7 @@
 mod clock;
 mod colors;
 mod host;
+mod i18n;
 mod options;
 mod ui;
 

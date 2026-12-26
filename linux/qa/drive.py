@@ -113,7 +113,7 @@ def picture(name):
 
 
 def start(*args, folder=data, **extra):
-    env = {**os.environ, "SERVICE_TIMER_QA_DATA": folder, "SERVICE_TIMER_QA_SYNTHETIC_PCO": "1", "SERVICE_TIMER_PORTS": "18443", **extra}
+    env = {**os.environ, "LANGUAGE": "en", "SERVICE_TIMER_QA_DATA": folder, "SERVICE_TIMER_QA_SYNTHETIC_PCO": "1", "SERVICE_TIMER_PORTS": "18443", **extra}
     return subprocess.Popen([app, *args], env=env)
 
 
@@ -226,6 +226,19 @@ try:
 
     # The running app: only /api, only TLS, post-quantum when offered.
     subprocess.run(["node", os.path.join(os.path.dirname(__file__), "listener.js"), "18443"], check=True)
+    stop(kiosk)
+
+    # The same saved timer in a Spanish locale. The host draws the hold
+    # message, GTK names the controls and the imported item keeps its title.
+    kiosk = start(LANGUAGE="es_MX:en")
+    look("Pausa de emergencia · Espera", exact=False)
+    look("Welcome", exact=False)
+    keys("Escape")
+    press("Ajustes")
+    look("Quitar pausa…", BUTTONS)
+    picture("17-es-timer")
+    page("Teléfonos y pantallas")
+    look("Mostrar código en las pantallas", BUTTONS)
     stop(kiosk)
 
     # A restart keeps the sign-in, the service and the hold.

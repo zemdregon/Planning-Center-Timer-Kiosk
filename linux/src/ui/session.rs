@@ -2,6 +2,7 @@
 //! requests they make. The Linux twin of macos/Controls/KioskSession.swift.
 use super::{control::Control, signin::SignIn};
 use crate::{clock::SnapshotTime, host::Host, options::Options};
+use crate::i18n::{self, tr};
 use adw::prelude::*;
 use gtk::glib;
 use serde_json::{Value, json};
@@ -49,7 +50,7 @@ impl Timer {
     pub fn items(&self) -> Vec<Item> {
         let items = self.items_json().iter().enumerate();
         items.map(|(at, item)| Item {
-            title: item["title"].as_str().unwrap_or("Untitled item").into(),
+            title: item["title"].as_str().unwrap_or(tr("Untitled item")).into(),
             seconds: item["seconds"].as_i64().unwrap_or(0),
             start: self.json["starts"][at].as_f64(),
         }).collect()
@@ -96,9 +97,9 @@ impl Timer {
         let items = self.items_json();
         let current = usize::try_from(self.index()).ok().and_then(|at| items.get(at));
         match (current, items.first()) {
-            (Some(item), _) => item["title"].as_str().unwrap_or("Untitled item").into(),
-            (None, Some(first)) if first["pre"] == true => "Pre-service starts in".into(),
-            (None, Some(_)) => "Service starts in".into(),
+            (Some(item), _) => item["title"].as_str().unwrap_or(tr("Untitled item")).into(),
+            (None, Some(first)) if first["pre"] == true => tr("Pre-service starts in").into(),
+            (None, Some(_)) => tr("Service starts in").into(),
             _ => String::new(),
         }
     }
@@ -107,15 +108,16 @@ impl Timer {
     }
     pub fn status(&self) -> String {
         if self.held() {
-            return "Emergency hold · Stand by".into();
+            return tr("Emergency hold · Stand by").into();
         }
-        let parts = [(!self.running()).then_some("Paused"), (self.remaining() < 0.0).then_some("Overtime")];
+        let parts = [(!self.running()).then_some(tr("Paused")), (self.remaining() < 0.0).then_some(tr("Overtime"))];
         parts.into_iter().flatten().collect::<Vec<_>>().join(" · ")
     }
     pub fn finish(&self) -> Option<String> {
         let (variance, finish) = (self.json["variance"]["varianceMs"].as_f64()?, self.json["variance"]["predictedFinishAt"].as_f64()?);
-        let word = if variance > 0.0 { "behind" } else { "ahead" };
-        Some(format!("{} · {} {word}", clock(finish, false), super::screen::countdown(variance.abs())))
+        let time = clock(finish, false);
+        let difference = super::screen::countdown(variance.abs());
+        Some(if variance > 0.0 { i18n::behind(time, difference) } else { i18n::ahead(time, difference) })
     }
     pub fn last_action(&self) -> Option<String> {
         let last = &self.json["lastAction"];
@@ -285,7 +287,7 @@ impl Session {
         glib::spawn_future_local(async move {
             if let Err(message) = work.await {
                 let dialog = adw::AlertDialog::new(Some("Service Timer"), Some(&message));
-                dialog.add_response("ok", "OK");
+                dialog.add_response("ok", tr("OK"));
                 // The button that was pressed may be gone by now.
                 let window = parent.upgrade().and_then(|parent| parent.root()).and_downcast::<gtk::Window>();
                 dialog.present(window.or_else(|| gtk::Application::default().active_window()).as_ref());
@@ -321,7 +323,7 @@ impl Session {
                 plans.push(Plan {
                     id,
                     title: text("title").unwrap_or_default(),
-                    kind: kind["name"].as_str().map(str::to_owned).or_else(|| text("serviceTypeName")).unwrap_or_else(|| "Service".into()),
+                    kind: kind["name"].as_str().map(str::to_owned).or_else(|| text("serviceTypeName")).unwrap_or_else(|| tr("Service").into()),
                     date: text("shortDates").or_else(|| text("sortDate")).unwrap_or_default(),
                     saved: plan["existing"].as_bool().unwrap_or(false),
                 });
@@ -337,7 +339,7 @@ impl Session {
             self.post("pco/import", json!({ "planIds": [plan] })).await?;
         }
         self.refresh().await;
-        let service = saved(self).ok_or("This plan is no longer available.")?;
+        let service = saved(self).ok_or(tr("This plan is no longer available."))?;
         self.load(&service.id).await
     }
     pub async fn load(self: &Rc<Self>, service: &str) -> Outcome {
@@ -359,7 +361,7 @@ impl Session {
         self.changed();
         let work = async {
             let start = self.post("pco/oauth/start", json!({})).await?;
-            let url = start["url"].as_str().ok_or("The kiosk sent an invalid Planning Center address.")?;
+            let url = start["url"].as_str().ok_or(tr("The kiosk sent an invalid Planning Center address."))?;
             if let Some((code, state)) = self.sign_in.authorize(url, window.as_ref()).await? {
                 self.post("pco/oauth/finish", json!({ "code": code, "state": state })).await?;
             }

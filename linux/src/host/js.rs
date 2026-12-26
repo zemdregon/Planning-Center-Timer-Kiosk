@@ -223,6 +223,7 @@ fn install<'js>(ctx: &Ctx<'js>, bridge: &Arc<Bridge>, replies: &Replies, queue: 
     globals.set("__app", app)?;
     globals.set("TVNativeDemo", false)?;
     globals.set("TVNativeDesktop", true)?;
+    globals.set("TVNativeLanguage", crate::i18n::language())?;
     ctx.eval::<(), _>(PRELUDE)?;
     let mut options = rquickjs::context::EvalOptions::default();
     options.strict = false;
