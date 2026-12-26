@@ -118,7 +118,7 @@ internal sealed class HostPlatform : IDisposable
         Uri.TryCreate(address, UriKind.Absolute, out var url) && url.Scheme == Uri.UriSchemeHttps &&
         url.Host == "api.planningcenteronline.com" && url.Port == 443 && url.UserInfo == "" && url.Fragment == "";
 
-    // The host has no asynchronous bridge, so its thread waits here. The kiosk
+    // Planning Center uses the synchronous bridge, so its thread waits here. The kiosk
     // screen keeps counting by itself meanwhile.
     private JsonObject Request(JsonObject args)
     {

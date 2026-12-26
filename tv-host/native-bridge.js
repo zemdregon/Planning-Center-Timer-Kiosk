@@ -34,4 +34,15 @@ async function nativeFetch(url, { headers = {}, method = 'GET', body } = {}) {
   return { ok: response.status >= 200 && response.status < 300, status: response.status,
     headers: { get: name => response.headers?.[name.toLowerCase()] || null }, json: async () => JSON.parse(response.body) };
 }
-module.exports = { call, fetchJson, nativeFetch, run };
+// JavaScriptCore and V8 return results on its serial host queue via a callback.
+// Other native runtimes expose the same operation as a promise directly.
+function cueOutput(native) {
+  if (typeof native.sendCue !== 'function') return native.cueHttp;
+  return (address, port, method, path, body) => new Promise((resolve, reject) => {
+    native.sendCue(JSON.stringify({ address, port, method, path, body }), accepted => {
+      if (accepted === true) resolve();
+      else reject(new Error('ProPresenter request failed.'));
+    });
+  });
+}
+module.exports = { call, fetchJson, nativeFetch, run, cueOutput };

@@ -60,6 +60,8 @@ pub struct Bridge {
     pub client: Client,
     pub device: Value,
     pub synthetic: bool,
+    #[cfg(test)]
+    pub cue_requests: std::sync::Mutex<Vec<Value>>,
     pub bluetooth: Bluetooth,
     pub started: Instant,
     /// Set once the listener is open.
@@ -146,6 +148,12 @@ impl Bridge {
     fn run(&self, name: &str, args: &Value) -> Result<Value> {
         Ok(match name {
             "http" => self.client.send(args)?,
+            // A synthetic host in a Rust test never contacts a real presenter.
+            #[cfg(test)]
+            "cueHttp" if self.synthetic => {
+                super::lock(&self.cue_requests).push(args.clone());
+                Value::Null
+            }
             "cueHttp" => {
                 cues::send(args)?;
                 Value::Null

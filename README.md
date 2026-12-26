@@ -110,11 +110,12 @@ signing in, pairing and connecting a TV.
 | `GET`, `POST` | `/api/operators`, `/api/displays` | Accounts, and TVs that follow this kiosk |
 | `GET` | `/api/tv/status` | TV power, where the kiosk can read it |
 
+On kiosks with `capabilities.cues`, see the [ProPresenter API](docs/CUES-PLAN.md#remote-api).
+
 Only on Linux:
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| `GET`, `POST` | `/api/cues`, `/connections`, `/enabled`, `/test` | [ProPresenter cues](docs/CUES-PLAN.md#remote-api) |
 | `POST` | `/api/settings` | TV, restart and update settings |
 | `POST` | `/api/tv/on`, `/api/tv/off` | TV power over HDMI-CEC |
 | `GET`, `POST` | `/api/network`, `/api/network/join` | [Network setup](docs/NETWORK-SETUP.md) |
