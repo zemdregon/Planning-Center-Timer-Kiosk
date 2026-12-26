@@ -72,11 +72,6 @@ final class HostPlatform {
     private static byte[] digest(byte[] data) throws Exception { return MessageDigest.getInstance("SHA-256").digest(data); }
     private static String b64(byte[] data) { return Base64.encodeToString(data, Base64.NO_WRAP); }
     private static String b64url(byte[] data) { return Base64.encodeToString(data, Base64.NO_WRAP | Base64.URL_SAFE | Base64.NO_PADDING); }
-    private static String hex(byte[] data) {
-        StringBuilder value = new StringBuilder();
-        for (byte b : data) value.append(String.format(Locale.ROOT, "%02x", b & 255));
-        return value.toString();
-    }
     private String symbols(String nonce) throws Exception {
         ArrayList<Integer> pool = new ArrayList<>();
         ALPHABET.codePoints().forEach(pool::add);
@@ -161,10 +156,10 @@ final class HostPlatform {
                 case "randomToken": value = b64url(bytes(32)); break;
                 case "challenge": value = b64url(digest(a.getString("text").getBytes(StandardCharsets.UTF_8))); break;
                 case "equal": value = MessageDigest.isEqual(a.getString("a").getBytes(StandardCharsets.UTF_8), a.getString("b").getBytes(StandardCharsets.UTF_8)); break;
-                case "sha256Hex": value = hex(digest(a.getString("text").getBytes(StandardCharsets.UTF_8))); break;
+                case "sha256Hex": value = Hex.encode(digest(a.getString("text").getBytes(StandardCharsets.UTF_8))); break;
                 case "uuid": value = UUID.randomUUID().toString(); break;
                 case "fingerprint": value = b64(digest(certificate)); break;
-                case "fingerprintHex": value = hex(digest(certificate)); break;
+                case "fingerprintHex": value = Hex.encode(digest(certificate)); break;
                 case "symbols": value = symbols(a.getString("nonce")); break;
                 case "http": value = http(a); break;
                 default: throw new IllegalArgumentException();

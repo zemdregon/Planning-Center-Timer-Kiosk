@@ -495,21 +495,17 @@ public class MainActivity extends Activity {
             }
         });
     }
-    private final Runnable ticker = new Runnable() {
-        public void run() {
-            if (!active)
-                return;
-            if (connection != null || hostMode)
-                render();
-            handler.postDelayed(this, 200);
-        }
+    private final Runnable ticker = () -> {
+        if (active && (connection != null || hostMode))
+            render();
     };
     private void render() {
         if (snapshot == null || clock == null)
             return;
+        long started = SystemClock.uptimeMillis();
         long age = Math.max(0, SystemClock.elapsedRealtime() - received);
         JSONObject view = snapshot.optJSONObject("view");
-        boolean lost = age > 10000 && !hostMode;
+        boolean lost = age > ScreenRefresh.LOST_AFTER && !hostMode;
         boolean timing = !lost && "timer".equals(view.optString("screen"));
         boolean running = !snapshot.isNull("deadline");
         long remaining = !timing ? 0
@@ -518,30 +514,31 @@ public class MainActivity extends Activity {
         boolean over = timing && remaining < 0;
         boolean danger = timing && (over || snapshot.optBoolean("hold"));
         boolean warning = timing && remaining <= snapshot.optLong("warning", 60) * 1000;
-        if (!lost && (timing || hostMode))
-            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        else
-            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        int keepOn = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON;
+        boolean awake = !lost && (timing || hostMode);
+        if (awake != ((getWindow().getAttributes().flags & keepOn) != 0))
+            getWindow().setFlags(awake ? keepOn : 0, keepOn);
 
         show(eyebrow, lost ? "Service Timer" : view.optString("eyebrow"));
         show(title, lost ? "Connection lost" : view.optString("title"));
         String overtime = over ? view.optString("overtime") : "";
         show(message, lost ? "Reconnecting to kiosk…" : overtime.isEmpty() ? view.optString("message") : overtime);
-        message.setTextColor(danger ? KioskColors.DANGER : KioskColors.MUTED);
+        color(message, danger ? KioskColors.DANGER : KioskColors.MUTED);
         show(cue, lost ? "" : view.optString("cue"));
         show(next, lost ? "" : view.optString("next"));
         show(detail, lost ? ""
-                : age > 2500 ? (hostMode ? "Local update delayed · " : "Reconnecting · ") + age / 1000 + "s ago"
+                : age > ScreenRefresh.DELAYED_AFTER ? (hostMode ? "Local update delayed · " : "Reconnecting · ") + age / 1000 + "s ago"
                              : view.optString("detail"));
 
         String value = timing ? countdown(remaining)
             : lost || "ready".equals(view.optString("screen")) ? "--:--" : "";
-        if (!value.contentEquals(clock.getText()))
+        if ((value.length() > 6) != (clock.length() > 6)
+            || clock.getAutoSizeTextType() == TextView.AUTO_SIZE_TEXT_TYPE_NONE)
             // Long countdowns start smaller, and any countdown shrinks when cues need the room.
             clock.setAutoSizeTextTypeUniformWithConfiguration(
                 px(8), px(value.length() > 6 ? 21 : 26), 2, TypedValue.COMPLEX_UNIT_PX);
         show(clock, value);
-        clock.setTextColor(danger ? KioskColors.DANGER : warning ? KioskColors.WARNING
+        color(clock, danger ? KioskColors.DANGER : warning ? KioskColors.WARNING
                 : timing ? KioskColors.ACCENT : KioskColors.STROKE);
 
         String size = lost ? "" : view.optString("qr"), source = size.isEmpty() ? "" : codeSource(age);
@@ -552,6 +549,18 @@ public class MainActivity extends Activity {
         long ttl = hostMode ? snapshot.optLong("symbolsTtl") : pairing == null ? 0 : pairing.optLong("ttl");
         show(symbols, !lost && ttl > age ? emojis : "");
         symbolsLabel.setVisibility(symbols.getVisibility());
+
+        // A poll replaces any outstanding tick, even if the countdown has just paused.
+        JSONObject qr = hostMode || source.isEmpty() ? null : snapshot.optJSONObject("qr");
+        long delay = ScreenRefresh.delay(age, hostMode, timing && running, remaining, ttl,
+            qr == null ? 0 : qr.optLong("ttl"));
+        handler.removeCallbacks(ticker);
+        if (delay > 0)
+            handler.postAtTime(ticker, started + delay);
+    }
+    private static void color(TextView view, int color) {
+        if (view.getCurrentTextColor() != color)
+            view.setTextColor(color);
     }
     private static void show(TextView view, String text) {
         // Setting unchanged text would lay the screen out again on every tick.
@@ -590,9 +599,8 @@ public class MainActivity extends Activity {
         JSONArray rows = data == null || data.optLong("ttl") <= age ? null : data.optJSONArray("rows");
         if (rows == null)
             return "";
-        StringBuilder text = new StringBuilder();
-        for (int i = 0; i < rows.length(); i++) text.append(i == 0 ? "" : "\n").append(rows.optString(i));
-        return text.toString();
+        ImageView visible = largeCode.getVisibility() == View.VISIBLE ? largeCode : smallCode;
+        return QrRows.join((String) visible.getTag(), rows.length(), rows::optString);
     }
     private void showCode(ImageView view, float size, String source) {
         if (!source.isEmpty() && !source.equals(view.getTag())) {

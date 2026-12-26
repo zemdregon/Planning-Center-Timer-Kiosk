@@ -47,6 +47,11 @@ The TV shows the current item and countdown, the next item, holds, overtime and
 stage cues. If it hears nothing from the kiosk for about ten seconds, it hides the
 countdown and says that the connection is lost.
 
+Android TV polls every 750 milliseconds when the previous request has finished.
+Between replies, it schedules screen updates for the next countdown change,
+expiring pairing prompts and connection warnings. A paused countdown can wait
+for the next reply when nothing else is due.
+
 A TV that follows a kiosk can only show the timer. It cannot control it, and it
 cannot read accounts, history or the Planning Center sign-in. The kiosk stores
 only a hash of the TV's credential. One kiosk can have 20 such TVs.
