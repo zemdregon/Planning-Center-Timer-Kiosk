@@ -16,3 +16,26 @@ a command.
 The remote checks the certificate on every connection before sending a
 request. If it changes, check the address and read the identity again from
 the intended kiosk. Installing a system-wide certificate is unnecessary.
+
+## Session and connection
+
+Use the remote on a trusted computer. Its listener binds to a random port on
+`127.0.0.1`. Sign in with an existing kiosk account in each tab. The kiosk
+cookie stays in the local Node process. Reloading the page loses that tab's
+sign-in. Sign out before closing the tab so the kiosk can end the session.
+
+The remote reads the timer once a second. It counts down between updates
+using the kiosk's deadline. During an interruption it keeps the last snapshot,
+blocks controls and retries reads with delays up to 15 seconds. A certificate
+mismatch stops automatic retries. A kiosk restart or expired session may
+require signing in again.
+
+Each change carries the timer revision and item you saw. The remote never
+queues changes for later or repeats a command after a lost reply. Check the
+current item and time after reconnecting before deciding whether to try again.
+
+## Sample kiosk
+
+The sample runs the same JavaScript host with synthetic plans and temporary
+accounts. Use the operator to change playback or the viewer to watch. Restart
+the process to discard the sample session.

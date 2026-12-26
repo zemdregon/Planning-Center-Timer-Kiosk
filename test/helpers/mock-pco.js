@@ -10,7 +10,7 @@ const { URL } = require('url');
 //   requiredAuth  - if set, reject requests unless the Authorization header
 //                   matches ("Bearer <token>" or "Basic <b64(app_id:secret)>")
 //   rateLimited   - always answer 429
-function startMockPco({ requiredAuth, rateLimited = false, items = [{ title: 'Welcome', length: 60 }] } = {}) {
+function startMockPco({ requiredAuth, rateLimited = false, allPlans = false, items = [{ title: 'Welcome', length: 60 }] } = {}) {
   const serviceTypes = [
     { id: '10', name: 'Sunday 9am', sequence: 0 },
     { id: '20', name: 'Wednesday Night', sequence: 1 },
@@ -118,7 +118,9 @@ function startMockPco({ requiredAuth, rateLimited = false, items = [{ title: 'We
       return api({ data: plans, meta: { total_count: plans.length } });
     }
 
-    if (url.pathname === '/services/v2/service_types/10/plans/90197325/items') {
+    const itemPath = /^\/services\/v2\/service_types\/(\d+)\/plans\/(\d+)\/items$/.exec(url.pathname);
+    if (url.pathname === '/services/v2/service_types/10/plans/90197325/items' ||
+        (allPlans && itemPath && plansByType[itemPath[1]]?.some(plan => plan.id === itemPath[2]))) {
       return api({ data: items.map((item, i) => ({ id: String(i + 1), attributes: { sequence: i + 1, ...item } })) });
     }
 
