@@ -12,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
 import java.security.MessageDigest;
 import java.security.cert.X509Certificate;
+import java.util.function.BooleanSupplier;
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
@@ -38,7 +39,7 @@ final class Connection {
             throw new IllegalArgumentException("Enter the 64-character server fingerprint.");
         this.token = token;
     }
-    JSONObject request(String path, JSONObject body) throws Exception {
+    JSONObject request(String path, JSONObject body, BooleanSupplier current) throws Exception {
         X509TrustManager trust = new X509TrustManager() {
             public X509Certificate[] getAcceptedIssuers() {
                 return new X509Certificate[0];
@@ -94,15 +95,7 @@ final class Connection {
             if (status != 200)
                 throw new IllegalStateException("Server returned HTTP " + status);
             try (InputStream input = connection.getInputStream()) {
-                java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
-                byte[] buffer = new byte[4096];
-                int size;
-                while ((size = input.read(buffer)) != -1) {
-                    if (out.size() + size > 128000)
-                        throw new IllegalStateException("Response too large");
-                    out.write(buffer, 0, size);
-                }
-                return new JSONObject(out.toString("UTF-8"));
+                return new JSONObject(DisplayResponse.read(input, current));
             }
         } finally {
             connection.disconnect();
