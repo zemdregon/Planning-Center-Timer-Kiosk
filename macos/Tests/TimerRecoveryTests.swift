@@ -37,6 +37,25 @@ final class TimerRecoveryTests: XCTestCase {
     }
   }
 
+  @MainActor func testDelayedLoadReplyCannotRewindANewerPoll() async throws {
+    let kiosk = DelayedKiosk()
+    let session = KioskSession(connection: kiosk, isLocal: false)
+    await session.refresh()
+    let selection = ServiceSelection(service: try XCTUnwrap(Service(["id": "saved"])), revision: "unchanged")
+    let pending = expectation(description: "load applied, waiting for the reply")
+    kiosk.pause = pending
+    let load = Task { try await session.load(selection) }
+    await fulfillment(of: [pending], timeout: 3)
+    // The schedule has advanced before the load response reaches this window.
+    // Automatic transitions keep the same revision.
+    kiosk.index = 1
+    await session.refresh()
+    XCTAssertEqual(session.timer?.title, "Talk")
+    kiosk.resume()
+    try await load.value
+    XCTAssertEqual(session.timer?.title, "Talk")
+  }
+
   @MainActor func testCompactWindowTakesOverPollingAfterMainWindowCloses() async {
     let kiosk = DelayedKiosk()
     let session = KioskSession(connection: kiosk, isLocal: false)

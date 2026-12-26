@@ -71,6 +71,11 @@ If saving history fails, the kiosk tries to restore the list. Each file is
 replaced separately. A power loss between the writes can leave the timer
 running with no saved entry. Import the plan again to restore the entry.
 
+The Mac remote uses the network round trip to estimate the age of playback
+replies. Loading a plan can include a long import. If a poll overlaps a load,
+the remote reads the timer again so a late response cannot rewind playback.
+Automatic transitions can keep the same revision.
+
 Both Mac apps run in the App Sandbox, which TestFlight requires. `macos/Mac.entitlements`
 lets them use the network and nothing else. Debug builds can also use `/private/tmp`,
 for test data.

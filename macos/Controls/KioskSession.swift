@@ -231,13 +231,21 @@ struct TimerState {
     busy = true
     pollNumber += 1
     attempt { [self] in
-      defer { busy = false }
       let body: JSON = ["action": action, "revision": timer.revision, "indexAtClick": timer.index].merging(arguments) { $1 }
       do {
-        self.timer = TimerState(try await connection.post("timer", body))
-        reachable = true
+        let sent = ContinuousClock().now
+        let data = try await connection.post("timer", body)
+        let sample = SnapshotTime(sent: isLocal ? nil : sent)
+        busy = false
+        if sample.isFresh() {
+          self.timer = TimerState(data, read: sample)
+          reachable = true
+        } else {
+          await refreshTimer()
+        }
         onSuccess()
       } catch {
+        busy = false
         note(error)
         throw error
       }
@@ -281,7 +289,18 @@ struct TimerState {
   }
   func load(_ selection: ServiceSelection) async throws {
     do {
-      timer = TimerState(try await connection.post("timer", ["action": "load", "id": selection.service.id, "revision": selection.revision]))
+      pollNumber += 1
+      let request = pollNumber
+      let data = try await connection.post("timer", ["action": "load", "id": selection.service.id, "revision": selection.revision])
+      guard !signedOut, !Task.isCancelled else { return }
+      // A poll during the import can show either the old plan or the new
+      // one already playing. Read again instead of guessing from revisions.
+      guard pollNumber == request, !busy else {
+        await refreshTimer()
+        return
+      }
+      timer = TimerState(data)
+      reachable = true
     } catch let error as KioskError where error.status == 409 {
       // First-run setup can show the picker without a periodic polling task.
       await refreshTimer()
