@@ -160,6 +160,13 @@ test('nearby starts can each wake the TV once, even inside the previous late min
   assert.deepEqual(power, [start, start + 30000, start + minute]);
 });
 
+test('overlapping wake windows keep the full lead time for each distinct start', async () => {
+  const { config, tick, power } = clock({ Sunday: [at(30, 'rehearsal'), at(45)] });
+  config.tv.leadMinutes = 30;
+  for (const minutes of [0, 14.5, 15, 30.5, 45]) await tick(minutes);
+  assert.deepEqual(power, [start, start + 15 * minute]);
+});
+
 test('a slow Planning Center request cannot delay a scheduled reboot or start another lookup', async () => {
   let fetching, finish;
   const started = new Promise(resolve => { fetching = resolve; });

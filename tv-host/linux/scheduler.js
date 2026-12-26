@@ -60,11 +60,11 @@ function createScheduler({ config, saveServices, pco, powerOn, credential, reboo
     let start = Infinity;
     for (const service of services) {
       for (const candidate of schedules.get(service)?.starts || []) {
-        if (candidate < time && poweredFor.has(candidate)) continue;
+        if (poweredFor.has(candidate)) continue;
         if (candidate >= time - 60000 && candidate < start) start = candidate;
       }
     }
-    if (start === Infinity || poweredFor.has(start) || time < start - tv.leadMinutes * 60000) return;
+    if (start === Infinity || time < start - tv.leadMinutes * 60000) return;
     if ((await powerOn()).ok) poweredFor.add(start);
   }
 

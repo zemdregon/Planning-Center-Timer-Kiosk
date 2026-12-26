@@ -101,6 +101,8 @@ The kiosk checks saved plans in Planning Center every five minutes. Adding or
 removing a plan takes effect on the next check of the clock, usually within
 30 seconds. If the TV command fails, the kiosk tries again until one minute
 after the start. Each distinct start time gets one successful command.
+If the lead times overlap, the kiosk still sends a separate command at the
+chosen lead time for each start.
 
 ### Schedule a restart
 
