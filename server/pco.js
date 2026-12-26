@@ -244,7 +244,17 @@ async function listItems(plan, type, opts) {
   let offset = 0;
   for (let pageNumber = 1; ; pageNumber++) {
     const page = await pcoFetch(`/service_types/${type}/plans/${plan}/items?include=item_times&per_page=100&offset=${offset}`, opts);
-    rows.push(...page.data);
+    // A service order can span 100 pages. Let the rest of each response
+    // (notes, descriptions, relationships, etc.) go before the next fetch.
+    for (const row of page.data) {
+      const a = row.attributes || {};
+      if (a.item_type === 'header') continue;
+      const item = { title: a.title || 'Untitled', seconds: Math.max(0, Number(a.length) || 0) };
+      if (row.id != null) item.id = String(row.id);
+      if (a.service_position === 'pre') item.pre = true;
+      if (a.service_position === 'post') item.post = true;
+      rows.push({ id: row.id, sequence: a.sequence, item });
+    }
     for (const time of page.included || []) {
       if (time.type !== 'ItemTime' || !time.attributes.exclude) continue;
       const id = time.relationships.item.data.id;
@@ -257,16 +267,12 @@ async function listItems(plan, type, opts) {
   }
   // The plan fingerprint should be stable if only the included records move.
   for (const ids of exclusions.values()) ids.sort();
-  return rows.map(row => ({ ...row.attributes, id: row.id, excluded: exclusions.get(row.id) }))
-    .filter(a => a.item_type !== 'header')
-    .sort((a,b) => a.sequence - b.sequence)
-    .map(a => ({
-      ...(a.id != null && { id: String(a.id) }),
-      title: a.title || 'Untitled', seconds: Math.max(0, Number(a.length) || 0),
-      ...(a.service_position === 'pre' && { pre: true }),
-      ...(a.service_position === 'post' && { post: true }),
-      ...(a.excluded && { excluded: a.excluded })
-    }));
+  // Included times can refer to items from other pages.
+  return rows.sort((a, b) => a.sequence - b.sequence).map(({ id, item }) => {
+    const excluded = exclusions.get(id);
+    if (excluded) item.excluded = excluded;
+    return item;
+  });
 }
 
 module.exports = { listItems, PcoError, listPlans, listPlanGroups, listPlanTimes, resolveServiceTypeId };

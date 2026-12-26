@@ -6,6 +6,35 @@ const crypto = require('node:crypto');
 const { once } = require('node:events');
 const { certificate, createKiosk, setupToken } = require('./helpers/kiosk');
 const { startMockPco } = require('./helpers/mock-pco');
+const { tvFixture } = require('./helpers/tv-fixture');
+
+test('each snapshot checks the current display list with a single native digest', async () => {
+  const fixture = tvFixture();
+  const token = 'a'.repeat(64);
+  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+  const nativeDisplays = Array.from({ length: 20 }, (_, i) => ({
+    id: String(i), name: 'Room ' + i, tokenHash: i === 19 ? tokenHash : 'b'.repeat(64),
+  }));
+  fixture.storage.set('host.config', { nativeDisplays });
+  const ctx = fixture.boot({ desktop: true });
+  const native = ctx.TVNative.call;
+  let hashes = 0;
+  ctx.TVNative.call = (method, args) => {
+    if (method === 'sha256Hex') hashes++;
+    return native(method, args);
+  };
+  const poll = async () => JSON.parse(await ctx.serviceTimerDispatch(JSON.stringify({
+    method: 'GET', path: '/api/tv-display/snapshot', headers: { authorization: 'Bearer ' + token },
+  })));
+  assert.equal((await poll()).body.display, 'Room 19');
+  assert.equal(hashes, 1);
+  const revoke = await ctx.serviceTimerDispatchLocal(JSON.stringify({
+    method: 'POST', path: '/api/displays/revoke', body: { id: '19' },
+  }));
+  assert.equal(JSON.parse(revoke).status, 200);
+  assert.equal((await poll()).status, 401);
+  assert.equal(hashes, 2);
+});
 
 // All credentials, plans and certificates used in this fixture are synthetic.
 test('native display enrollment, scope, timer synchronization, pairing, restart and revocation', async t => {

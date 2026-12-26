@@ -46,10 +46,7 @@ final class Connection {
                     chain[0].checkValidity();
                     byte[] digest =
                         MessageDigest.getInstance("SHA-256").digest(chain[0].getEncoded());
-                    StringBuilder hex = new StringBuilder();
-                    for (byte b : digest)
-                        hex.append(String.format(java.util.Locale.ROOT, "%02x", b & 255));
-                    if (!pin.equals(hex.toString()))
+                    if (!pin.equals(Hex.encode(digest)))
                         throw new SecurityException();
                 } catch (Exception error) {
                     throw new java.security.cert.CertificateException(

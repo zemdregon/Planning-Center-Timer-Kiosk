@@ -86,6 +86,11 @@ During a service, Android TV keeps the screen awake while it reconnects.
 It also counts the time spent waiting for a reply against the life of the
 pairing code and symbols.
 
+Android TV polls every 750 milliseconds when the previous request has finished.
+Between replies, it schedules screen updates for the next countdown change,
+expiring pairing prompts and connection warnings. A paused countdown can wait
+for the next reply when nothing else is due.
+
 A TV that follows a kiosk can only show the timer. It cannot control it, and it
 cannot read accounts, history or the Planning Center sign-in. The kiosk stores
 only a hash of the TV's credential. One kiosk can have 20 such TVs.

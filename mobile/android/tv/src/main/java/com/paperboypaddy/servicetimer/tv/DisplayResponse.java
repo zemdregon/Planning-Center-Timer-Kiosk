@@ -9,6 +9,8 @@ import java.util.function.BooleanSupplier;
 
 /** Bound the lifetime of a snapshot even if data keeps trickling in between read timeouts. */
 final class DisplayResponse {
+    static final long LOST_AFTER = 10_000;
+
     private DisplayResponse() {}
 
     static long sampledAt(boolean local, long sent, long received) {
@@ -18,7 +20,7 @@ final class DisplayResponse {
     }
 
     static boolean expired(long sent, long now) {
-        return now - sent >= 10_000;
+        return now - sent >= LOST_AFTER;
     }
 
     static String read(InputStream input, BooleanSupplier current) throws IOException {

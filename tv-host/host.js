@@ -187,7 +187,7 @@ function createHost({ store, credentials, tokens, randomToken, challenge, equal,
   function snapshot({ local, language }) {
     const network = local && device?.network.screen() || null;
     // Only the kiosk's own screen may show the first administrator's setup code.
-    const location = local || config.admin ? { addresses: local ? addresses : reachable(), fingerprint } : null;
+    const location = local || config.admin ? { get addresses() { return local ? addresses : reachable(); }, fingerprint } : null;
     return displaySnapshot({ language, timer, setup, pairing, location, network, setupRequired: !config.admin,
       // A TV that asks for this has reached the kiosk over the network.
       offline: local && !demo && (network ? network.offline : !addresses.length),

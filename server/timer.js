@@ -26,18 +26,23 @@ function planClock(state, timeId) {
 
 // Automatic following remains available independently of manually advancing
 // with planned item deadlines.
-function scheduled(state, now) {
+function scheduled(state, now, clock = state.schedule && planClock(state, state.schedule)) {
   if (!state.schedule) {
     // The saved remaining time is frozen only while paused or on hold.
     return state.deadline == null ? state : { ...state, remaining: state.deadline - now };
   }
-  const clock = planClock(state, state.schedule);
   if (!clock) return state;
   const { items, starts } = clock;
-  let index = -1;
-  for (let i = 0; i < items.length && starts[i] <= now; i++) {
-    if (items[i].seconds) index = i;
+  // Durations are nonnegative. Search for the last start at or before
+  // now, including ties, then skip any trailing untimed rows.
+  let lo = 0, hi = starts.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (starts[mid] <= now) lo = mid + 1;
+    else hi = mid;
   }
+  let index = lo - 1;
+  while (index >= 0 && !items[index].seconds) index--;
   const deadline = index < 0 ? starts[0] : starts[index] + items[index].seconds * 1000;
   return { ...state, ...clock, timingMode: 'schedule', index, deadline, remaining: deadline - now };
 }
@@ -190,24 +195,30 @@ function defaultTime(times, now, order = []) {
   return ongoing || warmup || nearest || null;
 }
 
-function variance(state, now) {
+function forecast(state, view) {
   const time = state.times?.find(t => t.id === (state.planTimeId || state.schedule));
-  if (!time || !Number.isFinite(Date.parse(time.startsAt))) return null;
-  const slots = journal.planSlots(state, time.id);
+  if (!time) return null;
   const expectedStartAt = Date.parse(time.startsAt);
+  if (!Number.isFinite(expectedStartAt)) return null;
+  const slots = journal.planSlots(state, time.id);
   const expectedFinishAt = expectedStartAt + slots.reduce((sum, { item }) => sum + (item.pre || item.post ? 0 : item.seconds * 1000), 0);
-  const view = scheduled(state, now);
+  const future = view.items?.slice(Math.max(0, view.index + 1)).reduce((sum, item) => sum + (item.post ? 0 : (item.seconds || 0) * 1000), 0) || 0;
+  return { index: view.index, timeId: time.id, expectedStartAt, expectedFinishAt, future };
+}
+
+function variance(state, now, view = scheduled(state, now), estimate = forecast(state, view)) {
+  if (!estimate) return null;
+  const { timeId, expectedStartAt, expectedFinishAt, future } = estimate;
   // A manual, paused deadline is the one Start will use. The frozen display
   // is not the amount of time the operator will get after resuming.
   const deadline = view.deadline ?? (view.timingMode === 'schedule' ? plannedDeadline(view) : null);
   const remaining = deadline == null ? view.remaining : deadline - now;
-  const future = view.items?.slice(Math.max(0, view.index + 1)).reduce((sum, item) => sum + (item.post ? 0 : (item.seconds || 0) * 1000), 0) || 0;
   // Once automatic playback reaches walk-out music the service has already
   // finished on the scheduled boundary, even if the music itself runs over.
   const predictedFinishAt = view.items?.[view.index]?.post
     ? (view.schedule ? expectedFinishAt : Math.max(expectedFinishAt, now))
     : now + Math.max(0, remaining || 0) + future;
-  return { timeId: time.id, expectedStartAt, expectedFinishAt, predictedFinishAt,
+  return { timeId, expectedStartAt, expectedFinishAt, predictedFinishAt,
     varianceMs: predictedFinishAt - expectedFinishAt, estimated: !view.schedule, paused: view.deadline == null };
 }
 
@@ -238,6 +249,7 @@ class PlanError extends Error {
 module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, connectionVersion, connected, activate, output, control, elapsedMs = Date.now }) {
   const file = configPath && configPath + '.timer.json';
   let retryAt = null;
+  let clock, estimate;
   let state = { revision: randomUUID(), events: [], history: [] };
   if (file && fs.existsSync(file)) {
     const restoreTimer = require('./timer-restore');
@@ -260,9 +272,17 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
     }
   }
 
+  // Keep only this kiosk's current revision. A schedule can advance or
+  // rewind without a command, so always look up the index and read the
+  // clock again. Only the static part of the forecast depends on the index.
+  function currentView(now) {
+    if (!state.schedule) return scheduled(state, now);
+    if (clock === undefined) clock = planClock(state, state.schedule);
+    return scheduled(state, now, clock);
+  }
   // A process restart loses our elapsed-time reference. Count downtime by
   // the wall clock, but never give time back before the last saved command.
-  const clock = playbackClock(elapsedMs);
+  const sampleClock = playbackClock(elapsedMs);
   const boot = Date.now();
   if (state.run?.checkpointAt > boot) state = shiftTimer(state, boot - state.run.checkpointAt);
 
@@ -273,6 +293,7 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
       fs.renameSync(file + '.tmp', file);
     }
     retryAt = null;
+    if (state.revision !== next.revision) clock = estimate = undefined;
     state = next;
   }
   function save(next, now) {
@@ -289,7 +310,7 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
     persist(next);
   }
   function sampleTime() {
-    const { now, ticks, delta } = clock();
+    const { now, ticks, delta } = sampleClock();
     const corrected = delta ? shiftTimer(state, delta) : state;
     if (corrected !== state || (retryAt != null && ticks >= retryAt)) {
       // Keep the same revision and event log. A failed background write
@@ -301,8 +322,8 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
     }
     return now;
   }
-  function checkpoint(now) {
-    return journal.accrue(state.run, state, now, scheduled);
+  function checkpoint(now, view) {
+    return journal.accrue(state.run, state, now, () => view || currentView(now));
   }
   function addHistory(now, reason) {
     const run = journal.report(checkpoint(now), state, now, reason);
@@ -332,12 +353,13 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
   }
   function send(res, actor) {
     const now = sampleTime();
-    const view = scheduled(state, now);
+    const view = currentView(now);
+    if (!estimate || estimate.index !== view.index) estimate = forecast(state, view);
     const { order, itemSlots, ...visible } = timerFields(view);
     const lastAction = state.events?.at(-1) || null;
     res.set('Cache-Control', 'no-store').json({ ...visible, timingMode: view.timingMode || 'duration', revision: state.revision, canSchedule: !!order,
       now, connected: connected(), account: actor ? { username: actor.username, role: actor.role } : undefined,
-      canUndo: !!state.undo && !state.hold, lastAction, variance: variance(state, now), capabilities: { productionSuite: 1, timingModes: 1, ...(cues && { cues: 1 }) },
+      canUndo: !!state.undo && !state.hold, lastAction, variance: variance(state, now, view, estimate), capabilities: { productionSuite: 1, timingModes: 1, ...(cues && { cues: 1 }) },
       ...(control && { control: control.snapshot(actor) }),
       ...(cues && { automation: cues.status({ ...view, now }) }) });
   }
@@ -411,9 +433,9 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
       } else {
         if (!state.items) return res.status(400).json({ error: 'Load a service first.' });
         const now = sampleTime();
-        const view = scheduled(state, now);
+        const view = currentView(now);
         if (state.schedule && !['schedule','settings','cue','clearCue','hold','display'].includes(body.action) && body.indexAtClick !== view.index) return conflict();
-        const run = checkpoint(now);
+        const run = checkpoint(now, view);
         if (body.action === 'display') {
           commit({ ...state, run }, 'display', actor, now);
         } else if (body.action === 'hold') {
@@ -469,7 +491,7 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
   });
   function displaySnapshot(startLabel = 'Service starts in', preLabel = 'Pre-service starts in') {
     const now = sampleTime();
-    const view = scheduled(state, now);
+    const view = currentView(now);
     if (!view.items) return { now, active: false };
     let next = view.index + 1;
     if (view.schedule) {
