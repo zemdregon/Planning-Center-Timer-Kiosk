@@ -168,7 +168,11 @@ function variance(state, now) {
   const view = scheduled(state, now);
   const remaining = view.deadline == null ? view.remaining : view.deadline - now;
   const future = view.items?.slice(Math.max(0, view.index + 1)).reduce((sum, item) => sum + (item.post ? 0 : (item.seconds || 0) * 1000), 0) || 0;
-  const predictedFinishAt = view.items?.[view.index]?.post ? Math.max(expectedFinishAt, now) : now + Math.max(0, remaining || 0) + future;
+  // Once automatic playback reaches walk-out music the service has already
+  // finished on the scheduled boundary, even if the music itself runs over.
+  const predictedFinishAt = view.items?.[view.index]?.post
+    ? (view.schedule ? expectedFinishAt : Math.max(expectedFinishAt, now))
+    : now + Math.max(0, remaining || 0) + future;
   return { timeId: time.id, expectedStartAt, expectedFinishAt, predictedFinishAt,
     varianceMs: predictedFinishAt - expectedFinishAt, estimated: !view.schedule, paused: view.deadline == null };
 }
@@ -188,16 +192,31 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
   let state = { revision: randomUUID(), events: [], history: [] };
   if (file && fs.existsSync(file)) {
     state = { ...state, ...JSON.parse(fs.readFileSync(file, 'utf8')) };
-    if (state.items && !state.run) state.run = journal.makeRun(state, Date.now(), true);
-    if (state.items && !state.planTimeId) state.planTimeId = state.schedule || defaultTime(state.times || [], Date.now(), state.order || state.items);
+    if (state.items) {
+      const now = Date.now();
+      if (!state.planTimeId) state.planTimeId = state.schedule || defaultTime(state.times || [], now, state.order || state.items);
+      // A timer saved before history was introduced may keep running across
+      // several restarts without a command to persist its first checkpoint.
+      if (!state.run) {
+        state.run = journal.makeRun(state, now, true);
+        try { persist(state); }
+        catch {
+          // Keep displaying the old countdown if storage is temporarily
+          // unavailable. The next command saves this run along with its changes.
+        }
+      }
+    }
   }
 
-  function save(next) {
-    next.revision = randomUUID();
+  function persist(next) {
     if (file) {
       fs.writeFileSync(file + '.tmp', JSON.stringify(next), { mode: 0o600 });
       fs.renameSync(file + '.tmp', file);
     }
+  }
+  function save(next) {
+    next.revision = randomUUID();
+    persist(next);
     state = next;
   }
   function checkpoint(now) {
