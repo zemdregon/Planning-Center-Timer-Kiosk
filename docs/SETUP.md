@@ -45,10 +45,13 @@ sudo apt install ./service-timer_*.deb
 | --- | --- |
 | `KIOSK_PANEL_PORT=443` | Also answer on this port. The kiosk always answers on 8443. An update from an older kiosk keeps its port by itself |
 | `KIOSK_SETUP=hotspot` | How a phone gives the kiosk its Wi-Fi: `auto`, `bluetooth`, `hotspot` or `off`. See [below](#give-the-kiosk-a-network) |
-| `KIOSK_VERSION=2026.8.5` | Install this release and not the newest |
+| `KIOSK_VERSION=2026.12.2500` | Install this release if available |
 | `KIOSK_STAGE_IMAGE=1` | Prepare a disk image. See [below](#prepare-a-disk-image) |
 
 Put the option before `bash`, for example `sudo KIOSK_PANEL_PORT=443 bash install.sh`.
+Before it installs anything, the installer checks the download against the
+release's checksum and checks the package name, version and architecture.
+
 The choices are kept in `/etc/default/service-timer`:
 
 | Variable | Default | Purpose |
@@ -96,6 +99,8 @@ stops before it changes anything.
 
 - Accounts, saved services, the Planning Center sign-in, paired phones and TVs
   all stay. The certificate moves to the new app, so no phone has to pair again.
+  If the installer reports an incomplete certificate or key, restore the original
+  pair in the folder it names and run the installer again.
 - The kiosk still answers on its old port, and now also on 8443.
 - The web panel is gone. Use the kiosk's own **Settings**, a phone, or the
   remote control app for Windows or Mac.

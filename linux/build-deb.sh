@@ -2,6 +2,8 @@
 # Builds the Debian package for this computer's architecture from a release
 # build: cargo build --release, then linux/build-deb.sh <output folder>
 set -euo pipefail
+# Package files need consistent permissions even on a private build account.
+umask 022
 out="$(realpath -m "${1:?Usage: linux/build-deb.sh <output folder>}")"
 cd "$(dirname "${BASH_SOURCE[0]}")"
 version="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)"

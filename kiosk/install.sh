@@ -38,6 +38,8 @@ trap 'fail "The installation stopped. See: journalctl -u service-timer-update@*"
 
 [[ $EUID == 0 ]] || fail "Run this with sudo."
 [[ "${KIOSK_SETUP:-auto}" =~ ^(auto|bluetooth|hotspot|off)$ ]] || fail "KIOSK_SETUP must be auto, bluetooth, hotspot or off."
+staged="${KIOSK_STAGE_IMAGE:-0}"
+[[ "$staged" == 0 || "$staged" == 1 ]] || fail "KIOSK_STAGE_IMAGE must be 0 or 1."
 
 # --- What this computer is -----------------------------------------------------
 # shellcheck disable=SC1091
@@ -61,7 +63,11 @@ fi
 if [[ -z "$VERSION" && -z "${KIOSK_DEB:-}" ]]; then
   VERSION="$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" | sed -n 's/^  "tag_name": "v\{0,1\}\(.*\)",$/\1/p')"
 fi
-[[ -n "${KIOSK_DEB:-}" || "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z][0-9A-Za-z.]*)?$ ]] || fail "No release found."
+if [[ -z "$VERSION" && -n "${KIOSK_DEB:-}" ]]; then
+  VERSION="$(dpkg-deb -f "$KIOSK_DEB" Version)"
+  VERSION="${VERSION/\~/-}"
+fi
+[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z][0-9A-Za-z.]*)?$ ]] || fail "No release found."
 
 # The updater of an older kiosk starts this from inside the service that is
 # about to stop, and its files go away with it. Carry on somewhere else.
@@ -83,20 +89,47 @@ else
   report downloading 15 "Downloading version $VERSION"
   for tag in "$VERSION" "v$VERSION"; do
     base="https://github.com/$REPO/releases/download/$tag"
-    curl -fsSL -o "$WORK/checksums" "$base/checksums-linux.txt" && break
+    if curl -fsSL -o "$WORK/checksums.part" "$base/checksums-linux.txt"; then
+      mv "$WORK/checksums.part" "$WORK/checksums"
+      break
+    fi
   done
   [[ -s "$WORK/checksums" ]] || fail "This release has no Linux package."
   curl -fsSL -o "$WORK/$package" "$base/$package" || fail "Could not download the package."
   report verifying 45 "Checking the download"
   # Both files come from the same release over HTTPS. This catches a damaged or
   # swapped file, not a repository that someone else controls.
-  line="$(grep -E "^[0-9a-f]{64}  $package\$" "$WORK/checksums")" || fail "The release does not list this package."
-  (cd "$WORK" && sha256sum --status -c <<< "$line") || fail "The download is damaged. Nothing was installed."
+  digest="$(awk -v name="$package" 'NF == 2 && $2 == name {print $1}' "$WORK/checksums")"
+  [[ "$digest" =~ ^[0-9a-f]{64}$ ]] || fail "Expected exactly one checksum for the package."
+  (cd "$WORK" && sha256sum --status -c <<< "$digest  $package") || fail "The download is damaged. Nothing was installed."
   mv "$WORK/$package" "$WORK/service-timer.deb"
 fi
+# build-deb.sh uses a tilde so that apt orders a beta before its release.
+deb="$WORK/service-timer.deb"
+[[ "$(dpkg-deb -f "$deb" Package)" == service-timer &&
+   "$(dpkg-deb -f "$deb" Architecture)" == "$ARCH" &&
+   "$(dpkg-deb -f "$deb" Version)" == "${VERSION/-/\~}" ]] ||
+  fail "The package does not match Service Timer $VERSION for $ARCH."
 # apt reads the package as its own user.
 chmod 0755 "$WORK"
-chmod 0644 "$WORK/service-timer.deb"
+chmod 0644 "$deb"
+
+# Refuse incomplete identities before installing or stopping an older kiosk.
+check_identity() {
+  local cert="$1/kiosk-cert.pem" key="$1/kiosk-key.pem"
+  [[ ! -L "$cert" && ! -L "$key" &&
+     ( ( ! -e "$cert" && ! -e "$key" ) || ( -f "$cert" && -s "$cert" && -f "$key" && -s "$key" ) ) ]] ||
+    fail "Restore the matching kiosk certificate and key in $1 before installing."
+}
+check_data() {
+  local dir
+  for dir in "$DATA" "$DATA/tls"; do
+    [[ ! -L "$dir" && ( ! -e "$dir" || -d "$dir" ) ]] || fail "$dir must be a folder, not a link or file."
+  done
+  check_identity "$DATA/tls"
+  if [[ ! -e "$DATA/tls/kiosk-key.pem" ]]; then check_identity /etc/caddy; fi
+}
+check_data
 
 # Read the old choice first; an update keeps its own.
 old_port=""
@@ -107,7 +140,6 @@ fi
 if [[ -z "$old_port" ]] && grep -qs 'reverse_proxy 127.0.0.1:3001' /etc/caddy/Caddyfile; then
   old_port="$(sed -n 's/^:\([0-9]\{1,5\}\) {$/\1/p' /etc/caddy/Caddyfile | head -n 1)"
 fi
-staged="${KIOSK_STAGE_IMAGE:-0}"
 if [[ "$staged" == 1 && (-e "$DATA" || -e /etc/caddy/kiosk-key.pem) ]]; then
   fail "An image needs a computer that was never a kiosk, so that every copy makes its own certificate."
 fi
@@ -115,7 +147,7 @@ fi
 report installing 60 "Installing. This can take a few minutes"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
-apt-get install -y -qq "$WORK/service-timer.deb" cage cec-utils polkitd kbd curl ca-certificates bluez
+apt-get install -y -qq "$deb" cage cec-utils polkitd kbd curl ca-certificates bluez
 # Only "Sign In on This Computer" opens a browser. Everything else, a phone can
 # do. Ubuntu's own Chromium is a snap, which cannot run in the kiosk session.
 if ! command -v chromium google-chrome-stable firefox-esr > /dev/null; then
@@ -181,7 +213,7 @@ for unit in kiosk-browser kiosk-first-boot kiosk-control; do
   fi
 done
 # The kiosk's account owns this folder. Root must not follow a link out of it.
-[[ ! -L "$DATA" && ! -L "$DATA/tls" ]] || fail "$DATA and $DATA/tls must be folders, not links."
+check_data
 install -d -o kiosk -g kiosk -m 0700 "$DATA"
 if [[ -f /etc/caddy/kiosk-cert.pem && -f /etc/caddy/kiosk-key.pem && ! -e "$DATA/tls/kiosk-key.pem" ]]; then
   # Phones trust this certificate, so it moves along.
