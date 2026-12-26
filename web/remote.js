@@ -53,14 +53,15 @@ async function startRemote(kiosk) {
       if (!source) return json(404, { error: 'Missing remote file.' });
       return res.writeHead(200, { 'Content-Type': type + '; charset=utf-8' }).end(url === '/panel.css' ? palette + '\n' + source : source);
     }
-    if (method === 'GET' && url === '/remote.json') return json(200, { address: kiosk.address, demo: !!kiosk.demo });
-    if (!routes.has(method + ' ' + url)) return json(404, { error: 'Unknown route.' });
+    const info = method === 'GET' && url === '/remote.json';
+    if (!info && !routes.has(method + ' ' + url)) return json(404, { error: 'Unknown route.' });
     if (headers['x-service-timer'] !== 'web' || (method === 'POST' && headers.origin !== base)) return reject();
 
     const login = url === '/api/auth/login';
     const key = headers['x-panel-session'];
+    if (sessions.get(key)?.expires <= Date.now()) sessions.delete(key);
     const session = sessions.get(key);
-    if (!login && !session) return json(401, { error: 'Sign in again.' });
+    if (!info && !login && !session) return json(401, { error: 'Sign in again.' });
     let body;
     if (method === 'POST') {
       try { body = await readBody(req); }
@@ -71,8 +72,17 @@ async function startRemote(kiosk) {
     const timeout = setTimeout(() => abort.abort(), 26000);
     res.on('close', () => abort.abort());
     try {
-      const result = await kiosk.dispatch({ method, path: url, body, signal: abort.signal,
-        headers: { 'content-type': 'application/json', ...(!login && { cookie: session.cookie }) } });
+      // Verify the selected kiosk before asking the operator for credentials.
+      const result = await kiosk.dispatch({ method, path: info ? '/api/auth/status' : url, body, signal: abort.signal,
+        headers: { 'content-type': 'application/json', ...(!info && !login && { cookie: session.cookie }) } });
+      if (info && result.status === 200) {
+        if (typeof result.body?.setupRequired !== 'boolean') throw new Error();
+        return json(200, { address: kiosk.address, demo: !!kiosk.demo, setupRequired: result.body.setupRequired });
+      }
+      if (login && result.status === 429) {
+        const seconds = Number(result.headers?.['Retry-After']);
+        if (Number.isInteger(seconds) && seconds > 0 && seconds <= 3600) res.setHeader('Retry-After', seconds);
+      }
       if (result.status === 401 && result.body?.code !== 'unauthorized') sessions.delete(key);
       if (login && result.status === 200) {
         const cookie = result.headers['Set-Cookie']?.split(';')[0];

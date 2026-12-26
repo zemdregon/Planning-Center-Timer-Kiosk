@@ -54,7 +54,8 @@ function pinnedKiosk(address, fingerprint) {
             chunks.push(chunk);
           }
           resolve({ status: response.statusCode, body: JSON.parse(Buffer.concat(chunks)),
-            headers: { 'Set-Cookie': response.headers['set-cookie']?.[0] } });
+            headers: { 'Set-Cookie': response.headers['set-cookie']?.[0],
+              'Retry-After': response.headers['retry-after'] } });
         } catch (error) { reject(error); }
       });
       request.on('error', reject);

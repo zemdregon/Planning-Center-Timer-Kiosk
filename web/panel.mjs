@@ -25,7 +25,7 @@ async function request(path, body, { signal } = {}) {
       { code: 'remote_unavailable' });
   }
   if (!response.ok) throw Object.assign(new Error(data.error || 'The kiosk could not complete the request.'),
-    { status: response.status, code: data.code });
+    { status: response.status, code: data.code, retryAfter: Number(response.headers.get('Retry-After')) });
   if (path === '/api/auth/login') {
     session = response.headers.get('X-Panel-Session');
     if (!session) throw new Error('Sign-in failed. Check the kiosk and try again.');
@@ -58,8 +58,23 @@ function signIn(message = '') {
   byId(config.demo ? 'enter' : 'username').focus();
 }
 
+function waitToSignIn(seconds) {
+  const until = Date.now() + seconds * 1000;
+  byId('enter').disabled = true;
+  const countdown = setInterval(() => {
+    const left = Math.ceil((until - Date.now()) / 1000);
+    if (left > 0) return text('login-delay', 'Try again in ' + left + ' s');
+    clearInterval(countdown);
+    text('login-delay', '');
+    text('login-error', '');
+    byId('enter').disabled = false;
+    phase('signed-out', 'Ready to sign in');
+  }, 250);
+}
+
 async function login(event) {
   event.preventDefault();
+  if (byId('enter').disabled) return;
   const demo = config.demo;
   const body = demo ? { role: event.submitter === byId('watch') ? 'viewer' : 'operator' }
     : { username: byId('username').value.trim(), password: byId('password').value };
@@ -67,6 +82,7 @@ async function login(event) {
   byId('enter').disabled = byId('watch').disabled = true;
   phase('connecting', 'Signing in…');
   text('login-error', '');
+  let waitSeconds;
   try {
     await request('/api/auth/login', body);
     byId('login').reset();
@@ -77,8 +93,18 @@ async function login(event) {
   } catch (error) {
     phase('signed-out', 'Signed out');
     text('login-error', error.message);
-    if (!demo) byId('password').focus();
-  } finally { byId('enter').disabled = byId('watch').disabled = false; }
+    if (error.code === 'certificate_changed') {
+      show('login', false);
+      show('reload', true);
+      byId('reload').focus();
+    } else if (!demo) {
+      byId('password').focus();
+      if (error.status === 429) waitSeconds = error.retryAfter;
+    }
+  } finally {
+    byId('enter').disabled = byId('watch').disabled = false;
+    if (waitSeconds > 0) waitToSignIn(waitSeconds);
+  }
 }
 
 byId('logout').onclick = async () => {
@@ -264,9 +290,17 @@ try {
     byId('username').required = byId('password').required = false;
     show('watch', true);
   }
-  show('login', true);
-  phase('signed-out', config.demo ? 'Demo' : 'Signed out');
+  if (config.setupRequired) {
+    text('signin-title', 'Set up the kiosk first');
+    text('login-error', 'Create an administrator on the kiosk or scan its setup code with the Service Timer phone app. Then try again.');
+    show('reload', true);
+    phase('signed-out', 'Setup required');
+  } else {
+    show('login', true);
+    phase('signed-out', config.demo ? 'Demo' : 'Signed out');
+  }
 } catch (error) {
+  text('signin-title', 'Connection failed');
   text('destination', error.message);
   phase('offline', 'Disconnected');
   show('reload', true);
