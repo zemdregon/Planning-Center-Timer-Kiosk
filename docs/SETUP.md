@@ -87,6 +87,21 @@ On the phone, tap **Choose service**. On the kiosk, press Escape or move the
 mouse, then open **Settings › Services**. A loaded service keeps running without
 internet. Phones still need the local network.
 
+## Optional ProPresenter cues
+
+1. Open **Settings › ProPresenter** and choose **Set up…**. Enter the private
+   IPv4 address and port from ProPresenter's network settings. Use a trusted
+   network because these messages travel without encryption.
+2. With a service loaded, choose **Add cue…**. Pick an item, when to act and
+   the macro or stage message. An unmatched cue stays available for editing.
+3. During rehearsal, choose **Send now…** to test a saved cue. Confirming runs
+   the action immediately, even when automatic cues are off.
+4. Choose **Turn on** for the current service. The **Timer** page also shows the
+   next timed cue, reports problems and lets you **Turn off** automatic cues.
+   After editing settings or loading a service, turn them on again when ready.
+
+See [ProPresenter cues](CUES-PLAN.md) for timing and emergency hold behavior.
+
 ## Move an older kiosk to this version
 
 Releases up to 2026.8.5-beta.2 used a web server and a Chromium window. To move, install
