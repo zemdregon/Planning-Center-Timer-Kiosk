@@ -10,6 +10,19 @@ This behavior follows Planning Center Services LIVE's Full Item Length and End I
 
 References: https://help.planningcenter.com/en/139479-what-is-services-live-.html and https://www.planningcenter.com/blog/live-3
 
+## Undo and the next service
+
+Undo restores the last playback or display change, including after a restart.
+In Full item length, undoing a pause, reset or move to another item resumes
+the time left on the original item, including overtime. Undoing a cue or
+display setting leaves playback running. End item on time keeps the published
+deadline, and automatic playback rejoins the item scheduled for the current
+time. History counts only the time each item actually ran.
+
+Showing the idle screen ends the run and clears its cues, custom durations
+and undo. The warning threshold and **Show the next item** setting stay with
+the kiosk for the next service.
+
 ## Remote protocol
 
 Send the timer revision you saw with each command, including `POST /api/deselect`.

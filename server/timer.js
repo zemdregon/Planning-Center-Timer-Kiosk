@@ -181,6 +181,18 @@ function timerFields(state) {
   return fields;
 }
 
+function undoPoint(state, next, action, now) {
+  const point = { action, fields: timerFields(state) };
+  // A cue or settings change leaves playback running. A pause, reset or
+  // departure from a manually controlled item stops spending its time.
+  const slot = timer => timer.itemSlots?.[timer.index] ?? timer.index;
+  if (!state.schedule && state.deadline != null &&
+      (next.deadline == null || next.schedule || slot(state) !== slot(next))) {
+    point.interruptedAt = now;
+  }
+  return point;
+}
+
 class PlanError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
@@ -225,7 +237,8 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
     const now = Date.now();
     const history = addHistory(now, reason);
     const previous = state;
-    commit({ history, events: state.events, preferredTimingMode: state.preferredTimingMode || state.timingMode || 'duration' }, reason, actor, now, { runId: previous.run?.id || null, serviceId: previous.id, itemIndex: previous.index });
+    commit({ history, events: state.events, warning: state.warning, showNext: state.showNext,
+      preferredTimingMode: state.preferredTimingMode || state.timingMode || 'duration' }, reason, actor, now, { runId: previous.run?.id || null, serviceId: previous.id, itemIndex: previous.index });
     return true;
   }
   function send(res, actor) {
@@ -323,6 +336,14 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
           if (!state.undo) return res.status(400).json({ error: 'No timer action to undo.' });
           const prior = state.undo.action;
           const restored = { ...state.undo.fields, run, history: state.history, undo: null };
+          const { interruptedAt } = state.undo;
+          if (interruptedAt != null) {
+            restored.itemElapsedMs = elapsedItem(restored, interruptedAt);
+            restored.itemRunStartedAt = now;
+            if (restored.timingMode !== 'schedule') {
+              restored.deadline = now + (restored.deadline - interruptedAt);
+            }
+          }
           commit(restored, 'undo', actor, now, { undone: prior });
           return send(res, actor);
         } else if (body.action === 'cue' || body.action === 'clearCue') {
@@ -338,7 +359,8 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
           const change = transition(view, body, now);
           if (!change) return res.status(400).json({ error: 'Invalid command or start time.' });
           const base = body.action === 'settings' || body.action === 'schedule' ? state : { ...view, schedule: null, starts: view.timingMode === 'schedule' ? view.starts : null };
-          const next = { ...base, ...change, run, undo: state.hold ? null : { action: body.action, fields: timerFields(state) } };
+          const next = { ...base, ...change, run };
+          next.undo = state.hold ? null : undoPoint(state, next, body.action, now);
           commit(next, body.action, actor, now);
           return send(res, actor);
         }
