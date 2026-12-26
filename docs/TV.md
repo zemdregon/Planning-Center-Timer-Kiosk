@@ -40,8 +40,9 @@ history and accounts work as on every other kiosk.
 3. Enter the address and the fingerprint, or choose **Find servers** to find the
    address. Then enter the code and choose **Connect**. The TV checks the
    certificate before it sends the code.
-4. Use a phone with the kiosk as usual. The TV also shows the code and the symbols
-   for pairing.
+4. After setup, the TV also shows the code and five symbols for pairing phones.
+   Only the kiosk's own screen shows the code for creating the first administrator
+   or setting up its network.
 
 The TV shows the current item and countdown, the next item, holds, overtime and
 stage cues. If it hears nothing from the kiosk for about ten seconds, it hides the

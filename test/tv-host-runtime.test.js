@@ -123,6 +123,10 @@ test('desktop runtime: its own window needs no session, the network still does',
   const followed = (await network('GET', 'tv-display/snapshot', undefined, bearer)).body;
   assert.equal(followed.view.screen, 'timer');
   assert.equal(followed.locator, undefined);
+  const pairing = await network('POST', 'pairing/start', {});
+  const screen = (await network('GET', 'tv-display/snapshot', undefined, bearer)).body;
+  assert.equal(screen.pairing.emojis.split(' ').length, 5);
+  assert.equal((await network('POST', 'pairing/finish', { id: pairing.body.id, confirm: true })).status, 200);
   assert.equal((await network('GET', 'timer', undefined, bearer)).status, 401);
   assert.equal((await local('GET', 'displays')).body.displays[0].connected, true);
 

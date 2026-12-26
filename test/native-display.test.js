@@ -34,10 +34,13 @@ test('native display enrollment, scope, timer synchronization, pairing, restart 
   const read = () => request('tv-display/snapshot',{ token });
   assert.equal((await request('tv-display/enroll',{ body:{ code:enroll.data.code } })).status,401);
   assert.equal((await read()).data.active,false);
-  assert.equal((await request('timer',{ token })).status,401);
-  assert.equal((await request('displays',{ token })).status,401);
+  for (const route of ['timer', 'timer/history', 'operators', 'displays', 'pco/status']) {
+    assert.equal((await request(route, { token })).status, 401, route);
+  }
   assert.equal((await request('timer',{ token, body:{action:'start'} })).status,401);
   assert.equal((await admin('displays')).data.displays[0].connected,true);
+  assert.deepEqual(fixture.config().nativeDisplays, [{ id: device.data.id, name: 'Auditorium',
+    tokenHash: crypto.createHash('sha256').update(token).digest('hex') }]);
   assert.ok(!JSON.stringify(fixture.config()).includes(token));
   let state = (await admin('timer')).data;
   async function command(action,args={}) {
@@ -66,6 +69,46 @@ test('native display enrollment, scope, timer synchronization, pairing, restart 
   assert.equal((await admin('auth/login', owner)).status,200);
   assert.equal((await admin('displays/revoke',{ id:device.data.id })).status,200);
   assert.equal((await read()).status,401);
+  kiosk = fixture.boot();
+  assert.equal((await read()).status, 401);
+  assert.deepEqual((await kiosk.local('displays')).data.displays, []);
+});
+
+test('a following TV shows ordinary pairing codes only after the kiosk has an administrator', async () => {
+  const token = 'a'.repeat(64);
+  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+  const kiosk = createKiosk({ config: { nativeDisplays: [{ id: '1', name: 'Hall', tokenHash }] } }).boot();
+  const read = () => kiosk.phone()('tv-display/snapshot', undefined, { headers: { authorization: 'Bearer ' + token } });
+  const setup = setupToken(kiosk);
+  assert.equal((await read()).data.qr, null);
+  await kiosk.phone()('auth/setup', { username: 'owner', password: 'synthetic-password', setupToken: setup });
+  assert.ok((await read()).data.qr.rows.length);
+});
+
+test('display codes expire at five minutes and only 20 TVs can follow the kiosk', async () => {
+  let clock = 0;
+  const kiosk = createKiosk({ now: () => clock }).boot();
+  await kiosk.local('auth/setup', { username: 'owner', password: 'synthetic-password' });
+  const issue = name => kiosk.local('displays/enroll', { name });
+  const enroll = code => kiosk.phone()('tv-display/enroll', { code });
+  const first = await issue('Lobby');
+  const expired = await issue('Hall');
+  clock = 299999;
+  const lobby = await enroll(first.data.code);
+  assert.equal(lobby.status, 200);
+  clock++;
+  assert.equal((await enroll(expired.data.code)).status, 401);
+
+  const replacement = await issue('Lobby replacement');
+  for (let i = 1; i < 20; i++) {
+    const { data } = await issue('Screen ' + i);
+    assert.equal((await enroll(data.code)).status, 200);
+  }
+  assert.equal((await issue('Another')).status, 409);
+  assert.equal((await enroll(replacement.data.code)).status, 409);
+  assert.equal((await kiosk.local('displays/revoke', { id: lobby.data.id })).status, 200);
+  assert.equal((await enroll(replacement.data.code)).status, 200);
+  assert.equal((await kiosk.local('displays')).data.displays.length, 20);
 });
 
 test('a returning TV and remote follow the current scheduled item across a restart', async t => {

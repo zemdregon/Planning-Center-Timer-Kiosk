@@ -122,6 +122,10 @@ function mountAuth(api, host) {
 
 function mountOperators(api, host) {
   const { accounts, sessions, church } = host;
+  // The settings window and Planning Center users may share a kiosk account's display name.
+  const ownAccount = (req, username) => !host.trusted(req) && !req.actor?.person && req.actor?.username === username;
+  const refuseSelfChange = res => res.status(400).json({ error: 'You cannot change your own access. Ask another administrator.' });
+
   api.get('/api/operators', guard((req, res) => {
     const admin = accounts.admin();
     res.json({ accounts: [
@@ -148,7 +152,7 @@ function mountOperators(api, host) {
     const current = church.get();
     if (!current?.people?.some(person => person.id === id)) return res.status(404).json({ error: 'Person not found.' });
     if (![...auth.ROLES, 'none'].includes(role)) return res.status(400).json({ error: 'Choose what this person can do.' });
-    if (id === req.actor?.person) return res.status(400).json({ error: 'You cannot change your own access. Ask another administrator.' });
+    if (id === req.actor?.person) return refuseSelfChange(res);
     changePeople(req, res, { ...current, people: current.people.map(person => person.id === id ? { ...person, role } : person) });
   }));
   api.post('/api/operators/new-people', guard((req, res) => {
@@ -168,6 +172,7 @@ function mountOperators(api, host) {
       return res.status(400).json({ error: 'Enter a unique username and an account role.' });
     }
     const existing = find();
+    if (existing && role !== existing.role && ownAccount(req, username)) return refuseSelfChange(res);
     if (!existing && accounts.operators().length >= 100) return res.status(400).json({ error: 'Account limit reached.' });
     if ((!existing || password !== undefined) && !validPassword(password)) {
       return res.status(400).json({ error: 'Password must be at least 8 characters and at most 72 UTF-8 bytes.' });
@@ -202,7 +207,7 @@ function mountOperators(api, host) {
     const account = { ...admin, role: 'admin', passwordHash };
     accounts.save({ admin: account });
     sessions.revoke(admin.username);
-    if (!host.trusted(req) && req.actor?.username === admin.username) sessions.issue(req, res, account);
+    if (ownAccount(req, admin.username)) sessions.issue(req, res, account);
     res.json({ ok: true });
   }));
 
@@ -210,6 +215,7 @@ function mountOperators(api, host) {
     const username = req.body?.username;
     const operators = accounts.operators();
     if (!operators.some(account => account.username === username)) return res.status(404).json({ error: 'Account not found.' });
+    if (ownAccount(req, username)) return refuseSelfChange(res);
     accounts.save({ operators: operators.filter(account => account.username !== username) });
     sessions.revoke(username);
     res.json({ ok: true });
@@ -225,6 +231,8 @@ function mountPlanningCenter(api, host) {
       ...(host.legacyKey?.() && !current.connected && { configured: true, legacyKey: true }) };
   }
   async function connected(name) {
+    const church = host.church.get();
+    host.sessions.updatePeople(id => personRole(church, id));
     organization.set(name);
     host.onConnected?.();
     return status();
