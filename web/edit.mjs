@@ -16,6 +16,7 @@ export function createEditor({ dialog, command }) {
     if (draft.sending && phase === 'online' && !busy) return;
     const changed = timer.revision !== draft.revision || timer.index !== draft.index;
     const blocked = phase !== 'online' ? state.message || 'Waiting for the kiosk.'
+      : timer.control?.revision !== draft.controlRevision ? 'Control changed. Close this dialog and check who has control.'
       : changed ? 'The timer changed. Close this dialog and check the current item.' : '';
     submit.disabled = !!(busy || blocked || draft.sending);
     const message = blocked || draft.failure;
@@ -37,7 +38,8 @@ export function createEditor({ dialog, command }) {
     find('help').textContent = help;
     fields.replaceChildren();
     submit.textContent = label;
-    draft = { revision, index, failure: '', read: setup ? setup(state.timer) : () => ({ action }) };
+    draft = { revision, index, controlRevision: state.timer.control?.revision,
+      failure: '', read: setup ? setup(state.timer) : () => ({ action }) };
     dialog.showModal();
     update(state);
     fields.querySelector('input,select,textarea')?.focus();

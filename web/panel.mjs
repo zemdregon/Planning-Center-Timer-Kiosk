@@ -48,6 +48,8 @@ function signIn(message = '') {
   session = state = view = orderKey = null;
   for (const dialog of [services, report, edit]) dialog.close();
   byId('items').replaceChildren();
+  text('holder', '');
+  show('control', false);
   for (const id of ['name', 'title', 'account', 'message', 'cue', 'announcement', 'up-next', 'help', 'last-action', 'finish', 'clock', 'status', 'position', 'mode']) text(id, '');
   show('console', false);
   show('panel', false);
@@ -200,7 +202,14 @@ function render(next) {
   for (const dialog of [services, report, edit]) dialog.update(next);
   if (!timer) return;
   view = timerView(timer);
-  const { active, operator, can } = view;
+  const { active, operator, can, handoff } = view;
+  const { control } = timer;
+  show('control', control?.enabled);
+  text('holder', !control?.enabled ? '' : control.mine ? 'You have control'
+    : control.holder ? control.holder + ' has control' : 'No one has control');
+  show('handoff', handoff);
+  text('handoff', handoff === 'take' ? 'Take control' : control?.mine ? 'Release control' : 'Release control…');
+  byId('handoff').disabled = locked || !handoff;
   const role = { admin: 'Administrator', operator: 'Operator', viewer: 'Viewer · Read only' }[timer.account.role];
   text('account', config.demo ? role : timer.account.username + ' · ' + role);
   text('name', active ? timer.name : 'No service loaded');
@@ -215,7 +224,8 @@ function render(next) {
   show('idle', !active);
   if (first) byId('name').focus({ preventScroll: true });
   if (!active) {
-    text('idle', operator ? 'Choose a service to preview its plan and load the timer.' : 'The timer will appear when an operator loads a service.');
+    text('idle', can.load ? 'Choose a service to preview its plan and load the timer.'
+      : handoff === 'take' ? 'Take control to load a service.' : 'The timer will appear when an operator loads a service.');
     text('announcement', 'No service loaded.');
     return;
   }
@@ -230,19 +240,20 @@ function render(next) {
   byId('cue').classList.toggle('muted', !view.cue);
   text('send', view.cue ? 'Replace cue' : 'Send cue');
   show('clearCue', view.cue);
-  text('jump-help', !operator ? '' : timer.hold ? 'Playback is on hold.' : 'Select an item to jump to it.');
+  text('jump-help', !operator ? '' : timer.hold ? 'Playback is on hold.' : can.jump ? 'Select an item to jump to it.' : '');
   if (!operator) return;
   for (const id of ['previous', 'next', 'duration', 'settings', 'timingMode', 'undo', 'reset', 'clearCue', 'deselect']) {
     byId(id).disabled = locked || !can[id];
   }
   byId('send').disabled = locked || !can.cue;
   byId('play').disabled = locked || !(can.start || can.pause);
-  text('play-label', can.pause ? 'Pause' : 'Start');
-  show('start-icon', !can.pause);
-  show('pause-icon', can.pause);
+  const running = timer.deadline != null;
+  text('play-label', running ? 'Pause' : 'Start');
+  show('start-icon', !running);
+  show('pause-icon', running);
   show('adjustments', timer.timingMode !== 'schedule');
   byId('add').disabled = byId('subtract').disabled = locked || !can.adjust;
-  byId('hold').disabled = locked;
+  byId('hold').disabled = locked || !(can.hold || can.releaseHold);
   text('hold', timer.hold ? 'Release hold' : 'Emergency hold');
   byId('hold').classList.toggle('engaged', !!timer.hold);
   text('automatic', timer.hold ? (timer.hold.by ? 'Held by ' + timer.hold.by + '. ' : '') +
@@ -260,6 +271,13 @@ byId('retry').onclick = connection.retry;
 byId('dismiss').onclick = connection.dismiss;
 byId('history').onclick = report.open;
 byId('choose').onclick = services.open;
+byId('handoff').onclick = () => {
+  const { handoff } = view;
+  const { control } = state.timer;
+  if (handoff === 'release' && !control.mine &&
+      !window.confirm('Release control from ' + control.holder + '? Playback will continue.')) return;
+  if (handoff) connection.command({ action: handoff });
+};
 for (const action of ['timingMode', 'settings', 'reset', 'duration', 'deselect']) byId(action).onclick = edit[action];
 byId('send').onclick = edit.cue;
 byId('hold').onclick = () => state.timer.hold ? edit.releaseHold() : connection.command({ action: 'hold' });

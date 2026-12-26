@@ -48,6 +48,12 @@ struct DisplaySnapshot: Decodable {
   }
 }
 
+/// VoiceOver should read a duration, not a time of day.
+func spokenDuration(_ milliseconds: Double) -> String {
+  Duration.seconds(abs((milliseconds / 1000).rounded(.up)))
+    .formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide))
+}
+
 /// 01:05, 1:00:00, or +00:30 once time has run out.
 func countdown(_ milliseconds: Double) -> String {
   let seconds = Int((milliseconds / 1000).rounded(.up))

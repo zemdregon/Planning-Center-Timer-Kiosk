@@ -45,6 +45,26 @@ test('web clock follows the kiosk deadline, with spoken units and text at warnin
   assert.equal(timerView({ ...plan, remaining: -1200 }, 1000000).status, 'Paused · Overtime');
 });
 
+test('single controller gates playback, preserves emergency hold and distinguishes identical names', () => {
+  const account = { role: 'operator', username: 'Pat' };
+  const control = { enabled: true, revision: 'v1', holder: null, mine: false };
+  const idle = timerView({ account, control });
+  assert.equal(idle.can.load, false);
+  assert.equal(idle.handoff, 'take');
+  const other = { ...plan, account, control: { ...control, holder: 'Pat' } };
+  const view = timerView(other);
+  assert.equal(view.handoff, null);
+  assert.deepEqual(Object.keys(view.can).filter(key => view.can[key]), ['hold']);
+  assert.equal(timerView({ ...other, hold: {} }).can.releaseHold, false);
+  assert.equal(timerView({ ...other, account: { role: 'admin' } }).handoff, 'release');
+  const mine = timerView({ ...plan, control: { ...control, holder: 'Pat', mine: true } });
+  assert.equal(mine.handoff, 'release');
+  assert.equal(mine.can.start, true);
+  const viewer = timerView({ ...plan, control, account: { role: 'viewer' } });
+  assert.equal(viewer.handoff, null);
+  assert.equal(viewer.can.hold, false);
+});
+
 test('web commands depend on role, loaded service and available schedule', () => {
   for (const account of [{ role: 'viewer' }, undefined]) {
     const view = timerView({ ...plan, account, canUndo: true });

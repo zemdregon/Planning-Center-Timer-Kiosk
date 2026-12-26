@@ -5,18 +5,20 @@ const { mountAuth, mountOperators, mountPlanningCenter, mountServices } = requir
 const { nativeDisplays } = require('../server/native-display');
 const { createPairing } = require('../server/pairing-session');
 const { displaySnapshot } = require('../server/display-view');
+const { mountControl } = require('../server/timer-control');
 const mountTimer = require('../server/timer');
 const pco = require('../server/pco');
 const auth = require('../server/auth');
+const sampleSunday = { id: 'sample-sunday', serviceId: '12', serviceTypeId: '1', name: 'Demo service · Sample Sunday' };
 
 // HTTP transport belongs to the native platform. The host is driven by one
 // serialized runtime; only dispatch is exposed to LAN requests. The native app
 // calls display() directly so no uncredentialed display route is needed.
 // `desktop` kiosks also have a settings window, which calls dispatchLocal().
 // `linux` adds what a Linux kiosk manages itself (see linux/index.js).
-function createHost({ store, credentials, tokens, randomToken, challenge, equal, fingerprint, symbols, now = Date.now, fingerprintHex, configPath, demo = false, desktop = false, linux = null }) {
+function createHost({ store, credentials, tokens, randomToken, challenge, equal, fingerprint, symbols, now = Date.now, fingerprintHex, configPath, cueHttp, demo = false, desktop = false, linux = null }) {
   let config = store.load() || { admin: null, operators: [], services: [] };
-  if (demo) config = { ...config, services: [{ id: 'sample-sunday', serviceId: '12', serviceTypeId: '1', name: 'Demo service · Sample Sunday' }] };
+  if (demo) config = { ...config, services: [sampleSunday] };
   const routes = new Map();
   const scope = {};
   let pcoConnected = demo;
@@ -55,7 +57,14 @@ function createHost({ store, credentials, tokens, randomToken, challenge, equal,
     fingerprint: () => fingerprint,
     // A key saved by an older kiosk works until someone signs in.
     legacyKey: () => linux?.legacyKey || config.pco?.apiKey || '',
-    credential: demo ? async () => 'synthetic-demo' : async () => await setup.credential() || host.legacyKey() || null,
+    async credential() {
+      if (demo) return 'synthetic-demo';
+      const token = await setup.credential();
+      // Previews, loads and the Linux scheduler can discover a lost grant
+      // without a /pco request. Check storage before changing the screen.
+      if (!token && pcoConnected) await pcoStatus();
+      return token || host.legacyKey() || null;
+    },
     onConnected() { if (config.pco?.apiKey) save({ ...config, pco: { apiKey: null } }); },
     services: { list: () => config.services, save: services => save({ ...config, services }) },
     organization: { get: () => config.organization, set: organization => save({ ...config, organization }) },
@@ -66,8 +75,17 @@ function createHost({ store, credentials, tokens, randomToken, challenge, equal,
     const nonce = randomToken().replace(/-/g, '+').replace(/_/g, '/') + '=';
     return { nonce, emojis: symbols(nonce) };
   } });
-  const timer = mountTimer(api, { configPath, findService: id => config.services.find(s => s.id === id),
-    pcoApiKey: host.credential, connected, activate() {} });
+  const localActor = { username: 'This kiosk', role: 'admin', local: true };
+  const control = demo ? null : mountControl(api, {
+    now, newId: randomToken, scope, enabled: () => config.singleController === true,
+    setEnabled: singleController => save({ ...config, singleController }),
+  });
+  const timer = mountTimer(api, { configPath, control, findService: id => config.services.find(s => s.id === id),
+    pcoApiKey: host.credential, connected, activate() {},
+    output: !demo && typeof cueHttp === 'function' ? {
+      cueHttp, config: () => config, save: changes => save({ ...config, ...changes }),
+    } : null });
+  if (timer.cueTick) capabilities.cues = 1;
   mountAuth(api, host);
   mountOperators(api, host);
   mountServices(api, { ...host, unload: (service, actor) => timer.activeId() !== service.id || timer.close(actor, 'deleted') });
@@ -108,13 +126,13 @@ function createHost({ store, credentials, tokens, randomToken, challenge, equal,
     const activeServiceId = timer.activeId();
     const viewer = req.actor.role === 'viewer';
     const services = viewer ? config.services.filter(service => service.id === activeServiceId) : config.services;
-    res.json({ services, adminConfigured: !!config.admin, activeServiceId, kiosk: { connected: connected() },
+    res.json({ services: services.map(({ cues, ...service }) => service), adminConfigured: !!config.admin, activeServiceId, kiosk: { connected: connected() },
       capabilities, ...(!viewer && device?.state()) });
   });
   api.get('/api/health', (req, res) => res.json({ ok: true, kiosk: { connected: connected() } }));
   api.get('/api/tv/status', (req, res) => res.json({ supported: true, connected: true, power: 'on' }));
   const device = linux?.mount(api, { config: () => config, save: changes => save({ ...config, ...changes }),
-    credential: host.credential, claimed: () => !!config.admin });
+    credential: host.credential, connected, claimed: () => !!config.admin });
   api.post('/api/deselect', (req, res) => {
     if (req.body?.revision && req.body.revision !== timer.revision()) return res.status(409).json({ error: 'The timer changed. Refresh and retry.' });
     if (!timer.close(req.actor)) return res.status(409).json({ error: 'Release emergency hold first.', code: 'held' });
@@ -138,7 +156,7 @@ function createHost({ store, credentials, tokens, randomToken, challenge, equal,
     if (!route) return response(404, { error: 'Unknown kiosk route.' });
     const req = { method, path: path.slice(4), headers, body, peer, query, local,
       via: local ? 'local' : via === 'bluetooth' ? via : 'network' };
-    req.actor = local ? { username: 'This kiosk', role: 'admin', local: true } : auth.getSession(auth.sessionToken(req), scope);
+    req.actor = local ? localActor : auth.getSession(auth.sessionToken(req), scope);
     const result = response(200, {});
     const res = { status(code) { result.status = code; return this; }, set(name, value) { result.headers[name] = value; return this; },
       setHeader(name, value) { return this.set(name, value); }, json(value) { result.body = value; return this; } };
@@ -148,6 +166,9 @@ function createHost({ store, credentials, tokens, randomToken, challenge, equal,
         let allowed = false;
         auth.requireRole(req, res, () => { allowed = true; });
         if (!allowed) return result;
+      }
+      if (control && !control.allows(req, timer.activeId())) {
+        return response(409, { code: 'control_required', error: 'Take control of the timer before making this change.' });
       }
       await route(req, res);
       // Sign-in, disconnect and an expired grant all change the TV screen.
@@ -187,10 +208,14 @@ function createHost({ store, credentials, tokens, randomToken, challenge, equal,
       await routes.get(`${method} /api/timer`)({ actor, body, query: {} }, res);
       return { status, body: result };
     };
-    if (!timer.active() || action === 'load') {
-      if (timer.holding()) return { status: 409 };
-      return invoke('POST', { action: 'load', id: 'sample-sunday', revision: timer.revision() });
+    if (action === 'load') {
+      // A phone may have started a rehearsal since the TV last showed Load sample.
+      if (timer.active()) return { status: 409 };
+      const saved = config.services.find(service => service.serviceId === sampleSunday.serviceId);
+      if (!saved) host.services.save([...config.services, sampleSunday]);
+      return invoke('POST', { action: 'load', id: saved?.id ?? sampleSunday.id, revision: timer.revision() });
     }
+    if (!timer.active()) return { status: 409 };
     const current = (await invoke('GET')).body;
     const body = { revision: current.revision, indexAtClick: current.index };
     switch (action) {
@@ -204,7 +229,7 @@ function createHost({ store, credentials, tokens, randomToken, challenge, equal,
     }
     return invoke('POST', body);
   }
-  return { dispatch, dispatchLocal, display, demoAction, refresh: async () => { if (!demo) await setup.credential(); await pcoStatus(); }, tick: async () => { await device?.tick(); },
+  return { dispatch, dispatchLocal, display, demoAction, cueTick: timer.cueTick, refresh: async () => { if (!demo) await setup.credential(); await pcoStatus(); }, tick: async () => { await device?.tick(); },
     watch: async () => { await device?.network.watch(); }, pcoStatus };
 }
 

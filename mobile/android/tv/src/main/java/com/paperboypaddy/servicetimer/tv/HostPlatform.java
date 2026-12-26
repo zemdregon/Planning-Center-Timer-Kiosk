@@ -48,7 +48,7 @@ final class HostPlatform {
         certificate = keys.getCertificate(TLS_KEY).getEncoded();
     }
 
-    SSLServerSocketFactory tls() throws Exception {
+    SSLContext tls() throws Exception {
         final PrivateKey privateKey = (PrivateKey) keys.getKey(TLS_KEY, null);
         final java.security.cert.X509Certificate leaf = (java.security.cert.X509Certificate) keys.getCertificate(TLS_KEY);
         X509ExtendedKeyManager manager = new X509ExtendedKeyManager() {
@@ -62,7 +62,7 @@ final class HostPlatform {
         };
         SSLContext ssl = SSLContext.getInstance("TLS");
         ssl.init(new KeyManager[] { manager }, null, random);
-        return ssl.getServerSocketFactory();
+        return ssl;
     }
 
     private byte[] bytes(int count) {

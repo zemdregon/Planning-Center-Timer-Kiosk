@@ -51,6 +51,18 @@ test('a saved service loads only after review, with the reviewed hash and revisi
   assert.equal(ui.nodes.ol.children.length, 0);
 });
 
+test('a handoff closes a service review even if playback stays unchanged', async () => {
+  const ui = await setup();
+  await ui.open();
+  await ui.preview.onclick();
+  assert.equal(ui.load.hidden, false);
+  ui.update({ ...online, timer: { ...timer, control: { enabled: true, mine: false } } });
+  assert.equal(ui.dialog.open, false);
+  assert.equal(ui.nodes.ol.children.length, 0);
+  await ui.open();
+  assert.equal(ui.dialog.open, false);
+});
+
 test('review explains replacement and expires when another remote changes playback', async () => {
   const ui = await setup({ request: async path => path === '/api/state'
     ? { services: [service] } : { ...plan, changed: true, loaded: true } });

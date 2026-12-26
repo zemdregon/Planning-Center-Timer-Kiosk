@@ -91,7 +91,7 @@ class ProductionBridge(private val activity: Activity, messenger: BinaryMessenge
         val whenMs = (data["fireAtMs"] as Number).toLong()
         require(whenMs > System.currentTimeMillis())
         val title = (data["title"] as String).take(160)
-        armReminder(activity, id, title, whenMs)
+        armReminder(activity, id, whenMs)
         reminderStore(activity).edit().putString(id, JSONObject().put("title", title).put("fireAtMs", whenMs).toString()).apply()
     }
     private fun cancelReminder(id: String) {
@@ -116,7 +116,7 @@ class ProductionBridge(private val activity: Activity, messenger: BinaryMessenge
         val sync = DateFormat.getTimeFormat(activity).format(Date(synced))
         val next = data["next"] as? String
         val cue = data["cue"] as? String
-        val body = listOfNotNull(if (!running) formatTime(remaining) else null, cue ?: next?.let { "Next: $it" }, "Synced $sync · Open to refresh").joinToString(" · ")
+        val body = listOfNotNull(if (!running) CountdownFormat.format(remaining) else null, cue ?: next?.let { "Next: $it" }, "Synced $sync · Open to refresh").joinToString(" · ")
         val builder = Notification.Builder(activity, COUNTDOWN_CHANNEL).setSmallIcon(R.drawable.ic_service_notification)
             .setContentTitle(title).setContentText(body).setStyle(Notification.BigTextStyle().bigText(body))
             .setContentIntent(openApp(activity)).setOnlyAlertOnce(true).setOngoing(true).setVisibility(Notification.VISIBILITY_PRIVATE)
@@ -124,13 +124,9 @@ class ProductionBridge(private val activity: Activity, messenger: BinaryMessenge
         if (running && deadline != null) builder.setWhen(deadline).setUsesChronometer(true).setChronometerCountDown(true)
         manager.notify(COUNTDOWN_ID, builder.build())
     }
-    private fun formatTime(ms: Long): String {
-        val seconds = (kotlin.math.abs(ms) + 999) / 1000
-        return (if (ms < 0) "+" else "") + String.format(java.util.Locale.ROOT,"%02d:%02d",seconds / 60, seconds % 60)
-    }
 
     private fun updateCompanion(data: Map<*, *>?) {
-        val payload = data?.let { JSONObject(it).toString() } ?: "null"
+        val payload = data?.let { JSONObject(it).put("commandIds", true).toString() } ?: "null"
         val request = PutDataMapRequest.create(SNAPSHOT_PATH).apply {
             dataMap.putString("payload", payload)
             dataMap.putLong("updatedAt", System.currentTimeMillis())
@@ -139,21 +135,26 @@ class ProductionBridge(private val activity: Activity, messenger: BinaryMessenge
     }
     override fun onMessageReceived(event: MessageEvent) {
         if (event.path != COMMAND_PATH || event.data.size > 2048) return
+        val parsed = try { JSONObject(String(event.data, Charsets.UTF_8)) } catch (_: Exception) { return }
+        val id = parsed.optString("commandId")
+        val node = event.sourceNodeId
         val data = try {
-            val parsed = JSONObject(String(event.data, Charsets.UTF_8))
             mapOf("identity" to parsed.getString("identity"), "revision" to parsed.getString("revision"),
                 "index" to parsed.getInt("index"), "action" to parsed.getString("action"))
         } catch (_: Exception) { return }
         handler.post {
             channel.invokeMethod("companionCommand", data, object : MethodChannel.Result {
-                override fun success(result: Any?) = reply(event.sourceNodeId, result as? Map<*, *> ?: mapOf("ok" to false))
-                override fun error(code: String, message: String?, details: Any?) = reply(event.sourceNodeId,mapOf("ok" to false,"message" to "Open Service Timer on the phone"))
-                override fun notImplemented() = reply(event.sourceNodeId,mapOf("ok" to false,"message" to "Open Service Timer on the phone"))
+                override fun success(result: Any?) = reply(node, id, result as? Map<*, *> ?: mapOf("ok" to false))
+                override fun error(code: String, message: String?, details: Any?) = reply(node, id,
+                    mapOf("ok" to false, "message" to "Open Service Timer on the phone"))
+                override fun notImplemented() = error("unavailable", null, null)
             })
         }
     }
-    private fun reply(node: String, value: Map<*, *>) {
-        Wearable.getMessageClient(activity).sendMessage(node,REPLY_PATH,JSONObject(value).toString().toByteArray(Charsets.UTF_8))
+    private fun reply(node: String, id: String, value: Map<*, *>) {
+        val payload = JSONObject(value)
+        if (id.isNotEmpty()) payload.put("commandId", id)
+        Wearable.getMessageClient(activity).sendMessage(node, REPLY_PATH, payload.toString().toByteArray(Charsets.UTF_8))
     }
     fun dispose() {
         channel.setMethodCallHandler(null)
@@ -167,8 +168,13 @@ private fun reminderIntent(context: Context, id: String) = Intent(context, Servi
     .setAction("com.paperboypaddy.servicetimer.REMINDER")
     .setData(Uri.parse("servicetimer://reminder/${Uri.encode(id)}"))
 
-private fun armReminder(context: Context, id: String, title: String, whenMs: Long) {
-    val intent = reminderIntent(context, id).putExtra("title", title).putExtra("id", id)
+private fun savedReminder(value: Any?): ReminderAlarm? = try {
+    val data = JSONObject(value as String)
+    ReminderAlarm(data.getLong("fireAtMs"), data.getString("title"))
+} catch (_: Exception) { null }
+
+private fun armReminder(context: Context, id: String, whenMs: Long) {
+    val intent = reminderIntent(context, id).putExtra("id", id)
     val pending = PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     // Inexact but wakeup-capable: no exact-alarm special access is required.
     context.getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, whenMs, pending)
@@ -179,22 +185,19 @@ class ServiceReminderBootReceiver : BroadcastReceiver() {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
         val store = reminderStore(context)
         for ((id, value) in store.all) {
-            val data = try { JSONObject(value as String) } catch (_: Exception) { null }
-            val whenMs = data?.optLong("fireAtMs") ?: 0
-            if (whenMs <= System.currentTimeMillis()) {
-                store.edit().remove(id).apply()
-            } else {
-                armReminder(context, id, data!!.optString("title"), whenMs)
-            }
+            ReminderAlarm.restore(savedReminder(value), System.currentTimeMillis(),
+                { store.edit().remove(id).apply() }, { whenMs -> armReminder(context, id, whenMs) })
         }
     }
 }
 
 class ServiceReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val title = intent.getStringExtra("title") ?: return
         val id = intent.getStringExtra("id") ?: return
-        reminderStore(context).edit().remove(id).apply()
+        val store = reminderStore(context)
+        val title = ReminderAlarm.takeDue(savedReminder(store.all[id]), System.currentTimeMillis()) {
+            store.edit().remove(id).apply()
+        } ?: return
         if (!notificationsAllowed(context)) return
         channels(context)
         val notification = Notification.Builder(context, REMINDER_CHANNEL)

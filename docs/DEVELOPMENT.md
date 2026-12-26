@@ -33,7 +33,23 @@ that file inside a native app:
 | Android TV | Encrypted with a key in Android Keystore |
 
 `node tv-host/build.js <file>` builds the bundle. Add `linux` for the Linux one.
-Every app's build does this by itself.
+Linux, Windows and Android TV release builds append `--release` to omit the
+synthetic Planning Center and TV demo responses. The Linux and Windows installers
+check for test data before packaging. Android TV generates separate assets for
+each build variant, so building debug and release together keeps the test data
+in the debug app only.
+
+### Apple cue bridge
+
+The Mac and Apple TV hosts use a dedicated ephemeral URL session and return
+results to JavaScriptCore on its serial queue. Stopping a host cancels its
+cue clock. A late network reply cannot update a replacement host. Check the
+request builder and synthetic HTTP responses without an Apple device:
+
+```sh
+swiftc apple/Host/PresenterOutput.swift tools/check-presenter.swift -o node_modules/check-presenter
+node_modules/check-presenter
+```
 
 Both Mac apps run in the App Sandbox, which TestFlight requires. `macos/Mac.entitlements`
 lets them use the network and nothing else. Debug builds can also use `/private/tmp`,
@@ -51,10 +67,15 @@ kiosk needs no Node.js.
 | `tv-host/linux/` | TV power, restart schedule, network setup and updates, only in the Linux bundle |
 | `linux/data/` | Desktop entry, systemd units, session script and polkit rules |
 
-- The bridge has one more call than on other platforms: `TVNative.run(name, json)`
-  starts a program and returns a promise. `linux/src/host/commands.rs` has the
+- `TVNative.run(name, json)` runs slow work on a separate thread and returns
+  a promise. `linux/src/host/commands.rs` has the
   complete list of programs with their arguments. There is no shell, and a value
   from a request is only ever one checked argument.
+- The host checks `serviceTimerCueTick` every 250 ms, even without a screen.
+  `TVNative.cueHttp(address, port, method, path, body)` uses a separate HTTP
+  client on a worker thread. `linux/src/host/cues.rs` checks the private IPv4
+  address and the [ProPresenter action](CUES-PLAN.md#propresenter). It sends no
+  credentials, skips proxies, refuses redirects and gives up after two seconds.
 - The listener has the same limits as `apple/Host/HostRuntime.swift`, and passes on
   only `/api/` requests.
 - `tv-host/linux/network.js` decides when a phone may choose the network. The
@@ -98,7 +119,17 @@ unsigned archive for a device, run `mobile/tool/build-release.sh apple`.
 
 `node tools/fixture-kiosk.js 18457 18456` runs a whole kiosk with synthetic plans on
 this computer only. TVs and apps connect to port 18456 with HTTPS, and 18457 is for
-the local operator.
+the local operator. All four plans include items and service times. In the
+first Weekend plan, the rehearsal starts 30 seconds before the fixture starts,
+and the service starts two minutes after. The second plan includes a pre-service
+countdown and a walk-out item. The Midweek plan has an untimed note.
+
+Run the operator journeys on their own in a shell that expands wildcards with
+`node --test test/e2e-*.test.js test/fixture-kiosk.test.js`. These tests build
+the bundles and use synthetic clients, local sockets and simulated devices.
+The HTTPS rehearsal uses the fixture certificate and a loopback listener.
+Other tests dispatch directly into the bundle to control time, interrupt saves
+and pause responses between two operators' commands.
 
 Test builds of the apps read these variables. Release builds do not have them.
 

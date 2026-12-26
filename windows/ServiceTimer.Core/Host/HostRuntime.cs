@@ -28,9 +28,8 @@ public sealed class HostRuntime : IAsyncDisposable
 
     /// <summary>
     /// Raised once for every change to the timer, whoever made it: another item,
-    /// start, pause, hold, cue or service. This is the place for outputs such as
-    /// MIDI or ProPresenter cues to subscribe. Handlers run on a pool thread and
-    /// cannot delay the kiosk.
+    /// start, pause, hold, cue or service. Handlers run on a pool thread.
+    /// ProPresenter cues use the host clock independently of the display.
     /// </summary>
     public event Action<TimerChange>? TimerChanged;
 
@@ -53,14 +52,15 @@ public sealed class HostRuntime : IAsyncDisposable
     public static Task<HostRuntime> StartAsync(string folder) => StartAsync(folder, null, KioskListener.PreferredPorts);
 
     /// <summary>For unit tests, which supply their own Planning Center.</summary>
-    internal static async Task<HostRuntime> StartAsync(string folder, HttpMessageHandler? network, IReadOnlyList<int> ports)
+    internal static async Task<HostRuntime> StartAsync(string folder, HttpMessageHandler? network, IReadOnlyList<int> ports,
+        HttpMessageHandler? output = null)
     {
         var store = new ProtectedStore(folder);
         Directory.CreateDirectory(folder);
         LegacyImport.Run(store);
         var identity = KioskIdentity.LoadOrCreate(store);
         var platform = new HostPlatform(store, identity.Certificate.RawData, network);
-        var engine = await HostEngine.StartAsync(platform);
+        var engine = await HostEngine.StartAsync(platform, output);
         var listener = await KioskListener.StartAsync(new NetworkDispatch(engine), identity.Certificate, ports);
         return new HostRuntime(identity, platform, engine, listener);
     }

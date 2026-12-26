@@ -28,6 +28,7 @@ kiosk also has its own **Settings**, so a remote is never required.
 | Planning Center sign-in with a phone | ✅ | ✅ | ✅ | ✅ |
 | Planning Center sign-in on the kiosk itself | ✅ | ✅ | ✅ | |
 | Found automatically on the network | ✅ | ✅ | ✅ | ✅ |
+| [ProPresenter output](CUES-PLAN.md) | ✅ | ✅ | ✅ | Apple TV |
 | TV power (CEC) and daily reboot | ✅ | | | |
 | Network setup with a phone, over Bluetooth or a hotspot | ✅ | | | |
 | Update from the settings | Ubuntu, Debian | | | |
@@ -168,6 +169,16 @@ at login*. Start it with `--windowed` to try it in a normal window.
 **Service Timer Remote** finds kiosks on the network. Match the five symbols
 with the kiosk screen, then sign in. Space starts and pauses, and the left and
 right arrows change the item. **Timer › Compact Timer** stays above other apps.
+
+Administrators can turn on [one controller at a time](ACCOUNTS.md#one-controller-at-a-time)
+above **Timer** or **Services**. Take or release control there, even before a
+service is loaded. The same rules apply to keyboard shortcuts.
+
+When the kiosk supports [ProPresenter cues](CUES-PLAN.md), the Timer page
+shows **Automatic cues**, the next timed cue and any recent problem. Open
+**ProPresenter…** to inspect the service and its recent results. Administrators
+can also edit the connection, set up item cues and send a test. When cues
+are on, the compact timer has a lightning bolt button to turn them off.
 
 macOS asks once whether each app may use the local network. Allow it, or phones
 and remotes cannot connect. The kiosk's certificate, accounts and Planning

@@ -34,6 +34,30 @@ Removing a kiosk account or changing its role or password ends its sessions.
 When the first administrator changes their own password, the kiosk signs that
 device back in. A Planning Center account with the same name stays separate.
 
+## One controller at a time
+
+By default, all operators and administrators share control. An administrator
+can switch on **One controller at a time**. Use this with up-to-date remotes.
+Older clients can watch but have no button to take control.
+
+Choose **Take control** before loading a service or changing playback. The timer
+shows the controller's account name. Two devices signed into the same account
+are separate controllers. Choose **Release control** to hand over. An
+administrator can release another device, then take control or let someone
+else take it. Changing hands never stops the countdown.
+
+- Every operator and administrator can start an emergency hold or turn off
+  automatic cues. Releasing a hold, turning cues on, sending a test, going idle
+  or removing the loaded service requires control as well as the normal role.
+- Control lasts while that device reads the timer. After 30 seconds without a
+  timer update the next device can take over. Ending the session or restarting
+  the kiosk also clears the holder. The setting survives restarts.
+- The kiosk returns `control` with `enabled`, `holder` (a name or null), `mine`
+  and `revision` in the timer response. POST `/api/timer/control` with that
+  revision and `action` set to `take`, `release`, `enable` or `disable` returns
+  the updated control object. Refresh after a 409. The playback revision stays
+  separate. A plan loading during a handoff must be loaded again.
+
 ## Pairing
 
 The code on a kiosk screen is a link that only the Service Timer app reads:
@@ -120,6 +144,9 @@ An administrator does this from a phone or remote, or on the kiosk itself.
   a time, and saves the new refresh token before it uses the access token.
 - After 90 days without a refresh, someone must sign in again. A kiosk that is
   switched on refreshes by itself.
+- If a plan preview or load finds that the connection has expired, idle
+  screens prompt for sign-in. A loaded timer keeps running and its screen
+  stops showing **Connected**. Sign in again to check for plan changes.
 - **Disconnect** (`DELETE /api/pco/oauth`) revokes the tokens and deletes them.
 - An API key from an older setup works until someone signs in. The kiosk can
   read both a single token and an `app_id:secret` pair.
@@ -178,7 +205,3 @@ The app makes its own `state`, `nonce` and PKCE verifier, trades the code at
 `/oauth/token` and reads the ID token. `iss`, `aud`, `nonce` and `exp` must
 match. It keeps `sub`, `name`, `organization_id` and `organization_name`, then
 revokes the token. This is only for display: the kiosk always checks for itself.
-
-## Later
-
-- An optional setting that lets only one person control the timer at a time.

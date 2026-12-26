@@ -102,7 +102,8 @@ impl Options {
             return Err("SERVICE_TIMER_UPDATE_REPO must look like owner/name.".into());
         }
         let test_build = cfg!(any(debug_assertions, feature = "qa"));
-        let test_data = text("SERVICE_TIMER_QA_DATA").filter(|_| test_build);
+        let test_value = |name| if test_build { text(name) } else { None };
+        let test_data = test_value("SERVICE_TIMER_QA_DATA");
         let data = test_data
             .clone()
             .or_else(|| text("SERVICE_TIMER_DATA"))
@@ -123,8 +124,8 @@ impl Options {
             qa: Qa {
                 loopback: test_data.is_some(),
                 planning_center: test_build && flag("SERVICE_TIMER_QA_SYNTHETIC_PCO"),
-                network: text("SERVICE_TIMER_QA_NETWORK").filter(|_| test_build).map(PathBuf::from),
-                without: text("SERVICE_TIMER_QA_WITHOUT").filter(|_| test_build),
+                network: test_value("SERVICE_TIMER_QA_NETWORK").map(PathBuf::from),
+                without: test_value("SERVICE_TIMER_QA_WITHOUT"),
             },
         }))
     }

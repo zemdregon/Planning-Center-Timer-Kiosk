@@ -43,6 +43,33 @@ async function panel(...replies) {
   };
 }
 
+test('handoff uses the ownership revision, then reads the full timer before accepting playback', async () => {
+  const control = { enabled: true, revision: 'free', holder: null, mine: false };
+  const taken = { ...control, revision: 'owned', holder: 'Pat', mine: true };
+  const p = await panel({ ...timer, control }, taken, { ...timer, control: taken }, started);
+  assert.equal(await p.command({ action: 'start' }), false);
+  const taking = p.command({ action: 'take' });
+  assert.equal(await p.command({ action: 'take' }), false);
+  assert.equal(await taking, true);
+  assert.equal(p.state.timer.control.mine, true);
+  assert.equal(await p.command({ action: 'start' }), true);
+  assert.deepEqual(p.calls.map(({ path, body }) => [path, body]), [
+    ['/api/timer', undefined], ['/api/timer/control', { action: 'take', revision: 'free' }],
+    ['/api/timer', undefined], ['/api/timer', { action: 'start', revision: 'first', indexAtClick: 0 }],
+  ]);
+});
+
+test('a contested handoff refreshes once without resending or blocking an emergency hold', async () => {
+  const control = { enabled: true, revision: 'first', holder: null, mine: false };
+  const other = { ...timer, control: { ...control, revision: 'second', holder: 'Another operator' } };
+  const p = await panel({ ...timer, control }, failure(409, 'changed'), other, { ...other, hold: {} });
+  assert.equal(await p.command({ action: 'take' }), false);
+  assert.equal(p.state.timer, other);
+  assert.equal(await p.command({ action: 'release' }), false);
+  assert.equal(await p.command({ action: 'hold' }), true);
+  assert.deepEqual(p.calls.map(call => call.body?.action), [undefined, 'take', undefined, 'hold']);
+});
+
 test('poll failures freeze the last snapshot, back off and recover without sending commands', async () => {
   const delays = [1000, 2000, 4000, 8000, 15000, 15000];
   const p = await panel(timer, ...delays.map(() => new Error()), started, new Error(), timer);

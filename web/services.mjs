@@ -51,7 +51,8 @@ export function createServices({ dialog, request, command, expire }) {
     state = next;
     if (!dialog.open) return;
     const { timer, phase, busy } = state;
-    if (phase === 'expired' || timer?.account?.role === 'viewer') return close();
+    if (phase === 'expired' || timer?.account?.role === 'viewer' ||
+        (timer?.control?.enabled && !timer.control.mine)) return close();
     const blocked = phase === 'offline' ? state.message || 'Close this dialog to reconnect to the kiosk.'
       : phase !== 'online' ? 'Waiting for the kiosk to reconnect.'
       : timer?.hold ? 'Release the emergency hold before loading a service.' : '';

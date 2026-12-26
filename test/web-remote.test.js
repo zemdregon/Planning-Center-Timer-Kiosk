@@ -61,6 +61,27 @@ test('the remote only forwards panel requests to the fixed set of kiosk routes',
   assert.equal(count, 0);
 });
 
+test('two web tabs can hand off an idle timer without changing kiosk policy', async t => {
+  const kiosk = createKiosk({ config: { singleController: true } }).boot();
+  const credentials = { username: 'Example', password: randomUUID() };
+  await kiosk.local('auth/setup', credentials);
+  const remote = await startRemote({ dispatch: message => kiosk.dispatch({ ...message, peer: '192.0.2.33' }) });
+  t.after(() => remote.close());
+  const one = tab(remote.base), two = tab(remote.base);
+  for (const client of [one, two]) assert.equal((await client('auth/login', credentials)).status, 200);
+  const { control } = (await one('timer')).data;
+  assert.equal(control.enabled, true);
+  const change = (client, action, revision) => client('timer/control', { action, revision });
+  assert.equal((await change(one, 'disable', control.revision)).status, 400);
+  const first = await change(one, 'take', control.revision);
+  assert.equal(first.data.mine, true);
+  assert.equal((await two('timer')).data.control.mine, false);
+  assert.equal((await change(two, 'take', control.revision)).status, 409);
+  const free = await change(one, 'release', first.data.revision);
+  assert.equal(free.data.holder, null);
+  assert.equal((await change(two, 'take', free.data.revision)).data.mine, true);
+});
+
 test('sample kiosk supports viewer, operator, review, loading and running without a real account', async t => {
   const remote = await startRemote(await demoKiosk());
   t.after(() => remote.close());
@@ -108,8 +129,8 @@ test('demo schedule starts shortly after launch and stays fixed through preview 
   await operator('auth/login', {});
   const initial = (await operator('timer')).data;
   assert.deepEqual(initial.items.slice(0, 2), [
-    { title: 'Welcome and announcements', seconds: 180 },
-    { title: 'Opening song', seconds: 240 },
+    { id: '1', title: 'Welcome and announcements', seconds: 180 },
+    { id: '2', title: 'Opening song', seconds: 240 },
   ]);
   const time = initial.times.find(entry => entry.id === initial.planTimeId);
   const startsAt = Date.parse(time.startsAt);
@@ -117,6 +138,7 @@ test('demo schedule starts shortly after launch and stays fixed through preview 
   const review = (await operator('timer/plan', { id: initial.id })).data;
   assert.equal(review.changed, false);
   assert.deepEqual(review.times, initial.times);
+  assert.deepEqual(review.items, initial.items);
   const following = await operator('timer', { action: 'schedule', timeId: time.id, revision: initial.revision });
   assert.equal(following.status, 200);
   assert.equal(following.data.index, -1);
@@ -173,7 +195,8 @@ test('the remote serves the page, shared palette and every imported module witho
   const modules = new Set([html.match(/type="module" src="([^"]+)"/)[1]]);
   for (const path of modules) {
     const code = await source(path, 'text/javascript');
-    for (const match of code.matchAll(/from '([^']+)'/g)) {
+    // Match imports, not prose like "Release control from" in a confirmation.
+    for (const match of code.matchAll(/^\s*import\s+(?:[^'";]+?\s+from\s+)?['"]([^'"]+)['"]/gm)) {
       const url = new URL(match[1], remote.base + path);
       assert.equal(url.origin, remote.base);
       modules.add(url.pathname);

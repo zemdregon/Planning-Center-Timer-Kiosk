@@ -5,6 +5,24 @@ namespace ServiceTimer;
 
 public sealed record TimerItem(string Title, int Seconds, bool PreService, DateTime? StartsAt);
 
+/// <summary>Ownership is checked by the kiosk for this session, even when
+/// two remotes are signed in under the same name.</summary>
+public sealed record TimerControl(string Revision, bool Enabled, string? Holder, bool Mine)
+{
+    public string Status => !Enabled ? "Off · Operators share control" : Mine ? "You have control"
+        : Holder == null ? "No one has control" : Holder + " has control";
+
+    public string? Handoff(bool readOnly, bool admin)
+    {
+        if (!Enabled || readOnly) return null;
+        if (Mine) return "release";
+        if (Holder == null) return "take";
+        return admin ? "release" : null;
+    }
+
+    public JsonObject Command(string action) => new() { ["action"] = action, ["revision"] = Revision };
+}
+
 /// <param name="Value">What to send: the action, and its mode or start time.</param>
 public sealed record CountdownMode(string Label, string Action, string? Mode, string? TimeId);
 
@@ -30,6 +48,9 @@ public sealed class TimerState
         CanUndo = data.Flag("canUndo");
         Anchored = data.Text("timingMode") == "schedule";
         Cue = data.Child("cue").Text("text") ?? "";
+        Automation = CueStatus.FromTimer(data);
+        if (data.Child("control") is { } control && control.Text("revision") is { Length: > 0 } revision)
+            Control = new TimerControl(revision, control.Flag("enabled"), control.Text("holder"), control.Flag("mine"));
         Warning = (int)(data.Number("warning") ?? 60);
         ShowNext = data["showNext"] == null || data.Flag("showNext");
 
@@ -53,6 +74,8 @@ public sealed class TimerState
     /// <summary>Items end at their planned time, so the countdown cannot be edited.</summary>
     public bool Anchored { get; }
     public string Cue { get; }
+    public CueStatus? Automation { get; }
+    public TimerControl? Control { get; }
     public int Warning { get; }
     public bool ShowNext { get; }
     public IReadOnlyList<CountdownMode> Modes { get; }
@@ -79,7 +102,8 @@ public sealed class TimerState
         var drift = Running ? 0 : age;
         var off = (variance.Number("varianceMs") ?? 0) + drift;
         var finish = TimeText.Local((variance.Number("predictedFinishAt") ?? 0) + drift);
-        return $"{TimeText.Clock(Math.Abs(off))} {(off > 0 ? "behind" : "ahead")} · finishes about {finish:t}";
+        var position = off == 0 ? "On schedule" : $"{TimeText.Clock(Math.Abs(off))} {(off > 0 ? "behind" : "ahead")}";
+        return $"{position} · finishes about {finish:t}";
     }
 
     public string LastChange => data.Child("lastAction") is { } last && last.Child("actor").Text("username") is { } who
@@ -122,7 +146,8 @@ public sealed class TimerState
 /// <summary>Which controls may be used. A hold locks playback; a viewer only watches.</summary>
 public sealed class TimerRules(TimerState timer, bool readOnly)
 {
-    private bool Locked => timer.Held || readOnly;
+    private bool InControl => !readOnly && timer.Control is not { Enabled: true, Mine: false };
+    private bool Locked => timer.Held || !InControl;
     private bool Ready => timer.Loaded && !Locked;
 
     public bool Load => !Locked;
@@ -133,8 +158,11 @@ public sealed class TimerRules(TimerState timer, bool readOnly)
     public bool Adjust => Ready && !timer.Anchored;
     public bool Mode => Ready;
     public bool Jump => Ready;
-    public bool Hold => timer.Loaded && !readOnly;
-    public bool Cue => timer.Loaded && !readOnly;
-    public bool Display => timer.Loaded && !readOnly;
-    public bool Undo => timer.Loaded && timer.CanUndo && !readOnly;
+    // Any operator can stop the show. Resuming needs control.
+    public bool Hold => timer.Loaded && !readOnly && (!timer.Held || InControl);
+    public bool Cue => timer.Loaded && InControl;
+    public bool StopCues => timer.Loaded && !readOnly && timer.Automation?.Enabled == true;
+    public bool SwitchCues => StopCues || (timer.Loaded && InControl && timer.Automation?.Configured == true);
+    public bool Display => timer.Loaded && InControl;
+    public bool Undo => timer.Loaded && timer.CanUndo && InControl;
 }

@@ -74,7 +74,15 @@ async function pcoFetch(path, { apiKey, signal } = {}) {
   if (!res.ok) {
     throw new PcoError(`Planning Center API error (HTTP ${res.status})`, { status: res.status });
   }
-  return res.json();
+  // All the Services endpoints used here return collections. An empty list
+  // is valid, but a missing one must not look like a plan with no times or
+  // an empty folder. Missing item attributes would become a zero-length cue.
+  const page = await res.json();
+  if (!Array.isArray(page?.data) || page.data.some(row =>
+    !row?.attributes || typeof row.attributes !== 'object' || Array.isArray(row.attributes))) {
+    throw new PcoError('Planning Center returned an incomplete list. Try again.', { code: 'invalid_response' });
+  }
+  return page;
 }
 
 // The API can return fewer rows than requested. Follow its offset, and
@@ -88,17 +96,21 @@ function nextOffset(page, offset) {
   return next;
 }
 
-// Fetch every page of a collection up to maxPages (offset pagination).
-async function pagingGet(path, { apiKey, signal, pageSize = 100, maxPages = 3 } = {}) {
+// Catalogue results are bounded for browsing. A loaded plan needs every
+// item and time, or the schedule and its fingerprint would be incomplete.
+const PLAN_PAGE_LIMIT = 100;
+async function pagingGet(path, { apiKey, signal, pageSize = 100, complete = false } = {}) {
   const items = [];
   let offset = 0;
+  const maxPages = complete ? PLAN_PAGE_LIMIT : 3;
   for (let page = 0; page < maxPages; page += 1) {
     const sep = path.includes('?') ? '&' : '?';
     const data = await pcoFetch(`${path}${sep}per_page=${pageSize}&offset=${offset}`, { apiKey, signal });
-    items.push(...(data.data || []));
+    items.push(...data.data);
     offset = nextOffset(data, offset);
-    if (offset === null) break;
+    if (offset === null) return items;
   }
+  if (complete) throw new PcoError('Unable to read the full Planning Center list', { code: 'invalid_response' });
   return items;
 }
 
@@ -186,7 +198,7 @@ async function listPlans(opts = {}) {
 
 // Service + rehearsal times for one plan (used by the auto-on scheduler).
 async function listPlanTimes(planId, serviceTypeId, { apiKey, signal } = {}) {
-  const data = await pagingGet(`/service_types/${serviceTypeId}/plans/${planId}/plan_times`, { apiKey, signal });
+  const data = await pagingGet(`/service_types/${serviceTypeId}/plans/${planId}/plan_times`, { apiKey, signal, complete: true });
   return data.map((t) => {
     const a = t.attributes || {};
     return { id: t.id, timeType: a.time_type || null, startsAt: a.starts_at || null };
@@ -199,10 +211,10 @@ async function resolveServiceTypeId(planId, { apiKey, signal } = {}) {
   const types = await pagingGet('/service_types', { apiKey, signal });
   for (const type of types) {
     const found = await pagingGet(
-      `/service_types/${type.id}/plans?where[id]=${encodeURIComponent(planId)}&per_page=1`,
-      { apiKey, signal }
+      `/service_types/${type.id}/plans?where[id]=${encodeURIComponent(planId)}`,
+      { apiKey, signal, pageSize: 1 }
     );
-    if (found.length) return type.id;
+    if (found.some(plan => plan.id === planId)) return type.id;
   }
   return null;
 }
@@ -222,14 +234,15 @@ async function listItems(plan, type, opts) {
     }
     offset = nextOffset(page, offset);
     if (offset === null) break;
-    if (pageNumber >= 100) throw new PcoError('Unable to read the full service order');
+    if (pageNumber >= PLAN_PAGE_LIMIT) throw new PcoError('Unable to read the full service order');
   }
   // The plan fingerprint should be stable if only the included records move.
   for (const ids of exclusions.values()) ids.sort();
-  return rows.map(row => ({ ...row.attributes, excluded: exclusions.get(row.id) }))
+  return rows.map(row => ({ ...row.attributes, id: row.id, excluded: exclusions.get(row.id) }))
     .filter(a => a.item_type !== 'header')
     .sort((a,b) => a.sequence - b.sequence)
     .map(a => ({
+      ...(a.id != null && { id: String(a.id) }),
       title: a.title || 'Untitled', seconds: Math.max(0, Number(a.length) || 0),
       ...(a.service_position === 'pre' && { pre: true }),
       ...(a.service_position === 'post' && { post: true }),

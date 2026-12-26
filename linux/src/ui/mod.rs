@@ -1,4 +1,6 @@
 //! The windows: the kiosk screen, and the settings that open from it.
+mod control;
+mod cues;
 mod pages;
 mod screen;
 mod session;
@@ -370,9 +372,10 @@ type Build = Box<dyn Fn() -> gtk::Widget>;
 
 fn settings_window(kiosk: &Rc<Kiosk>, session: &Rc<Session>) -> adw::ApplicationWindow {
     let own = kiosk.own_settings();
-    let pages: [(&str, &str, Build); 6] = [
+    let pages: [(&str, &str, Build); 7] = [
         ("Timer", "alarm-symbolic", Box::new(clone!(#[strong] session, move || pages::timer(&session)))),
         ("Services", "x-office-calendar-symbolic", Box::new(clone!(#[strong] session, move || pages::services(&session)))),
+        ("ProPresenter", "video-display-symbolic", Box::new(clone!(#[strong] session, move || cues::settings(&session)))),
         ("Planning Center", "network-workgroup-symbolic", Box::new(clone!(#[strong] session, move || pages::planning_center(&session)))),
         ("Phones and displays", "phone-symbolic", Box::new(clone!(#[strong] session, move || pages::displays(&session)))),
         ("Accounts", "system-users-symbolic", Box::new(clone!(#[strong] session, move || pages::accounts(&session)))),

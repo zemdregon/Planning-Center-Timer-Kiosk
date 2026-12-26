@@ -1,6 +1,6 @@
 //! What the settings window and the setup dialog know about the kiosk, and the
 //! requests they make. The Linux twin of macos/Controls/KioskSession.swift.
-use super::signin::SignIn;
+use super::{control::Control, signin::SignIn};
 use crate::{host::Host, options::Options};
 use adw::prelude::*;
 use gtk::glib;
@@ -85,6 +85,12 @@ impl Timer {
     }
     pub fn cue(&self) -> Option<&str> {
         self.json["cue"]["text"].as_str()
+    }
+    pub fn automation(&self) -> &Value {
+        &self.json["automation"]
+    }
+    pub fn control(&self) -> Control<'_> {
+        Control::read(&self.json["control"])
     }
     pub fn title(&self) -> String {
         let items = self.items_json();
@@ -178,6 +184,9 @@ impl Session {
     pub fn timer(&self) -> Option<Rc<Timer>> {
         self.timer.borrow().clone()
     }
+    pub fn can_load(&self) -> bool {
+        self.timer().is_some_and(|timer| timer.control().permits("load") && !timer.held())
+    }
     pub fn state(&self) -> Rc<Value> {
         self.state.borrow().clone()
     }
@@ -218,6 +227,13 @@ impl Session {
         self.host.local("POST", path, Some(body)).await.map_err(|refusal| refusal.message)
     }
 
+    pub async fn change_control(self: &Rc<Self>, body: Value) -> Outcome {
+        let answer = self.post("timer/control", body).await;
+        // Refresh on conflict too, without waiting for Planning Center.
+        self.refresh_timer().await;
+        answer.map(drop)
+    }
+
     /// Keeps everything current while the widget is on the screen.
     pub fn poll_while(self: &Rc<Self>, widget: &impl IsA<gtk::Widget>) {
         let (session, weak) = (self.clone(), widget.downgrade());
@@ -248,7 +264,9 @@ impl Session {
     }
     async fn refresh_timer(self: &Rc<Self>) {
         if !self.busy.get() {
-            let revision = |session: &Self| session.timer().map(|timer| timer.text("revision").to_owned());
+            let revision = |session: &Self| session.timer().map(|timer| {
+                (timer.text("revision").to_owned(), timer.json["control"]["revision"].clone())
+            });
             let before = revision(self);
             match self.host.local("GET", "timer", None).await {
                 Ok(json) => {
@@ -279,6 +297,7 @@ impl Session {
     }
     pub fn command(self: &Rc<Self>, parent: &impl IsA<gtk::Widget>, action: &str, arguments: Value) {
         let Some(timer) = self.timer().filter(|_| !self.busy.get()) else { return };
+        if !timer.control().permits(action) { return }
         let mut body = json!({ "action": action, "revision": timer.text("revision"), "indexAtClick": timer.index() });
         if let (Some(body), Value::Object(arguments)) = (body.as_object_mut(), arguments) {
             body.extend(arguments);
@@ -315,6 +334,7 @@ impl Session {
     }
     /// Saves a plan if it is new, then puts it on every screen.
     pub async fn use_plan(self: &Rc<Self>, plan: &str) -> Outcome {
+        if !self.can_load() { return Err("Check timer control and emergency hold before loading a service.".into()) }
         let saved = |session: &Self| session.services().into_iter().find(|service| service.plan == plan);
         if saved(self).is_none() {
             self.post("pco/import", json!({ "planIds": [plan] })).await?;

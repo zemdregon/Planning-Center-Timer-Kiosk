@@ -84,6 +84,16 @@ connection to the kiosk is encrypted and pinned in both cases. The kiosk is at
 `https://10.42.0.1:8443` there, NetworkManager's own address for a shared network.
 
 The kiosk looks for networks before it opens the hotspot and keeps that list.
+If the hotspot loses its address for 30 seconds while the kiosk is offline,
+the kiosk retries setup, even when it has no saved networks. In automatic
+mode it checks for Bluetooth again first. With Ethernet connected, Wi-Fi
+settings can take up to a minute to reflect an adapter change.
+
+If the kiosk cannot close its hotspot to join a network, the same codes stay
+on screen and the phone can try again. After a restart the kiosk first closes
+any leftover setup hotspot, retrying if NetworkManager is busy. Only an
+outside connection counts as online, even if it has the same address as the
+hotspot.
 
 ## Requests
 
@@ -107,7 +117,8 @@ join failed. `addresses` are the kiosk's `https://` addresses.
   `502` with `error`. The phone then uses `addresses`. If it cannot reach them it
   stays on Bluetooth, for Planning Center sign-in too.
 - On the hotspot it answers `202 {"accepted": true}` and closes the hotspot. If
-  the network does not work, the hotspot returns and `error` says why.
+  the network does not work, the same hotspot returns and `error` says why.
+  The phone can reconnect to that Wi-Fi even if Bluetooth has since started.
 
 The password goes to NetworkManager. The kiosk never logs, returns or saves it.
 A join that fails changes nothing about the networks that the kiosk knows. One

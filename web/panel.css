@@ -84,6 +84,8 @@ main { padding-block: clamp(1rem, 3.5vw, 2.5rem) 3rem; }
 .toolbar, .meta, #safety { justify-content: space-between; }
 .toolbar { margin-bottom: 1.4rem; gap: 1rem; }
 .toolbar > div:first-child { flex: 1 1 18rem; }
+#control { margin-bottom: 1rem; }
+#holder { min-width: 0; }
 #last-action { flex: 1 1 12rem; font-size: .9rem; }
 #finish { border-top: 1px solid var(--stroke); padding-top: .9rem; font-size: .93rem; font-variant-numeric: tabular-nums; }
 .eyebrow { font-size: .85rem; font-weight: 600; margin-bottom: .35rem; }

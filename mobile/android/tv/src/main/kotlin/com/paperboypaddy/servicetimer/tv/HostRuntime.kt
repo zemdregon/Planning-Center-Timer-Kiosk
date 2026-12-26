@@ -76,7 +76,8 @@ object HostRuntime {
                         if (getRunning().size >= CONNECTIONS) client.close() else super.exec(client)
                     }
                 })
-                http.makeSecure(platform.tls(), arrayOf("TLSv1.2", "TLSv1.3"))
+                val tls = platform.tls()
+                http.makeSecure(tls.serverSocketFactory, HostProtocols.select(tls.supportedSSLParameters.protocols))
                 http.start(15000, false)
                 server = http
                 port = http.listeningPort

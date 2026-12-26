@@ -1,3 +1,5 @@
+import { handoffAction } from './timer.mjs';
+
 const readTimeout = 5000;
 const changed = 'The timer changed. Check the current item and try again.';
 const uncertain = 'The kiosk did not confirm the change. Check the timer before trying again.';
@@ -62,7 +64,7 @@ export function createConnection({ request, onChange, clock = globalThis, now = 
     publish({ phase: 'offline', busy: false, message, code: error?.code || '', retrying: !mismatch, retryAt });
   }
 
-  async function send(body, deselect, controller) {
+  async function send(body, path, controller) {
     const timeout = clock.setTimeout(() => controller.abort(), body?.action === 'load' ? 30000 : readTimeout);
     // A suspended tab can resume while the old fetch is still waiting. Bound
     // the wait even if cancellation does not reach the transport immediately.
@@ -71,11 +73,11 @@ export function createConnection({ request, onChange, clock = globalThis, now = 
       signal.addEventListener('abort', () => reject(new Error()), { once: true });
     });
     try {
-      const response = request(deselect ? '/api/deselect' : '/api/timer',
-        deselect ? { revision: body.revision } : body, { signal });
+      const response = request(path, path === '/api/deselect' ? { revision: body.revision } : body, { signal });
       const result = await Promise.race([response, aborted]);
-      if (signal.aborted || (deselect && !result?.ok)) throw new Error();
-      if (!deselect && !isSnapshot(result)) throw Object.assign(new Error(), { code: 'invalid_timer' });
+      if (signal.aborted || (path === '/api/deselect' && !result?.ok)) throw new Error();
+      if (path === '/api/timer/control' && !result?.revision) throw new Error();
+      if (path === '/api/timer' && !isSnapshot(result)) throw Object.assign(new Error(), { code: 'invalid_timer' });
       return result;
     } finally {
       clock.clearTimeout(timeout);
@@ -90,10 +92,11 @@ export function createConnection({ request, onChange, clock = globalThis, now = 
     else if (refresh) publish({ phase: 'connecting', retrying: false, retryAt: null, ...feedback });
     else if (state.retryAt !== null) publish({ retryAt: null });
 
-    const deselect = body?.action === 'deselect';
+    const path = body?.action === 'deselect' ? '/api/deselect'
+      : ['take', 'release'].includes(body?.action) ? '/api/timer/control' : '/api/timer';
     let result;
     try {
-      result = await send(body, deselect, controller);
+      result = await send(body, path, controller);
     } catch (error) {
       if (controller !== pending) return false;
       pending = null;
@@ -114,8 +117,8 @@ export function createConnection({ request, onChange, clock = globalThis, now = 
     }
     if (controller !== pending) return false;
     pending = null;
-    if (deselect) {
-      // Unlike timer commands, deselect acknowledges without a fresh snapshot.
+    if (path !== '/api/timer') {
+      // Handoff and deselect acknowledge without a fresh timer snapshot.
       await sync(undefined, true);
     } else {
       failures = 0;
@@ -165,7 +168,11 @@ export function createConnection({ request, onChange, clock = globalThis, now = 
         await retry();
         return false;
       }
+      const handoff = body.action === 'take' || body.action === 'release';
+      if (handoff && handoffAction(timer) !== body.action) return false;
+      if (!handoff && timer.control?.enabled && !timer.control.mine && body.action !== 'hold') return false;
       feedback = clear;
+      if (handoff) return sync({ action: body.action, revision: timer.control.revision });
       return sync({ ...body, revision: timer.revision, indexAtClick: timer.index });
     },
   };
