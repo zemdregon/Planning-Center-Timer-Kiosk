@@ -74,6 +74,112 @@ test('a failed checkpoint write leaves the old timer intact and retries on the n
   assert.deepEqual((await second.local('timer/events')).data.events.map(event => event.action), ['pause']);
 });
 
+test('a manual timer saved after following a service retains its filtered order after upgrade', async () => {
+  const order = [
+    { title: 'Reading', seconds: 30, excluded: ['early'] },
+    { title: 'Reading', seconds: 30, excluded: ['late'] },
+    { title: 'Closing', seconds: 20 },
+  ];
+  let now = start;
+  const kiosk = legacyKiosk(() => now, {
+    // The old manual takeover saved the filtered list with no original indices.
+    // The nearest service at reboot now has a different reading.
+    order, items: order.slice(1),
+    times: [{ id: 'early', startsAt: new Date(start - 3600000).toISOString() },
+      { id: 'late', startsAt: new Date(start).toISOString() }],
+  });
+  kiosk.boot();
+  now += 5000;
+  const { local } = kiosk.boot();
+  const { active } = (await local('timer/history')).data;
+  assert.equal(active.planTimeId, 'early');
+  assert.deepEqual(active.items.map(item => item.plannedSeconds), [0, 30, 20]);
+  assert.deepEqual(active.items.map(item => item.actualMs), [0, 5000, 0]);
+  assert.equal((await local('timer', { action: 'jump', index: 1, revision: 'old' })).status, 200);
+  now += 1000;
+  const updated = (await local('timer/history')).data.active;
+  assert.deepEqual(updated.items.map(item => item.actualMs), [0, 5000, 1000]);
+});
+
+test('schedule history counts each interval once across clock corrections and restarts', async () => {
+  const order = [
+    { title: 'Doors', pre: true, seconds: 5 },
+    { title: 'Reading', seconds: 10 },
+    { title: 'Announcements', seconds: 30, excluded: ['early'] },
+    { title: 'Stage note', seconds: 0 },
+    { title: 'Music', seconds: 15 },
+  ];
+  let now = start - 20000;
+  const kiosk = legacyKiosk(() => now, {
+    order, items: order, schedule: 'early',
+    times: [{ id: 'early', startsAt: new Date(start).toISOString() }],
+  });
+  const { local } = kiosk.boot();
+  assert.equal((await local('timer/history')).data.active.actualMs, 0);
+  now = start + 12000;
+  const saved = await local('timer', { action: 'display', revision: 'old' });
+  assert.equal(saved.status, 200);
+  const checkpoint = (await local('timer/history')).data.active;
+  assert.deepEqual(checkpoint.items.map(item => item.actualMs), [5000, 10000, 0, 0, 2000]);
+
+  // A second display command arrives while the wall clock is behind.
+  now = start + 7000;
+  assert.equal((await local('timer', { action: 'display', revision: saved.data.revision })).status, 200);
+  assert.equal((await local('timer/history')).data.active.actualMs, checkpoint.actualMs);
+  now = start + 27000;
+  const { active } = (await kiosk.boot().local('timer/history')).data;
+  assert.equal(active.startedAt, start - 5000);
+  assert.deepEqual(active.items.map(item => item.actualMs), [5000, 10000, 0, 0, 17000]);
+  assert.equal(active.plannedSeconds, 30);
+  assert.equal(active.actualMs, 32000);
+  assert.equal(active.varianceMs, 2000);
+});
+
+test('manual history continues after a clock reset while running or paused', async () => {
+  let now = start;
+  const kiosk = legacyKiosk(() => now);
+  const { local } = kiosk.boot();
+  now += 3000;
+  const saved = await local('timer', { action: 'display', revision: 'old' });
+  assert.equal(saved.status, 200);
+
+  // An hour back should not stop measurement until the old clock catches up.
+  now -= 3600000;
+  const reset = await local('timer', { action: 'display', revision: saved.data.revision });
+  assert.equal(reset.status, 200);
+  now += 4000;
+  const paused = await local('timer', { action: 'pause', revision: reset.data.revision });
+  assert.equal(paused.status, 200);
+  assert.equal((await local('timer/history')).data.active.actualMs, 7000);
+
+  now -= 3600000;
+  const resumed = await local('timer', { action: 'start', revision: paused.data.revision });
+  assert.equal(resumed.status, 200);
+  now += 5000;
+  assert.equal((await local('timer/history')).data.active.actualMs, 12000);
+});
+
+test('only the newest 100 runs and 250 actions survive, including in the summary', async () => {
+  const history = Array.from({ length: 100 }, (_, i) => ({
+    id: 'run-' + i, plannedSeconds: 10, actualMs: i === 0 ? 30000 : 10000,
+  }));
+  const events = Array.from({ length: 250 }, (_, i) => ({ id: 'event-' + i, action: 'start' }));
+  const kiosk = legacyKiosk(() => start, { history, events });
+  assert.equal((await kiosk.boot().local('deselect', {})).status, 200);
+  const { local } = kiosk.boot();
+  const { runs } = (await local('timer/history')).data;
+  assert.equal(runs.length, 100);
+  assert.equal(runs[0].reason, 'deselect');
+  assert.equal(runs.at(-1).id, 'run-1');
+  assert.deepEqual((await local('timer/history/summary')).data, {
+    count: 100, plannedSeconds: 1050, actualMs: 990000, varianceMs: -60000,
+  });
+  const saved = (await local('timer/events')).data.events;
+  assert.equal(saved.length, 250);
+  assert.equal(saved[0].runId, runs[0].id);
+  assert.equal(saved.at(-1).id, 'event-1');
+});
+
 test('history counts only running segments, snapshots replacements and summarizes finished runs', async t => {
   let now = start;
   const pco = await startMockPco({ items: [{ title: 'Welcome', length: 10 }, { title: 'Talk', length: 30 }] });

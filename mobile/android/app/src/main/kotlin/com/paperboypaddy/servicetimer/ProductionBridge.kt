@@ -91,7 +91,7 @@ class ProductionBridge(private val activity: Activity, messenger: BinaryMessenge
         val whenMs = (data["fireAtMs"] as Number).toLong()
         require(whenMs > System.currentTimeMillis())
         val title = (data["title"] as String).take(160)
-        armReminder(activity, id, title, whenMs)
+        armReminder(activity, id, whenMs)
         reminderStore(activity).edit().putString(id, JSONObject().put("title", title).put("fireAtMs", whenMs).toString()).apply()
     }
     private fun cancelReminder(id: String) {
@@ -163,8 +163,13 @@ private fun reminderIntent(context: Context, id: String) = Intent(context, Servi
     .setAction("com.paperboypaddy.servicetimer.REMINDER")
     .setData(Uri.parse("servicetimer://reminder/${Uri.encode(id)}"))
 
-private fun armReminder(context: Context, id: String, title: String, whenMs: Long) {
-    val intent = reminderIntent(context, id).putExtra("title", title).putExtra("id", id)
+private fun savedReminder(value: Any?): ReminderAlarm? = try {
+    val data = JSONObject(value as String)
+    ReminderAlarm(data.getLong("fireAtMs"), data.getString("title"))
+} catch (_: Exception) { null }
+
+private fun armReminder(context: Context, id: String, whenMs: Long) {
+    val intent = reminderIntent(context, id).putExtra("id", id)
     val pending = PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     // Inexact but wakeup-capable: no exact-alarm special access is required.
     context.getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, whenMs, pending)
@@ -175,22 +180,19 @@ class ServiceReminderBootReceiver : BroadcastReceiver() {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
         val store = reminderStore(context)
         for ((id, value) in store.all) {
-            val data = try { JSONObject(value as String) } catch (_: Exception) { null }
-            val whenMs = data?.optLong("fireAtMs") ?: 0
-            if (whenMs <= System.currentTimeMillis()) {
-                store.edit().remove(id).apply()
-            } else {
-                armReminder(context, id, data!!.optString("title"), whenMs)
-            }
+            ReminderAlarm.restore(savedReminder(value), System.currentTimeMillis(),
+                { store.edit().remove(id).apply() }, { whenMs -> armReminder(context, id, whenMs) })
         }
     }
 }
 
 class ServiceReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val title = intent.getStringExtra("title") ?: return
         val id = intent.getStringExtra("id") ?: return
-        reminderStore(context).edit().remove(id).apply()
+        val store = reminderStore(context)
+        val title = ReminderAlarm.takeDue(savedReminder(store.all[id]), System.currentTimeMillis()) {
+            store.edit().remove(id).apply()
+        } ?: return
         if (!notificationsAllowed(context)) return
         channels(context)
         val notification = Notification.Builder(context, REMINDER_CHANNEL)

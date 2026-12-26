@@ -63,6 +63,10 @@ On the timer page, **Space** starts and pauses and the **left** and **right**
 arrow keys change the item. These keys do nothing while you type. The button in
 the title bar keeps a small timer above other windows.
 
+The compact timer and the full page share one countdown. Late responses cannot
+replace a newer reading. If another operator changes the timer first, wait for
+the updated item to appear before trying your command again.
+
 ## Network
 
 The kiosk listens on port 443 with HTTPS. If another program uses that port it

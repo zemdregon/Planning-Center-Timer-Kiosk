@@ -146,6 +146,10 @@ Use **Production tools** for the grouped multi-kiosk dashboard, pre-service read
 
 On iPhone, the widget and Live Activity use the same paused time as the phone, including hours and a plus sign for overtime. The widget keeps the timer value available to VoiceOver. The Dynamic Island icon identifies a running timer, a pause or an emergency hold for VoiceOver.
 
+Android checks the saved reminder when an alarm arrives. Canceling a reminder
+silences a queued alarm. Moving the reminder to a later time keeps the new
+schedule even if the phone has already queued the earlier alarm.
+
 Phone notifications and companion apps require explicit enablement. The watch receives the last verified countdown from its paired phone through WatchConnectivity or Wear OS Data Layer. Its Start/Pause and Back/Next commands require a reachable, active and unlocked phone with a fresh matching timer snapshot and operator privileges. Lock-screen countdowns display the most recent synchronization time and estimate the remaining time locally in the background. The app refreshes when foregrounded. Android reminders are inexact wakeup alarms and are restored after reboot. iOS uses local notifications. Delivery follows operating-system notification settings.
 
 Wear OS, Android TV, and paused Android widgets and notifications round the countdown like the phone console. They show `00:01` through the last fraction of a second and `+00:01` after one full second of overtime.
