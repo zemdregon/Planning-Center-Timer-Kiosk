@@ -73,6 +73,9 @@ function changeTimingMode(state, mode, timeId, now) {
   const slot = state.itemSlots?.[state.index] ?? state.index;
   const next = { ...state, timingMode: mode, preferredTimingMode: mode,
     schedule: null, starts: null };
+  // Only an active, schedule-aligned item needs a new duration. Preserve
+  // manual overrides and the countdown before the first item.
+  if (mode === 'duration' && (state.timingMode !== 'schedule' || state.index < 0)) return next;
   if (clock) {
     next.items = clock.items;
     next.itemSlots = clock.itemSlots;
@@ -138,13 +141,9 @@ function transition(state, { action, index, seconds, showNext, timeId, mode }, n
       break;
     case 'timingMode':
       return changeTimingMode(state, mode, timeId, now);
-    case 'schedule': {
-      const time = state.times.find(t => t.id === timeId);
-      if (!time || !state.order || !Number.isFinite(Date.parse(time.startsAt))) break;
-      const view = scheduled({ ...state, schedule: timeId }, now);
-      if (view.starts?.length && view.items.some(item => item.seconds)) return { schedule: timeId, planTimeId: timeId, timingMode: 'schedule', preferredTimingMode: 'schedule' };
-      break;
-    }
+    case 'schedule':
+      if (!timeId || !planClock(state, timeId)) break;
+      return { schedule: timeId, planTimeId: timeId, timingMode: 'schedule', preferredTimingMode: 'schedule' };
   }
   return null;
 }

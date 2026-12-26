@@ -2,9 +2,9 @@
 
 The kiosk has two manual countdown modes, and can also follow the schedule by itself. The logic is in `server/timer.js`.
 
-- Full item length: each item's countdown starts at its actual transition with the full planned length. Pausing freezes the countdown. Explicit adjustments and custom durations are available.
+- Full item length: each item's countdown starts at its actual transition with the full planned length. Pausing freezes the countdown. Selecting this mode again keeps any adjustments or custom duration. Switching to it before the first item keeps the countdown to that item. Advance manually when ready.
 - End item on time: select a published Planning Center service time. The current item's deadline is the selected service start plus the cumulative planned lengths through that item, with pre-service time subtracted and excluded items skipped. Starting early gives more time; starting late gives less. A missed deadline becomes overtime and does not auto-advance the operator's selected item. Pausing freezes the display; resuming recomputes against the same absolute deadline. Manual navigation uses the destination's planned deadline. Duration overrides require explicitly switching to full item length.
-- Automatic scheduled playback remains a separate action that follows the absolute clock and advances timed items.
+- Automatic scheduled playback remains a separate action that follows the absolute clock and advances timed items. A service time needs at least one timed item after exclusions. If a new time has none, the current countdown continues unchanged.
 
 This behavior follows Planning Center Services LIVE's Full Item Length and End Item on Time settings. Planning Center also offers an End Service on Time display that counts to the overall service end; the kiosk's schedule-aligned item countdown preserves the planned item deadlines without changing automatically in manual operation.
 
