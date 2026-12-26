@@ -50,7 +50,9 @@ join it again. See [countdown modes](docs/COUNTDOWN-MODES.md).
 
 More phones pair by matching five symbols with the kiosk screen, and then sign in.
 A restart of the kiosk brings the timer back. Showing the idle screen ends it.
-Load the plan again to get changes from Planning Center.
+Load the plan again to get changes from Planning Center. The kiosk follows the
+page offsets Planning Center returns for items and service times. Reordering an
+item’s list of excluded times alone does not count as a plan change.
 
 ## Features
 

@@ -62,14 +62,27 @@ async function pcoFetch(path, { apiKey, signal } = {}) {
   return res.json();
 }
 
+// The API can return fewer rows than requested. Follow its offset, and
+// reject a stalled page instead of importing duplicate or missing rows.
+function nextOffset(page, offset) {
+  if (!page.meta?.next) return null;
+  const next = Number(page.meta.next.offset ?? offset + page.data.length);
+  if (!page.data.length || !Number.isSafeInteger(next) || next <= offset) {
+    throw new PcoError('Unable to read the next Planning Center page');
+  }
+  return next;
+}
+
 // Fetch every page of a collection up to maxPages (offset pagination).
 async function pagingGet(path, { apiKey, signal, pageSize = 100, maxPages = 3 } = {}) {
   const items = [];
+  let offset = 0;
   for (let page = 0; page < maxPages; page += 1) {
     const sep = path.includes('?') ? '&' : '?';
-    const data = await pcoFetch(`${path}${sep}per_page=${pageSize}&offset=${page * pageSize}`, { apiKey, signal });
+    const data = await pcoFetch(`${path}${sep}per_page=${pageSize}&offset=${offset}`, { apiKey, signal });
     items.push(...(data.data || []));
-    if (!data.meta || !data.meta.next) break;
+    offset = nextOffset(data, offset);
+    if (offset === null) break;
   }
   return items;
 }
@@ -182,7 +195,8 @@ async function resolveServiceTypeId(planId, { apiKey, signal } = {}) {
 async function listItems(plan, type, opts) {
   const rows = [];
   const exclusions = new Map();
-  for (let offset = 0; ; offset += 100) {
+  let offset = 0;
+  for (let pageNumber = 1; ; pageNumber++) {
     const page = await pcoFetch(`/service_types/${type}/plans/${plan}/items?include=item_times&per_page=100&offset=${offset}`, opts);
     rows.push(...page.data);
     for (const time of page.included || []) {
@@ -191,9 +205,12 @@ async function listItems(plan, type, opts) {
       if (!exclusions.has(id)) exclusions.set(id, []);
       exclusions.get(id).push(time.relationships.plan_time.data.id);
     }
-    if (!page.meta?.next) break;
-    if (!page.data.length || offset >= 9900) throw new PcoError('Unable to read the full service order');
+    offset = nextOffset(page, offset);
+    if (offset === null) break;
+    if (pageNumber >= 100) throw new PcoError('Unable to read the full service order');
   }
+  // The plan fingerprint should be stable if only the included records move.
+  for (const ids of exclusions.values()) ids.sort();
   return rows.map(row => ({ ...row.attributes, excluded: exclusions.get(row.id) }))
     .filter(a => a.item_type !== 'header')
     .sort((a,b) => a.sequence - b.sequence)
