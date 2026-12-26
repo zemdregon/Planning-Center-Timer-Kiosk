@@ -47,6 +47,28 @@ public class TimerTests
     }
 
     [Fact]
+    public void Repeated_local_hours_and_weekly_starts_have_distinct_labels()
+    {
+        var zone = TimeZoneInfo.FindSystemTimeZoneById("Eastern Standard Time");
+        var first = new DateTimeOffset(2026, 11, 1, 5, 30, 0, TimeSpan.Zero);
+        var later = first.AddHours(1);
+        Assert.EndsWith("UTC-04:00", TimerState.ServiceTime(first, zone));
+        Assert.EndsWith("UTC-05:00", TimerState.ServiceTime(later, zone));
+        Assert.NotEqual(TimerState.ServiceTime(later, zone), TimerState.ServiceTime(later.AddDays(7), zone));
+    }
+
+    [Fact]
+    public void Only_selectable_times_appear_in_the_picker()
+    {
+        var timer = new TimerState(Json.ParseObject("""
+            {"canSchedule":true,"times":[{"id":"bad","startsAt":"unknown"},{"startsAt":"2026-11-01T05:30:00Z"},
+              {"id":"valid","startsAt":"2026-11-01T06:30:00Z"}]}
+            """)!);
+        Assert.Equal(3, timer.Modes.Count);
+        Assert.All(timer.Modes.Skip(1), mode => Assert.Equal("valid", mode.TimeId));
+    }
+
+    [Fact]
     public void A_command_names_the_revision_it_was_based_on()
     {
         var command = Timer(index: 1).Command("jump", new() { ["index"] = 0 });

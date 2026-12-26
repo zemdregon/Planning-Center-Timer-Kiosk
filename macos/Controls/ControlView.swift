@@ -159,7 +159,7 @@ struct TimerPage: View {
           Text("Full item length").tag("full")
           if timer.canSchedule {
             ForEach(timer.times) { time in
-              let when = time.start.formatted(.dateTime.weekday().hour().minute())
+              let when = time.label()
               Text("End items on time · \(when)").tag("end|" + time.id)
               Text("Follow the clock · \(when)").tag("follow|" + time.id)
             }

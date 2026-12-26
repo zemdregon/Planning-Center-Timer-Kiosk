@@ -30,7 +30,14 @@ struct TimerState {
     let pre: Bool
     let start: Date?
   }
-  struct Time: Identifiable { let id: String; let start: Date }
+  struct Time: Identifiable {
+    let id: String
+    let start: Date
+    func label(in zone: TimeZone = .current) -> String {
+      let style = Date.FormatStyle(timeZone: zone).weekday().month(.abbreviated).day().hour().minute().timeZone(.localizedGMT(.short))
+      return start.formatted(style)
+    }
+  }
 
   let revision: String
   let serviceID: String?
@@ -56,8 +63,9 @@ struct TimerState {
     let precise = ISO8601DateFormatter()
     precise.formatOptions.insert(.withFractionalSeconds)
     times = (json["times"] as? [JSON] ?? []).compactMap { time in
-      guard let text = time["startsAt"] as? String, let start = format.date(from: text) ?? precise.date(from: text) else { return nil }
-      return Time(id: time["id"] as? String ?? "", start: start)
+      guard let id = time["id"] as? String, !id.isEmpty, let text = time["startsAt"] as? String,
+            let start = format.date(from: text) ?? precise.date(from: text) else { return nil }
+      return Time(id: id, start: start)
     }
     revision = json["revision"] as? String ?? ""
     serviceID = json["id"] as? String

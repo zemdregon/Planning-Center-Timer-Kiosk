@@ -87,6 +87,10 @@ On the phone, tap **Choose service**. On the kiosk, press Escape or move the
 mouse, then open **Settings › Services**. A loaded service keeps running without
 internet. Phones still need the local network.
 
+In **Countdown**, each service time shows the date and the kiosk's local
+time with its UTC offset. If the clocks go back, check the offset to choose
+the right occurrence of a repeated hour.
+
 The kiosk asks before replacing a loaded service. If another operator changes
 the timer during confirmation or import, review the timer and try again.
 The same check applies when you clear the screens, remove a service or
