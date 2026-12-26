@@ -124,3 +124,60 @@ test('demo schedule starts shortly after launch and stays fixed through preview 
   assert.equal(following.data.deadline, startsAt);
   assert.ok(following.data.remaining > 0);
 });
+
+test('remote checks the configured certificate and setup state before sign-in', async t => {
+  const host = createKiosk();
+  const kiosk = host.boot();
+  const server = await listen(kiosk);
+  t.after(() => server.close());
+  const address = 'https://127.0.0.1:' + server.httpsPort;
+  const remote = await startRemote(pinnedKiosk(address, host.fingerprint));
+  t.after(() => remote.close());
+  const info = async base => (await fetch(base + '/remote.json', { headers: { 'X-Service-Timer': 'web' } })).json();
+  assert.deepEqual(await info(remote.base), { address, demo: false, setupRequired: true });
+  await kiosk.local('auth/setup', { username: 'Test', password: randomUUID() });
+  assert.deepEqual(await info(remote.base), { address, demo: false, setupRequired: false });
+  const mismatch = await startRemote(pinnedKiosk(address, '00'.repeat(32)));
+  t.after(() => mismatch.close());
+  assert.equal((await info(mismatch.base)).code, 'certificate_changed');
+});
+
+test('the remote preserves a sign-in wait without retrying the request', async t => {
+  let count = 0;
+  const remote = await startRemote({ dispatch() {
+    count++;
+    return { status: 429, headers: { 'Retry-After': '18' }, body: { error: 'Wait for sign-in.' } };
+  } });
+  t.after(() => remote.close());
+  const response = await fetch(remote.base + '/api/auth/login', {
+    method: 'POST', headers: { 'content-type': 'application/json', origin: remote.base, 'x-service-timer': 'web' }, body: '{}',
+  });
+  assert.equal(response.status, 429);
+  assert.equal(response.headers.get('retry-after'), '18');
+  assert.equal(response.headers.get('x-panel-session'), null);
+  assert.equal(count, 1);
+});
+
+test('the remote serves the page, shared palette and every imported module without a build', async t => {
+  const remote = await startRemote({});
+  t.after(() => remote.close());
+  const source = async (path, type) => {
+    const response = await fetch(new URL(path, remote.base));
+    assert.equal(response.status, 200, path);
+    assert.ok(response.headers.get('content-type').startsWith(type), path);
+    return response.text();
+  };
+  const html = await source('/', 'text/html');
+  const css = await source(html.match(/rel="stylesheet" href="([^"]+)"/)[1], 'text/css');
+  const { color } = require('../design/tokens.json');
+  for (const [name, value] of Object.entries(color)) assert.ok(css.includes('--' + name + ':' + value));
+  const modules = new Set([html.match(/type="module" src="([^"]+)"/)[1]]);
+  for (const path of modules) {
+    const code = await source(path, 'text/javascript');
+    for (const match of code.matchAll(/from '([^']+)'/g)) {
+      const url = new URL(match[1], remote.base + path);
+      assert.equal(url.origin, remote.base);
+      modules.add(url.pathname);
+    }
+  }
+});

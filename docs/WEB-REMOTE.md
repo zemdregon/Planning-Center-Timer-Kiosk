@@ -14,8 +14,9 @@ Keep only those two fields. Never paste a setup link or a setup token into
 a command.
 
 The remote checks the certificate on every connection before sending a
-request. If it changes, check the address and read the identity again from
-the intended kiosk. Installing a system-wide certificate is unnecessary.
+request. It verifies the kiosk and checks setup before showing the sign-in
+form. If the certificate changes, check the address and read the identity again
+from the intended kiosk. Installing a system-wide certificate is unnecessary.
 
 ## Session and connection
 
@@ -23,6 +24,9 @@ Use the remote on a trusted computer. Its listener binds to a random port on
 `127.0.0.1`. Sign in with an existing kiosk account in each tab. The kiosk
 cookie stays in the local Node process. Reloading the page loses that tab's
 sign-in. Sign out before closing the tab so the kiosk can end the session.
+If the kiosk asks you to wait before signing in, the remote shows the wait
+when the kiosk supplies it. Enter the password again when ready. The remote
+never submits it again for you.
 
 The remote reads the timer once a second. It counts down between updates
 using the kiosk's deadline. During an interruption it keeps the last snapshot,
