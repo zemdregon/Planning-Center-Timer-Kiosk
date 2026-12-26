@@ -17,6 +17,8 @@ GET /api/timer reports capabilities.timingModes=1, timingMode=duration or schedu
 POST /api/timer with action=timingMode, mode=duration or schedule, optional timeId (required if there is no selected service time for schedule mode), current revision and indexAtClick changes the shared mode. The revision is updated and persisted. Switching to schedule reanchors the active item. Switching back to duration subtracts actual running time already spent on the active item. The kiosk rejects explicit duration overrides while schedule-aligned.
 
 Every kiosk screen, remote and watch shows the selected mode and uses the kiosk's deadline.
+During automatic playback the TV previews the next timed item, skipping untimed notes.
+The event log records the item on screen when the command takes effect, even after a restart.
 
 ## Verification
 

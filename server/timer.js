@@ -207,7 +207,8 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
     return run ? [...(state.history || []), run].slice(-journal.MAX_RUNS) : state.history || [];
   }
   function commit(next, action, actor, now, detail = {}) {
-    next.events = journal.appendEvent(state.events, action, actor, now, next, detail);
+    // Automatic playback advances between commands without rewriting state.index.
+    next.events = journal.appendEvent(state.events, action, actor, now, scheduled(next, now), detail);
     save(next);
   }
   function close(actor, reason = 'deselect') {
@@ -215,7 +216,7 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
     if (state.hold) return false;
     const now = Date.now();
     const history = addHistory(now, reason);
-    const previous = state;
+    const previous = scheduled(state, now);
     commit({ history, events: state.events, preferredTimingMode: state.preferredTimingMode || state.timingMode || 'duration' }, reason, actor, now, { runId: previous.run?.id || null, serviceId: previous.id, itemIndex: previous.index });
     return true;
   }
@@ -344,8 +345,12 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
     const now = Date.now();
     const view = scheduled(state, now);
     if (!view.items) return { now, active: false };
+    let next = view.index + 1;
+    if (view.schedule) {
+      while (next < view.items.length && !view.items[next].seconds) next++;
+    }
     return { now, active: true, name: view.name, title: view.items[view.index]?.title || 'Service starts in',
-      next: view.showNext ? view.items[view.index + 1]?.title : null, deadline: view.deadline ?? null,
+      next: view.showNext ? view.items[next]?.title ?? null : null, deadline: view.deadline ?? null,
       remaining: view.remaining, warning: view.warning ?? 60, hold: !!view.hold, cue: view.cue?.text || null,
       mode: view.schedule ? 'Automatic schedule' : view.timingMode === 'schedule' ? 'End item on time' : 'Full item length' };
   }

@@ -5,6 +5,7 @@ const http = require('node:http');
 const crypto = require('node:crypto');
 const { once } = require('node:events');
 const { certificate, createKiosk, setupToken } = require('./helpers/kiosk');
+const { startMockPco } = require('./helpers/mock-pco');
 
 // All credentials, plans and certificates used in this fixture are synthetic.
 test('native display enrollment, scope, timer synchronization, pairing, restart and revocation', async t => {
@@ -65,4 +66,58 @@ test('native display enrollment, scope, timer synchronization, pairing, restart 
   assert.equal((await admin('auth/login', owner)).status,200);
   assert.equal((await admin('displays/revoke',{ id:device.data.id })).status,200);
   assert.equal((await read()).status,401);
+});
+
+test('a returning TV and remote follow the current scheduled item across a restart', async t => {
+  const mock = await startMockPco({ items: [
+    { title: 'Welcome', length: 60 }, { title: 'Note', length: 0 },
+    { title: 'Message', length: 300 }, { title: 'End note', length: 0 },
+  ] });
+  t.after(() => mock.close());
+  let now = Date.parse('2026-08-09T13:59:00Z'); // A minute before the mock service.
+  const fixture = createKiosk({ device: { headless: true }, now: () => now,
+    pcoBase: `http://127.0.0.1:${mock.port}/services/v2`, config: { pco: { apiKey: 'synthetic' } } });
+  let kiosk = fixture.boot();
+  const owner = { username: 'owner', password: 'synthetic-password' };
+  await kiosk.local('auth/setup', owner);
+  const { code } = (await kiosk.local('displays/enroll', { name: 'Lobby' })).data;
+  const { token } = (await kiosk.phone()('tv-display/enroll', { code })).data;
+  const read = async () => (await kiosk.phone()('tv-display/snapshot', undefined,
+    { headers: { authorization: 'Bearer ' + token } })).data;
+  const { id } = (await kiosk.local('pco/import', { planIds: ['90197325'] })).data.created[0];
+  const { revision } = (await kiosk.local('timer')).data;
+  const loaded = (await kiosk.local('timer', { action: 'load', id, revision })).data;
+  assert.equal((await read()).next, 'Note', 'manual playback includes untimed items');
+  const time = loaded.times.find(time => time.timeType === 'service');
+  now = Date.parse(time.startsAt);
+  const scheduled = (await kiosk.local('timer', { action: 'schedule', timeId: time.id, revision: loaded.revision })).data;
+  assert.equal((await read()).next, 'Message');
+
+  now += 65000;
+  kiosk = fixture.boot();
+  const phone = kiosk.phone();
+  assert.equal((await phone('auth/login', owner)).status, 200);
+  assert.equal((await phone('timer')).data.connected, false);
+  const picture = await read();
+  const current = (await phone('timer')).data;
+  assert.equal(current.connected, true);
+  assert.equal(current.index, 2);
+  assert.equal(picture.title, 'Message');
+  assert.equal(picture.next, null);
+  assert.equal(picture.deadline, current.deadline);
+  assert.equal(current.deadline - now, 295000);
+  const stale = { action: 'pause', revision: scheduled.revision, indexAtClick: scheduled.index };
+  assert.equal((await phone('timer', stale)).status, 409);
+  const cue = (await phone('timer', { action: 'cue', revision: current.revision, text: 'Stand by' })).data;
+  assert.equal(cue.lastAction.itemIndex, current.index);
+
+  now += 11000; // No TV polls for longer than the ten-second connection window.
+  assert.equal((await phone('timer')).data.connected, false);
+  const reconnected = await read();
+  assert.equal(reconnected.cue, 'Stand by');
+  assert.equal(reconnected.deadline, current.deadline);
+  assert.equal((await phone('timer')).data.connected, true);
+  assert.equal((await phone('deselect', { revision: cue.revision })).status, 200);
+  const { events } = (await phone('timer/events')).data;
+  assert.deepEqual(events.slice(0, 2).map(e => [e.action, e.itemIndex]), [['deselect', 2], ['cue', 2]]);
 });
