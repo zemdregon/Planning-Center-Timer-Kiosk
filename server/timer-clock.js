@@ -16,6 +16,9 @@ function shiftTimer(state, delta) {
   if (next !== state && state.run) {
     next.run = { ...state.run, checkpointAt: state.run.checkpointAt + delta };
   }
+  if (next.deadline !== state.deadline && Number.isFinite(state.automation?.at)) {
+    next.automation = { ...state.automation, at: state.automation.at + delta };
+  }
   const undo = state.undo;
   // Interrupted items resume from the time left at interruption. Shifting
   // only their deadline would change that frozen interval.

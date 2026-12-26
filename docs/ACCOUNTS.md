@@ -49,7 +49,8 @@ else take it. Changing hands never stops the countdown.
 - Every operator and administrator can start an emergency hold or turn off
   automatic cues. Releasing a hold, turning cues on, sending a test, going idle
   or removing the loaded service requires control as well as the normal role.
-- Control lasts while that device reads the timer. After 30 seconds without a
+- Control lasts while that device reads the timer. The timeout includes
+  time asleep and ignores changes to the system clock. After 30 seconds without a
   timer update the next device can take over. Ending the session or restarting
   the kiosk also clears the holder. The setting survives restarts.
 - The kiosk returns `control` with `enabled`, `holder` (a name or null), `mine`

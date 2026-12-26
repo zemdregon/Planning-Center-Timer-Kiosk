@@ -78,7 +78,7 @@ function createHost({ store, credentials, tokens, randomToken, challenge, equal,
   } });
   const localActor = { username: 'This kiosk', role: 'admin', local: true };
   const control = demo ? null : mountControl(api, {
-    now, newId: randomToken, scope, enabled: () => config.singleController === true,
+    now: elapsedMs, newId: randomToken, scope, enabled: () => config.singleController === true,
     setEnabled: singleController => save({ ...config, singleController }),
   });
   const timer = mountTimer(api, { configPath, elapsedMs, control, findService: id => config.services.find(s => s.id === id),

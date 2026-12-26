@@ -266,7 +266,7 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
   const boot = Date.now();
   if (state.run?.checkpointAt > boot) state = shiftTimer(state, boot - state.run.checkpointAt);
 
-  const cues = output && mountCues(app, { ...output, read: () => state, persist, scheduled });
+  const cues = output && mountCues(app, { ...output, read: () => state, persist, scheduled, sampleTime, elapsedMs });
   function persist(next) {
     if (file) {
       fs.writeFileSync(file + '.tmp', JSON.stringify(next), { mode: 0o600 });
@@ -294,6 +294,7 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
     if (corrected !== state || (retryAt != null && ticks >= retryAt)) {
       // Keep the same revision and event log. A failed background write
       // must not blank the display. Commands still require a successful save.
+      if (corrected.deadline !== state.deadline) cues?.shiftCheck(delta);
       state = corrected;
       try { persist(state); }
       catch { retryAt = ticks + 5000; }

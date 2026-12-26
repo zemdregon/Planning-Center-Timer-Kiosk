@@ -6,7 +6,7 @@ const presenter = require('./propresenter');
 
 // One controller per kiosk. The run's ledger lives in the same atomic file as
 // playback, outside undo. Only the settings and definitions live in config.
-function mountCues(api, { config, save, cueHttp, read, persist, scheduled }) {
+function mountCues(api, { config, save, cueHttp, read, persist, scheduled, sampleTime, elapsedMs }) {
   const service = () => config().services.find(item => item.id === read().id);
   const cues = () => service()?.cues || [];
   const items = () => (read().order || read().items || []).filter(item => item.id);
@@ -28,7 +28,8 @@ function mountCues(api, { config, save, cueHttp, read, persist, scheduled }) {
       next: enabled() ? nextCue(view, pending()) : null, recent: (read().automation?.recent || []).filter(record => !sending.has(record)) };
   }
   function respond(req, res) {
-    res.json({ ...status(position(read(), Date.now())), serviceId: service()?.id || null,
+    const now = sampleTime();
+    res.json({ ...status(position(read(), now)), serviceId: service()?.id || null,
       cues: cues(), items: items().map(({ id, title }) => ({ id, title })),
       ...(req.actor.role === 'admin' && { connection: config().proPresenter || null }) });
   }
@@ -90,8 +91,8 @@ function mountCues(api, { config, save, cueHttp, read, persist, scheduled }) {
   async function drain() {
     draining = true;
     while (queue.length) {
-      const { record, version } = queue.shift();
-      if (revision() !== version || !enabled() || Date.now() - record.at > 2000) {
+      const { record, version, expires } = queue.shift();
+      if (revision() !== version || !enabled() || elapsedMs() > expires) {
         finish(record, 'missed');
         continue;
       }
@@ -104,16 +105,19 @@ function mountCues(api, { config, save, cueHttp, read, persist, scheduled }) {
     if (action === 'hold' || action === 'releaseHold') {
       for (const { record } of queue.splice(0)) finish(record, 'missed');
     }
+    // A slow output can span a clock correction. Measure the remaining
+    // delivery window in elapsed time and retain wall time for the report.
+    const ticks = batch.length && elapsedMs();
     for (const record of batch) {
       if (sending.size >= 8) continue; // Already reserved as failed.
       sending.add(record);
-      queue.push({ record, version: revision() });
+      queue.push({ record, version: revision(), expires: ticks + 2000 - (now - record.at) });
     }
     if (!draining && queue.length) void drain();
   }
   function tick() {
     if (!enabled()) return;
-    const now = Date.now();
+    const now = sampleTime();
     const next = { ...read() };
     const batch = reserve(next, 'tick', now);
     if (next.automation !== read().automation) {
@@ -154,7 +158,7 @@ function mountCues(api, { config, save, cueHttp, read, persist, scheduled }) {
     const body = req.body || {};
     if (typeof body.enabled !== 'boolean') return res.status(400).json({ error: 'Choose on or off.' });
     if (body.enabled && body.revision !== revision()) return stale(res);
-    const now = Date.now();
+    const now = sampleTime();
     if (body.enabled && !status(position(read(), now)).configured) {
       return res.status(409).json({ error: 'Save a connection and a matching cue first.' });
     }
@@ -181,7 +185,10 @@ function mountCues(api, { config, save, cueHttp, read, persist, scheduled }) {
     if (!await deliver(cue)) return res.status(502).json({ error: 'Could not send the cue to ProPresenter.' });
     respond(req, res);
   });
-  return { reserve, committed, tick, status };
+  function shiftCheck(delta) {
+    if (checkedAt != null) checkedAt += delta;
+  }
+  return { reserve, committed, tick, status, shiftCheck };
 }
 
 module.exports = { mountCues };
