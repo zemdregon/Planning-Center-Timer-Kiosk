@@ -133,7 +133,17 @@ For release compilation without publishing, run `flutter build appbundle --relea
 
 The [Mobile workflow](../.github/workflows/mobile.yml) runs the analyzer and tests, builds the phone, Wear OS, Android TV and unsigned iOS apps, and opens the debug TV app on an Android TV emulator. `tool/tv_screens.js` walks that app through setup, sign-in, ready, timer and external-kiosk screens. Download the `tv-screens` and `android-apps` artifacts from the workflow run.
 
-## Android languages
+## Phone and Android languages
+
+Choose **App preferences → Language → Español** or leave **System** selected
+to use the first supported phone language. English is the fallback. The phone
+translates its controls, feedback and practice examples. Imported plans, cues
+and names keep their original wording. For new labels, use `context.tr` or
+`context.phrase` with named values, then update `lib/ui/spanish.dart` and
+`lib/ui/localization.dart`. From the repository root, run
+`node --test test/mobile-localization.test.js` to check the catalogs.
+In `mobile/`, run `dart tool/check_languages.dart` for a device-free check of
+language selection, formatting and fallback.
 
 Android widgets and notifications use the phone app's saved language, or the
 device language when set to **System**. Wear OS and Android TV follow their own
@@ -148,7 +158,7 @@ repository root to check keys and formatting arguments.
 - **Stage and timeline:** Enter focus mode for a distraction-free countdown with essential transport controls. The service timeline shows item progress, planned durations, and an estimated finish. A wide phone layout and tablet layout keep the current item and service order visible.
 - **Safe controls:** Control Lock prevents timer mutations on this device. Observer mode provides a local read-only console. Production-suite kiosks also enforce account roles on the server. Haptics distinguish confirmed commands, low time, and overtime. Live time adjustments support 1, 2, and 5 minutes. Production-suite kiosks accept exact second-level adjustments. For earlier kiosks, larger changes use sequential revision-checked minute adjustments that stop on conflict, item change, or failure. The isolated demo also supports 15- and 30-second changes.
 - **Discover and practice:** Guided setup explains LAN discovery and TV-symbol verification. Favorites are stored on this device. Search and filter saved/importable plans. Demo mode uses an isolated, synthetic, in-memory kiosk and does not contact the LAN, use real credentials, or publish widget data.
-- **Appearance and accessibility:** System, light, dark, and AMOLED themes; English and Korean localization with device-local date/time formatting; reduced motion, non-color status cues, focus/semantics improvements, and large-text layouts.
+- **Appearance and accessibility:** System, light, dark, and AMOLED themes; English, Spanish and Korean localization with device-local date/time formatting; reduced motion, non-color status cues, focus/semantics improvements, and large-text layouts.
 - **Reliability:** Connection quality and synchronization time are based on measured kiosk API round-trip time. Polling adapts to running, paused, idle, and recovery states; transient failures keep the current view and disable unconfirmed changes. Repeated failures rediscover the verified kiosk. Diagnostics display connection/storage status without addresses, credentials, or session tokens.
 - **Biometric app unlock:** Enable only after successful enrollment and authentication. A configured app locks when backgrounded and on relaunch; the OS can use device credentials for recovery. The kiosk's own credentials and session validation remain separate.
 - **Home-screen widgets:** Explicitly enable widget sharing from preferences, then add the Service Timer widget through the operating system's widget picker. It displays the most recent synced item, estimated countdown and next item. The app does not retain a live kiosk connection while backgrounded, so the widget labels the last synchronization and requires opening the app to refresh after a change. No commands or session credentials are exposed. Sharing is cleared when disabled or the app is biometrically locked. Android uses an AppWidget and native Chronometer; iOS uses a WidgetKit extension. Configure the `group.com.paperboypaddy.servicetimer` App Group for both iOS targets under the distribution owner's signing team before signing a device build.

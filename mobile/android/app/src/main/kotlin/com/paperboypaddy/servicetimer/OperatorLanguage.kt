@@ -25,3 +25,14 @@ internal fun Context.operatorContext(tag: String? = operatorLocale()): Context {
     config.setLocale(locale)
     return createConfigurationContext(config)
 }
+
+internal fun Context.timerTitle(title: String, isLabel: Boolean): String {
+    if (!isLabel) return title
+    return when (title) {
+        "Pre-service starts in" -> getString(R.string.timer_pre)
+        "Service starts in" -> getString(R.string.timer_start)
+        "Service complete" -> getString(R.string.timer_complete)
+        "Untitled item" -> getString(R.string.timer_untitled)
+        else -> title
+    }
+}

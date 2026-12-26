@@ -6,7 +6,7 @@ struct Service: Identifiable, Hashable {
   init?(_ json: JSON) {
     guard let id = json["id"] as? String else { return nil }
     self.id = id
-    name = json["name"] as? String ?? "Service"
+    name = json["name"] as? String ?? kioskText("Service")
     planID = json["serviceId"] as? String ?? ""
   }
 }
@@ -45,7 +45,7 @@ struct TimerState {
     let starts = json["starts"] as? [Any] ?? []
     let date = { (value: Any?) in (value as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue / 1000) } }
     items = (json["items"] as? [JSON] ?? []).enumerated().map { at, item in
-      Item(id: at, title: item["title"] as? String ?? "Untitled item", seconds: item["seconds"] as? Int ?? 0,
+      Item(id: at, title: item["title"] as? String ?? kioskText("Untitled item"), seconds: item["seconds"] as? Int ?? 0,
         pre: item["pre"] as? Bool ?? false, start: starts.indices.contains(at) ? date(starts[at]) : nil)
     }
     let format = ISO8601DateFormatter()
@@ -81,7 +81,8 @@ struct TimerState {
       running = false
       remainingAtRead = json["remaining"] as? Double ?? 0
     }
-    if let last = json["lastAction"] as? JSON, let who = (last["actor"] as? JSON)?["username"] as? String, let at = date(last["at"]) {
+    if let last = json["lastAction"] as? JSON, let actor = last["actor"] as? JSON, let username = actor["username"] as? String, let at = date(last["at"]) {
+      let who = actor["local"] as? Bool == true ? kioskText("This kiosk") : username
       lastAction = "\(who), \(at.formatted(date: .omitted, time: .standard))"
     } else { lastAction = nil }
   }
@@ -89,13 +90,13 @@ struct TimerState {
   var loaded: Bool { !items.isEmpty }
   var title: String {
     guard loaded else { return "" }
-    return items.indices.contains(index) ? items[index].title : items[0].pre ? "Pre-service starts in" : "Service starts in"
+    return items.indices.contains(index) ? items[index].title : items[0].pre ? kioskText("Pre-service starts in") : kioskText("Service starts in")
   }
   var remaining: Double { running ? remainingAtRead - read.age() * 1000 : remainingAtRead }
   var status: String {
     if !loaded { return "" }
-    if held { return "Emergency hold · Stand by" }
-    return [running ? nil : "Paused", remaining < 0 ? "Overtime" : nil].compactMap { $0 }.joined(separator: " · ")
+    if held { return kioskText("Emergency hold · Stand by") }
+    return [running ? nil : kioskText("Paused"), remaining < 0 ? kioskText("Overtime") : nil].compactMap { $0 }.joined(separator: " · ")
   }
 }
 
@@ -215,7 +216,7 @@ struct TimerState {
     return groups.flatMap { $0["serviceTypes"] as? [JSON] ?? [] }.flatMap { type in
       (type["plans"] as? [JSON] ?? []).compactMap { plan in
         guard let id = plan["id"] as? String else { return nil }
-        return Plan(id: id, title: plan["title"] as? String ?? "", type: type["name"] as? String ?? plan["serviceTypeName"] as? String ?? "Service",
+        return Plan(id: id, title: plan["title"] as? String ?? "", type: type["name"] as? String ?? plan["serviceTypeName"] as? String ?? kioskText("Service"),
           date: plan["shortDates"] as? String ?? plan["sortDate"] as? String ?? "", saved: plan["existing"] as? Bool ?? false)
       }
     }
@@ -224,7 +225,7 @@ struct TimerState {
   func use(_ plan: Plan) async throws {
     if !services.contains(where: { $0.planID == plan.id }) { try await connection.post("pco/import", ["planIds": [plan.id]]) }
     await refresh()
-    guard let service = services.first(where: { $0.planID == plan.id }) else { throw KioskError(status: 404, message: "This plan is no longer available.") }
+    guard let service = services.first(where: { $0.planID == plan.id }) else { throw KioskError(status: 404, message: kioskText("This plan is no longer available.")) }
     try await load(service)
   }
   func load(_ service: Service) async throws {

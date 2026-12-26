@@ -279,9 +279,10 @@ class _ClockState extends State<_Clock> {
             ),
             if (active)
               Text(
-                context.korean
-                    ? '총 ${t.items.length}개 중 ${t.index + 1}번째'
-                    : 'Item ${t.index + 1} of ${t.items.length}',
+                context.phrase('Item {index} of {count}', {
+                  'index': t.index + 1,
+                  'count': t.items.length,
+                }),
                 style: _type(14, color: context.muted, weight: FontWeight.w500),
               ),
           ],
@@ -290,7 +291,7 @@ class _ClockState extends State<_Clock> {
         Semantics(
           header: true,
           child: Text(
-            active ? t.title : context.tr(t.title),
+            t.hasTitleLabel ? context.tr(t.title) : t.title,
             textAlign: TextAlign.center,
             style: _type(25, weight: FontWeight.w600, spacing: -.65),
           ),
@@ -563,9 +564,10 @@ class _Order extends StatelessWidget {
                               ? Icons.play_arrow_rounded
                               : Icons.pause_rounded,
                           color: context.accent,
-                          semanticLabel: context.korean
-                              ? '현재 항목 ${i + 1}'
-                              : 'Current item ${i + 1}',
+                          semanticLabel: context.phrase(
+                            'Current item {index}',
+                            {'index': i + 1},
+                          ),
                         )
                       : Text(
                           '${i + 1}'.padLeft(2, '0'),

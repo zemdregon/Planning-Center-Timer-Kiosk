@@ -179,6 +179,16 @@ See [TV.md](TV.md).
 
 ## macOS
 
+The kiosk and remote use the Mac's preferred language at launch. To use
+Spanish for just one of them, select the app under **System Settings → General
+→ Language & Region → Applications** and choose Spanish. Restart the app.
+The browser page that ends sign-in follows the app. English is the fallback.
+
+Use `kioskText` for interface copy and `%@` for a value such as a service name.
+Translations are in `macos/Controls/es.lproj/Kiosk.strings`. Each app has its
+own `es.lproj/InfoPlist.strings` for the local network prompt. Check coverage
+with `node --test test/macos-localization.test.js`.
+
 Open `macos/ServiceTimerMac.xcodeproj` and build the `ServiceTimer` or
 `ServiceTimerRemote` scheme. Node and `npm ci` are needed for the shared host
 bundle. From the command line:

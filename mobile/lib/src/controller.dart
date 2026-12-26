@@ -39,13 +39,14 @@ class TimerController extends ChangeNotifier {
     this.demoMode = false,
     this.rehearsalMode = false,
   }) : operatorSettings = operatorSettings ?? OperatorSettings(),
-       pcoSignIn = pcoSignIn ?? PcoSignIn(),
        pcoAccount = pcoAccount ?? PcoAccount(),
        bluetooth = bluetooth ?? BluetoothPlatform() {
+    this.pcoSignIn =
+        pcoSignIn ?? PcoSignIn(language: () => this.operatorSettings.language);
     this.operatorSettings.addListener(_operatorChanged);
   }
   final OperatorSettings operatorSettings;
-  final PcoSignIn pcoSignIn;
+  late final PcoSignIn pcoSignIn;
   final PcoAccount pcoAccount;
   final BluetoothPlatform bluetooth;
 

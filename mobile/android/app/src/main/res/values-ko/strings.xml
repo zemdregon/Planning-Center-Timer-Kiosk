@@ -15,4 +15,8 @@
     <string name="key_unavailable">저장된 암호화 키를 사용할 수 없습니다</string>
     <string name="cleanup_failed">이전 세션을 삭제하지 못했습니다</string>
     <string name="discovery_failed">검색 실패 (%1$d)</string>
+    <string name="timer_pre">예배 준비 시작까지</string>
+    <string name="timer_start">예배 시작까지</string>
+    <string name="timer_complete">예배 완료</string>
+    <string name="timer_untitled">제목 없는 항목</string>
 </resources>

@@ -103,6 +103,40 @@ final class ControlsTests: XCTestCase {
     XCTAssertNil(PlanningCenterSignIn.read("a.b", nonce: "n"))
   }
 
+  func testSpanishResourcesAndDataSubstitution() throws {
+    let url = try XCTUnwrap(KioskStrings.bundle.url(forResource: "Kiosk", withExtension: "strings", subdirectory: nil, localization: "es"))
+    let spanish = try XCTUnwrap(Bundle(url: url.deletingLastPathComponent()))
+    XCTAssertEqual(spanish.localizedString(forKey: "language", value: nil, table: "Kiosk"), "es")
+    XCTAssertEqual(spanish.localizedString(forKey: "Load %@", value: nil, table: "Kiosk"), "Cargar %@")
+    let name = "Paused %@ 100% 🎵"
+    XCTAssertEqual(kioskText("Load %@", name), (KioskStrings.language == "es" ? "Cargar " : "Load ") + name)
+    let timer = TimerState(["name": "Overtime", "index": 0, "items": [["title": "Start"]], "cue": ["text": "Next"]])
+    XCTAssertEqual(timer.name, "Overtime")
+    XCTAssertEqual(timer.title, "Start")
+    XCTAssertEqual(timer.cue, "Next")
+  }
+
+  func testCallbackLanguageAndText() {
+    let page = signInPage(title: "A & B", text: "Vuelve a <Service Timer>.")
+    XCTAssertTrue(page.contains("<html lang=\"\(KioskStrings.language)\">"))
+    XCTAssertTrue(page.contains("<h1>A &amp; B</h1>"))
+    XCTAssertTrue(page.contains("<p>Vuelve a &lt;Service Timer&gt;.</p>"))
+  }
+
+  func testTranslatedErrorsPreserveTheProtocol() {
+    let body: JSON = ["code": "held", "error": "Emergency hold", "localizedError": "Pausa de emergencia"]
+    XCTAssertThrowsError(try checked(body, status: 409)) { thrown in
+      let error = thrown as? KioskError
+      XCTAssertEqual(error?.status, 409)
+      XCTAssertEqual(error?.code, "held")
+      XCTAssertEqual(error?.message, "Emergency hold")
+      XCTAssertEqual(error?.errorDescription, "Pausa de emergencia")
+    }
+    XCTAssertThrowsError(try checked(["error": "Unrecognized detail"], status: 502)) { thrown in
+      XCTAssertEqual((thrown as? KioskError)?.errorDescription, "Unrecognized detail")
+    }
+  }
+
   func testCountdown() {
     XCTAssertEqual(countdown(65_000), "01:05")
     XCTAssertEqual(countdown(3_600_000), "1:00:00")

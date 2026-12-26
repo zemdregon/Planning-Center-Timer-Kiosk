@@ -77,7 +77,9 @@ class TimerWidgetProvider : AppWidgetProvider() {
             views.setTextColor(R.id.widget_countdown, color)
             views.setTextColor(R.id.widget_static_time, color)
             views.setTextViewText(R.id.widget_service, snapshot.optString("service", strings.getString(R.string.service_timer_widget_name)))
-            views.setTextViewText(R.id.widget_title, snapshot.optString("title"))
+            views.setTextViewText(R.id.widget_title, strings.timerTitle(
+                snapshot.optString("title"), snapshot.optBoolean("titleLabel")
+            ))
             val next = snapshot.optString("next").takeUnless { it.isEmpty() || it == "null" }
             views.setTextViewText(R.id.widget_next, if (next == null) "" else strings.getString(R.string.widget_next, next))
             val syncedAt = Date(snapshot.optLong("synchronizedAtMs"))

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -38,6 +39,32 @@ Future<(int, String?)> callback(String callbackState, String code) async {
 }
 
 void main() {
+  test('Spanish loopback feedback uses UTF-8 and keeps the redirect', () async {
+    final flow = PcoSignIn(
+      language: () => 'es',
+      openSession: (_) async {
+        final client = HttpClient();
+        try {
+          final request = await client.getUrl(Uri.parse(pcoCallback));
+          final response = await request.close();
+          expect(response.statusCode, 400);
+          expect(
+            await response.transform(utf8.decoder).join(),
+            'La respuesta de inicio de sesión caducó o no es válida.',
+          );
+        } finally {
+          client.close(force: true);
+        }
+        return (await callback(state, 'sample')).$2!;
+      },
+    );
+    final result = await flow.authorize(
+      authorization.toString(),
+      scope: pcoConnectScope,
+    );
+    expect(result['code'], 'sample');
+  });
+
   test(
     'only a matching loopback callback is relayed; app URL carries no code',
     () async {

@@ -176,6 +176,11 @@ class TimerSnapshot {
         (elapsedMs ?? _elapsed.elapsedMilliseconds);
   }
 
+  // A plan can contain an item literally named "Service complete". Only
+  // generated labels should be translated by the phone and its companions.
+  bool get hasTitleLabel =>
+      index < 0 || index >= items.length || items[index]['title'] == null;
+
   String get title {
     if (index < 0) {
       return items.isNotEmpty && items.first['pre'] == true

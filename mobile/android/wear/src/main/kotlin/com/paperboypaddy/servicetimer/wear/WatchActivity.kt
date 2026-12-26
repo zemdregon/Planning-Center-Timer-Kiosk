@@ -177,7 +177,15 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener, MessageClien
         header.text = value?.optString("kioskName") ?: getString(R.string.app_name).uppercase(Locale.ROOT)
         item.text = value?.let {
             val mode = modeLabel(it.optString("timingMode")).takeIf { text -> text.isNotBlank() }
-            listOfNotNull(it.optString("title"), mode).joinToString("\n")
+            val title = it.optString("title")
+            val label = if (!it.optBoolean("titleLabel")) title else when (title) {
+                "Pre-service starts in" -> getString(R.string.timer_pre)
+                "Service starts in" -> getString(R.string.timer_start)
+                "Service complete" -> getString(R.string.timer_complete)
+                "Untitled item" -> getString(R.string.timer_untitled)
+                else -> title
+            }
+            listOfNotNull(label, mode).joinToString("\n")
         } ?: getString(R.string.empty)
         val running = value?.optBoolean("running") == true
         val held = value?.optBoolean("held") == true
