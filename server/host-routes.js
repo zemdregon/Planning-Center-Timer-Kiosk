@@ -224,6 +224,7 @@ function mountOperators(api, host) {
 
 function mountPlanningCenter(api, host) {
   const { setup, services, organization } = host;
+  let catalog;
 
   async function status() {
     const current = await setup.status();
@@ -241,7 +242,13 @@ function mountPlanningCenter(api, host) {
     const signal = host.signal(req, res);
     const apiKey = await host.credential();
     if (!apiKey) throw new SetupError(400, 'Sign in to Planning Center first.', 'unauthorized');
-    return pco.listPlanGroups({ apiKey, signal });
+    // Only share a read while it is in flight. A later visit must see edits,
+    // and a new Planning Center connection needs a fresh catalog.
+    if (catalog?.apiKey === apiKey) return catalog.read;
+    const read = pco.listPlanGroups({ apiKey, signal });
+    catalog = { apiKey, read };
+    try { return await read; }
+    finally { if (catalog?.read === read) catalog = undefined; }
   }
   const flatten = groups => groups.flatMap(group => group.serviceTypes.flatMap(type => type.plans));
 

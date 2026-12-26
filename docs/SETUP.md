@@ -115,7 +115,9 @@ after the start. Each distinct start time gets one successful command.
 On a dedicated kiosk, go to **Settings › This computer › Restart schedule**.
 Use `04:00` for a daily restart at 4 am local time, or enter a five-field cron
 schedule. Leave it blank to disable restarts. The schedule works even while
-the kiosk is waiting for Planning Center.
+the kiosk is waiting for Planning Center. The kiosk uses the computer's time
+zone. If the same time occurs twice, it restarts only at the first occurrence.
+If the clock skips that time, it waits for the next scheduled restart.
 
 If the day of the month or the weekday starts with a wildcard, both fields
 must match. For example, `0 6 */2 * MON` restarts at 6 am on Mondays with an
@@ -200,6 +202,9 @@ Timer and choose the network.
 If the network does not work, the code comes back. If the old network returns,
 the kiosk uses it again and the code goes away. A timer keeps running all the
 time, with a small code below it.
+
+**Look for Networks** in the kiosk settings shares an ongoing scan with
+phones. If the kiosk is joining Wi-Fi, a new scan waits for the join to finish.
 
 Anyone who can read the screen can choose the network of a kiosk that has none.
 They cannot see or change anything else.

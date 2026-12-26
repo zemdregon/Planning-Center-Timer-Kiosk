@@ -68,12 +68,25 @@ function createNetwork({ call, run, wifi, setup, headless, claimed }) {
   }
   async function list() {
     const found = await wifi.networks();
-    if (!found.ok) return;
+    if (!found.ok) return found;
     listed = now();
     // The strongest access point of each network.
     const best = new Map();
     for (const network of found.networks) if (!(best.get(network.ssid)?.signal >= network.signal)) best.set(network.ssid, network);
     networks = [...best.values()].sort((a, b) => b.signal - a.signal).slice(0, 50);
+    return found;
+  }
+
+  // Settings and phones can ask at the same time. Queue just one scan with
+  // the other radio operations, so a join never waits for a scan per reader.
+  let scan = null;
+  function readNetworks() {
+    if (!scan) {
+      // The hotspot may have opened while we waited for the radio.
+      scan = alone(() => hotspot ? { ok: true, networks } : list())
+        .finally(() => { scan = null; });
+    }
+    return scan;
   }
 
   function end() {
@@ -237,7 +250,7 @@ function createNetwork({ call, run, wifi, setup, headless, claimed }) {
     api.get('/api/network', async (req, res) => {
       if (near(req)) phoneHeard = now();
       if (!setup || online === null) await alone(check);
-      if (wifi.supported() && !hotspot && now() - listed >= MINUTE) await alone(list);
+      if (wifi.supported() && !hotspot && now() - listed >= MINUTE) await readNetworks();
       res.json(await status());
     });
     const connect = answer => async (req, res) => {
@@ -258,7 +271,7 @@ function createNetwork({ call, run, wifi, setup, headless, claimed }) {
     api.get('/api/wifi/status', async (req, res) => res.json(await wifi.status()));
     api.get('/api/wifi/networks', async (req, res) => {
       if (hotspot) return res.json({ supported: true, networks });
-      const { ok, networks: found, error: reason } = await wifi.networks();
+      const { ok, networks: found, error: reason } = await readNetworks();
       if (!ok) return res.status(502).json({ error: reason });
       res.json({ supported: true, networks: found });
     });

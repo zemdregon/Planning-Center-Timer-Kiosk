@@ -76,6 +76,7 @@ function nativeCalls({ storage, identity, other, elapsedMs = Date.now }) {
 //   device    what the computer has: cec, wifi, setup, headless, canReboot...
 //   commands  { [name]: args => ({ ok, out, error }) } for the app's commands
 //   pcoBase   a mock Planning Center Services API; releases(url) mocks GitHub
+//   services  optional in-memory Services API, returns [status, json] for a URL
 //   people    { [code]: identity claims }. Without it every code signs in.
 //   refreshReply()  optional [status, body] for a synthetic OAuth refresh
 //   now       the clock
@@ -83,7 +84,7 @@ function nativeCalls({ storage, identity, other, elapsedMs = Date.now }) {
 //               addresses  [{ device, address, prefix }], up now
 //               bluetooth  whether the adapter works; `running` and `phone` follow
 //               uptime     milliseconds; a kiosk that sleeps moves it on
-function createKiosk({ config, cueHttp, device, commands = {}, pcoBase, releases, people, refreshReply, accessToken = 'synthetic-access', now = Date.now, elapsedMs = now, radio } = {}) {
+function createKiosk({ config, cueHttp, device, commands = {}, pcoBase, services, releases, people, refreshReply, accessToken = 'synthetic-access', now = Date.now, elapsedMs = now, radio } = {}) {
   const storage = new Map(config ? [['host.config', config]] : []);
   const identity = certificate();
   const ran = [], tokenRequests = [];
@@ -120,6 +121,7 @@ function createKiosk({ config, cueHttp, device, commands = {}, pcoBase, releases
       return reply(200, { ...result, id_token: idToken(form.code_verifier, text => sha256(text).digest('base64url'), timedClaims) });
     }
     if (releases && url.startsWith('https://api.github.com/')) return reply(...releases(url));
+    if (services && url.startsWith(PCO + '/services/v2/')) return reply(...await services(new URL(url)));
     if (!pcoBase || !url.startsWith(PCO + '/services/v2')) throw new Error('Unexpected request to ' + url);
     const response = await fetch(pcoBase + url.slice((PCO + '/services/v2').length), { method, headers });
     return { status: response.status, body: await response.text(), headers: { 'retry-after': response.headers.get('retry-after') } };

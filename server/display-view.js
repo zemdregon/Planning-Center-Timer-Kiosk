@@ -96,7 +96,7 @@ function displaySnapshot({ timer, setup, pairing, location, network = null, offl
   }
   const prompt = prompts ? pairing.display() : {};
   const t = translator(language);
-  const snapshot = { ...timer.displaySnapshot(t('Service starts in')), setupRequired, pcoConnected, network, offline,
+  const snapshot = { ...timer.displaySnapshot(t('Service starts in'), t('Pre-service starts in')), setupRequired, pcoConnected, network, offline,
     organization: pcoConnected ? organization || null : null, locator,
     symbols: prompt.emojis || null, symbolsTtl: prompt.ttl || 0 };
   return { ...snapshot, view: displayView(snapshot, { localSignIn, language }) };

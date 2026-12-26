@@ -86,6 +86,8 @@ function changeTimingMode(state, mode, timeId, now) {
     next.itemSlots = clock.itemSlots;
     next.planTimeId = timeId || state.planTimeId;
     next.starts = clock.starts;
+    // Selecting the same deadline must not unfreeze a paused countdown.
+    if (state.timingMode === 'schedule' && state.deadline == null && state.planTimeId === next.planTimeId) return next;
     next.index = clock.itemSlots.indexOf(slot);
     if (slot >= 0 && next.index < 0) {
       const following = clock.itemSlots.findIndex(index => index > slot);
@@ -154,13 +156,38 @@ function transition(state, { action, index, seconds, showNext, timeId, mode }, n
 }
 
 function defaultTime(times, now, order = []) {
-  const ongoing = times.filter(time => {
+  // Count each row and each exclusion once, even for plans repeated many
+  // times. Post-service items are playable but don't extend the service.
+  const totals = { pre: 0, service: 0, post: 0 };
+  const excluded = new Map();
+  for (const item of order) {
+    const part = item.pre ? 'pre' : item.post ? 'post' : 'service';
+    const length = (item.seconds || 0) * 1000;
+    totals[part] += length;
+    if (!item.excluded?.length) continue;
+    for (const id of new Set(item.excluded)) {
+      if (!excluded.has(id)) excluded.set(id, { pre: 0, service: 0, post: 0 });
+      excluded.get(id)[part] += length;
+    }
+  }
+  let ongoing, warmup, nearest;
+  let distance = Infinity;
+  // readPlan sorts by absolute start, including offsets on clock-change days.
+  for (const time of times) {
     const start = Date.parse(time.startsAt);
-    const duration = journal.planSlots({ order }, time.id).reduce((sum, { item }) => sum + (item.pre || item.post ? 0 : item.seconds * 1000), 0);
-    return start <= now && now < start + duration;
-  });
-  return ongoing.at(-1)?.id || times.reduce((best, time) =>
-    !best || Math.abs(Date.parse(time.startsAt) - now) < Math.abs(Date.parse(best.startsAt) - now) ? time : best, null)?.id || null;
+    if (!time.id || !Number.isFinite(start)) continue;
+    const skip = excluded.get(time.id);
+    const pre = totals.pre - (skip?.pre || 0);
+    const service = totals.service - (skip?.service || 0);
+    if (!pre && !service && totals.post === (skip?.post || 0)) continue;
+    if (start <= now && now < start + service) ongoing = time.id;
+    if (start - pre <= now && now < start && !warmup) warmup = time.id;
+    if (Math.abs(start - now) < distance) {
+      distance = Math.abs(start - now);
+      nearest = time.id;
+    }
+  }
+  return ongoing || warmup || nearest || null;
 }
 
 function variance(state, now) {
@@ -170,7 +197,10 @@ function variance(state, now) {
   const expectedStartAt = Date.parse(time.startsAt);
   const expectedFinishAt = expectedStartAt + slots.reduce((sum, { item }) => sum + (item.pre || item.post ? 0 : item.seconds * 1000), 0);
   const view = scheduled(state, now);
-  const remaining = view.deadline == null ? view.remaining : view.deadline - now;
+  // A manual, paused deadline is the one Start will use. The frozen display
+  // is not the amount of time the operator will get after resuming.
+  const deadline = view.deadline ?? (view.timingMode === 'schedule' ? plannedDeadline(view) : null);
+  const remaining = deadline == null ? view.remaining : deadline - now;
   const future = view.items?.slice(Math.max(0, view.index + 1)).reduce((sum, item) => sum + (item.post ? 0 : (item.seconds || 0) * 1000), 0) || 0;
   // Once automatic playback reaches walk-out music the service has already
   // finished on the scheduled boundary, even if the music itself runs over.
@@ -385,7 +415,7 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
           commit({ ...state, run }, 'display', actor, now);
         } else if (body.action === 'hold') {
           const remaining = view.deadline == null ? view.remaining : view.deadline - now;
-          commit({ ...view, run, schedule: null, starts: null, remaining, deadline: null, undo: null,
+          commit({ ...view, run, schedule: null, remaining, deadline: null, undo: null,
             itemElapsedMs: elapsedItem(view, now), itemRunStartedAt: null,
             hold: { at: now, by: actor?.username || 'Local kiosk' } }, 'hold', actor, now);
           return send(res, actor);
@@ -434,7 +464,7 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
       res.status(502).json({ error: err instanceof pco.PcoError ? err.message : 'Could not load or save the timer.' });
     }
   });
-  function displaySnapshot(startLabel = 'Service starts in') {
+  function displaySnapshot(startLabel = 'Service starts in', preLabel = 'Pre-service starts in') {
     const now = sampleTime();
     const view = scheduled(state, now);
     if (!view.items) return { now, active: false };
@@ -442,7 +472,7 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
     if (view.schedule) {
       while (next < view.items.length && !view.items[next].seconds) next++;
     }
-    return { now, active: true, name: view.name, title: view.items[view.index]?.title || startLabel,
+    return { now, active: true, name: view.name, title: view.items[view.index]?.title || (view.items[0].pre ? preLabel : startLabel),
       next: view.showNext ? view.items[next]?.title ?? null : null, deadline: view.deadline ?? null,
       remaining: view.remaining, warning: view.warning ?? 60, hold: !!view.hold, cue: view.cue?.text || null,
       mode: view.schedule ? 'Automatic schedule' : view.timingMode === 'schedule' ? 'End item on time' : 'Full item length' };

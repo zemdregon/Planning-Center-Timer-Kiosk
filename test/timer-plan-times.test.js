@@ -1,0 +1,113 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { createKiosk } = require('./helpers/kiosk');
+
+// Both services start at 1:30 on the day the clock goes back. Planning
+// Center sends an explicit offset, independent of the kiosk's time zone.
+const first = '2030-11-03T01:30:00-04:00';
+const second = '2030-11-03T01:30:00-05:00';
+const anchor = Date.parse(second);
+
+function rehearsal(now, { serviceSeconds = 600, excluded = [] } = {}) {
+  const items = [
+    { title: 'Warmup', service_position: 'pre', length: 2400 },
+    { title: 'Welcome', length: serviceSeconds },
+    { title: 'Exit', service_position: 'post', length: 1200 },
+  ];
+  const times = [{ id: 'late', attributes: { starts_at: second } },
+    { id: 'early', attributes: { starts_at: first } }];
+  const included = excluded.map(([item, time]) => ({
+    type: 'ItemTime', attributes: { exclude: true },
+    relationships: { item: { data: { id: String(item) } }, plan_time: { data: { id: time } } },
+  }));
+  const data = items.map((attributes, i) => ({ id: String(i), attributes }));
+  const fixture = createKiosk({ now,
+    services: ({ pathname }) => [200, pathname.endsWith('/items') ? { data, included } : { data: times }],
+    config: { pco: { apiKey: 'test' }, services: [{ id: 'service', name: 'Morning', serviceTypeId: '11', serviceId: '12' }] } });
+  let kiosk = fixture.boot();
+  const read = async () => (await kiosk.local('timer')).data;
+  async function command(action, fields = {}) {
+    const { revision, index } = await read();
+    const result = await kiosk.local('timer', { action, revision, indexAtClick: index, ...fields });
+    assert.equal(result.status, 200, JSON.stringify(result.data));
+    return result.data;
+  }
+  const load = () => command('load', { id: 'service' });
+  return { load, read, command, display: () => kiosk.display().view, restart() { kiosk = fixture.boot(); } };
+}
+
+test('choose a service in pre-roll over a nearer finished service across the repeated hour', async () => {
+  let now = anchor - 2400_001;
+  const f = rehearsal(() => now);
+  assert.equal((await f.load()).planTimeId, 'early');
+  await f.command('timingMode', { mode: 'schedule' });
+  now++;
+  const loaded = await f.load();
+  assert.equal(loaded.planTimeId, 'late');
+  assert.equal(loaded.timingMode, 'schedule');
+  assert.equal(loaded.remaining, 2400_000);
+  assert.equal(loaded.variance.expectedStartAt, anchor);
+  assert.equal(loaded.variance.expectedFinishAt, anchor + 600_000);
+  f.restart();
+  assert.equal((await f.command('start')).deadline, anchor);
+});
+
+test('a service still in progress takes priority over another warmup', async () => {
+  const f = rehearsal(() => anchor - 900_000, { serviceSeconds: 3000 });
+  assert.equal((await f.load()).planTimeId, 'early');
+});
+
+test('exclude warmup and unplayable times when selecting a default', async () => {
+  const f = rehearsal(() => anchor - 2400_000, { excluded: [[0, 'late']] });
+  assert.equal((await f.load()).planTimeId, 'early');
+  const other = rehearsal(() => anchor, { excluded: [[0, 'late'], [1, 'late'], [2, 'late']] });
+  const loaded = await other.load();
+  assert.equal(loaded.planTimeId, 'early');
+  assert.equal((await other.command('timingMode', { mode: 'schedule' })).planTimeId, 'early');
+});
+
+test('waiting screen distinguishes the countdown to warmup from the service itself', async () => {
+  const f = rehearsal(() => Date.parse(first) - 3600_000, { excluded: [[0, 'late']] });
+  await f.load();
+  await f.command('schedule', { timeId: 'early' });
+  assert.equal(f.display().title, 'Pre-service starts in');
+  await f.command('schedule', { timeId: 'late' });
+  assert.equal(f.display().title, 'Service starts in');
+});
+
+test('an emergency hold preserves the item times and the estimate uses the deadline on resume', async () => {
+  let now = anchor + 1_000;
+  const f = rehearsal(() => now, { excluded: [[0, 'late']] });
+  await f.load();
+  const automatic = await f.command('schedule', { timeId: 'late' });
+  await f.command('hold');
+  now += 90_000;
+  f.restart();
+  const held = await f.read();
+  assert.deepEqual(held.starts, automatic.starts);
+  assert.equal(held.remaining, 599_000);
+  assert.equal(held.variance.varianceMs, 0);
+  const released = await f.command('releaseHold');
+  assert.equal(released.deadline, null);
+  assert.deepEqual(released.starts, automatic.starts);
+  assert.equal((await f.command('start')).deadline, anchor + 600_000);
+});
+
+test('a paused deadline stays frozen on reselection but finish estimates track missed deadlines', async () => {
+  let now = anchor;
+  const f = rehearsal(() => now, { excluded: [[0, 'late']] });
+  await f.load();
+  const mode = { mode: 'schedule', timeId: 'late' };
+  await f.command('timingMode', mode);
+  await f.command('start');
+  now += 5_000;
+  const paused = await f.command('pause');
+  now += 10_000;
+  assert.equal((await f.read()).variance.varianceMs, 0);
+  assert.equal((await f.command('timingMode', mode)).remaining, paused.remaining);
+  now = anchor + 610_000;
+  assert.equal((await f.read()).variance.varianceMs, 10_000);
+  assert.equal((await f.command('start')).deadline, anchor + 600_000);
+});

@@ -29,8 +29,13 @@ async function fetchJson(method, url, headers, body) {
   }
   return response.body ? JSON.parse(response.body) : {};
 }
-async function nativeFetch(url, { headers = {}, method = 'GET', body } = {}) {
+async function nativeFetch(url, { headers = {}, method = 'GET', body, signal } = {}) {
+  function checkDeadline() {
+    if (signal?.aborted) throw Object.assign(new Error('Request timed out.'), { name: 'TimeoutError' });
+  }
+  checkDeadline();
   const response = await http({ method, url, headers, body });
+  checkDeadline();
   return { ok: response.status >= 200 && response.status < 300, status: response.status,
     headers: { get: name => response.headers?.[name.toLowerCase()] || null }, json: async () => JSON.parse(response.body) };
 }

@@ -58,6 +58,12 @@ swiftc apple/Host/PresenterOutput.swift tools/check-presenter.swift -o node_modu
 node_modules/check-presenter
 ```
 
+When several operators open the plan picker or import at once, the kiosk shares
+the current Planning Center catalog request. It reads up to four service types
+at once and discards the result after answering. Catalog and plan reads each
+have a 20-second budget across pages. A native request can still finish after
+that deadline, but the kiosk ignores its result.
+
 Both Mac apps run in the App Sandbox, which TestFlight requires. `macos/Mac.entitlements`
 lets them use the network and nothing else. Debug builds can also use `/private/tmp`,
 for test data.

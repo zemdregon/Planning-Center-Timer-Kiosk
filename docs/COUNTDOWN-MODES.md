@@ -10,6 +10,27 @@ This behavior follows Planning Center Services LIVE's Full Item Length and End I
 
 References: https://help.planningcenter.com/en/139479-what-is-services-live-.html and https://www.planningcenter.com/blog/live-3
 
+## Choosing a service time
+
+When you load a plan, the kiosk suggests the most recently started service
+that is still in progress. Otherwise it looks for the next service whose
+pre-service items have begun, then the closest published start. It uses the
+offsets in Planning Center's times, so two starts at the same local hour
+when the clocks go back are distinct. Excluded items do not count, and the
+kiosk skips times with no timed items. Post-service items do not extend a
+service. You can still choose a different time.
+
+Before automatic playback begins, the kiosk says **Pre-service starts in**
+when it is counting down to the warmup. An emergency hold leaves automatic
+playback and pauses on the current item. The service order keeps its planned
+start times. Release the hold and press **Start** to resume manually, or
+choose **Follow scheduled time** again to catch up.
+
+In **End item on time**, choosing the same time again while paused keeps
+the display frozen. The estimated finish uses the deadline you would get
+by resuming now. A pause before the deadline therefore does not add delay
+to the estimate. Time past the deadline counts as overtime.
+
 ## Undo and the next service
 
 Undo restores the last playback or display change, including after a restart.
