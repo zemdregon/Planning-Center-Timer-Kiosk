@@ -96,7 +96,19 @@ service or rehearsal. Zero means at the start.
 The kiosk checks saved plans in Planning Center every five minutes. Adding or
 removing a plan takes effect on the next check of the clock, usually within
 30 seconds. If the TV command fails, the kiosk tries again until one minute
-after the start.
+after the start. Each distinct start time gets one successful command.
+
+### Schedule a restart
+
+On a dedicated kiosk, go to **Settings › This computer › Restart schedule**.
+Use `04:00` for a daily restart at 4 am local time, or enter a five-field cron
+schedule. Leave it blank to disable restarts. The schedule works even while
+the kiosk is waiting for Planning Center.
+
+If the day of the month or the weekday starts with a wildcard, both fields
+must match. For example, `0 6 */2 * MON` restarts at 6 am on Mondays with an
+odd date. With two explicit fields, either matches. For example,
+`0 6 1 * MON` restarts on the first of each month and every Monday.
 
 ## Move an older kiosk to this version
 

@@ -23,7 +23,7 @@ function parseField(text, [min, max, names, first]) {
     if (!(start <= end) || by < 1) return null;
     for (let value = start; value <= end; value += by) values.add(value);
   }
-  return { any: /^[*?]$/.test(text), values };
+  return { wildcard: /^[*?]/.test(text), values };
 }
 
 // Returns matches(date) for the minute of `date`, or null when `text` is not a
@@ -38,8 +38,8 @@ function parseCron(text) {
   return date => {
     if (!minute.values.has(date.getMinutes()) || !hour.values.has(date.getHours()) || !month.values.has(date.getMonth() + 1)) return false;
     const onDay = day.values.has(date.getDate()), onWeekday = weekday.values.has(date.getDay());
-    // When both day fields are limited, either one is enough.
-    return day.any || weekday.any ? onDay && onWeekday : onDay || onWeekday;
+    // Linux cron checks for a leading wildcard even when it has a step.
+    return day.wildcard || weekday.wildcard ? onDay && onWeekday : onDay || onWeekday;
   };
 }
 
