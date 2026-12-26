@@ -85,6 +85,16 @@ Files that end in `.dat` are encrypted for this Windows account and cannot be
 copied to another computer. `service-timer.log` records problems. It never
 contains codes, tokens or passwords.
 
+The kiosk keeps its certificate across restarts and upgrades. If an upgrade
+stops partway through, start the kiosk again to finish the import. It keeps
+the settings and timer already copied. If the old settings or administrator
+are damaged, restore `config.json` from backup. An existing certificate needs
+both `kiosk-cert.pem` and its matching `kiosk-key.pem` to finish the import.
+
+If the log reports a certificate date problem, check the clocks on both
+computers. Service Timer Remote refuses
+expired certificates even when paired. The kiosk never replaces one automatically.
+
 ## Build
 
 GitHub Actions builds and tests everything (`.github/workflows/windows.yml`). To
