@@ -15,4 +15,8 @@
     <string name="key_unavailable">Saved encryption key unavailable</string>
     <string name="cleanup_failed">Legacy session cleanup failed</string>
     <string name="discovery_failed">Discovery failed (%1$d)</string>
+    <string name="timer_pre">Pre-service starts in</string>
+    <string name="timer_start">Service starts in</string>
+    <string name="timer_complete">Service complete</string>
+    <string name="timer_untitled">Untitled item</string>
 </resources>

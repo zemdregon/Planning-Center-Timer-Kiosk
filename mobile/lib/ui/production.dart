@@ -1,5 +1,12 @@
 part of '../main.dart';
 
+String _actorName(BuildContext context, Json event) {
+  final actor = event['actor'] as Map?;
+  return actor?['local'] == true
+      ? context.tr('This kiosk')
+      : actor?['username']?.toString() ?? '';
+}
+
 void _feedbackNotice(BuildContext context, String text) {
   ScaffoldMessenger.of(context)
       .showSnackBar(SnackBar(content: Text(context.tr(text))));
@@ -323,7 +330,7 @@ class _DashboardCard extends StatelessWidget {
                 Text(group, style: _type(13, color: context.muted)),
               if (t != null) ...[
                 const SizedBox(height: 8),
-                Text(t.title),
+                Text(t.hasTitleLabel ? context.tr(t.title) : t.title),
                 Text(
                   formatDuration((t.remaining() / 1000).ceil()),
                   style: _type(
@@ -380,14 +387,19 @@ class _PreflightState extends State<_Preflight> {
             )
             .firstOrNull;
         final start = scheduled ?? times.firstOrNull;
-        Widget row(String name, bool ok, String detail) => ListTile(
+        Widget row(
+          String name,
+          bool ok,
+          String detail, {
+          bool literal = false,
+        }) => ListTile(
           contentPadding: EdgeInsets.zero,
           leading: Icon(
             ok ? Icons.check_circle_outline : Icons.warning_amber_rounded,
             color: ok ? context.mint : context.amber,
           ),
           title: Text(context.tr(name)),
-          subtitle: Text(context.tr(detail)),
+          subtitle: Text(literal ? detail : context.tr(detail)),
         );
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -410,6 +422,7 @@ class _PreflightState extends State<_Preflight> {
               'Service plan',
               t?.items.isNotEmpty == true,
               t?.items.isNotEmpty == true ? t!.name : 'Load a service first.',
+              literal: t?.items.isNotEmpty == true,
             ),
             row(
               'Scheduled start',
@@ -735,7 +748,7 @@ class _ProductionControls extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Text(
-              '${(event['actor'] as Map?)?['username'] ?? ''} · ${context.tr(event['action']?.toString() ?? '')}',
+              '${_actorName(context, event)} · ${context.tr(event['action']?.toString() ?? '')}',
               style: _type(13, color: context.muted),
             ),
           ),
@@ -956,7 +969,7 @@ Future<void> _events(BuildContext context, app.TimerController c) async {
             leading: const Icon(Icons.history),
             title: Text(context.tr(event['action']?.toString() ?? '')),
             subtitle: Text(
-              '${(event['actor'] as Map?)?['username'] ?? ''} · ${_displayTimestamp(context, event['at'])}',
+              '${_actorName(context, event)} · ${_displayTimestamp(context, event['at'])}',
             ),
           ),
         if (jsonList(data['events']).isEmpty)
@@ -1443,7 +1456,7 @@ class _ShortcutGuide extends StatelessWidget {
         ListTile(
           contentPadding: EdgeInsets.zero,
           title: Text(context.tr(action)),
-          subtitle: Text(key),
+          subtitle: Text(context.tr(key)),
         ),
     ],
   );

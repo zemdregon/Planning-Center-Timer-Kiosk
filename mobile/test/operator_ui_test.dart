@@ -259,6 +259,25 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('Spanish preference switches the console, dialogs and demo', (
+    tester,
+  ) async {
+    await open(tester);
+    await press(tester, find.byTooltip('App preferences'));
+    await press(tester, find.text('Español'));
+    expect(platform.saved['locale'], 'es');
+    expect(find.text('Preferencias de la aplicación'), findsOneWidget);
+    await press(tester, find.byTooltip('Cerrar'));
+    expect(find.text('Elige un quiosco'), findsOneWidget);
+    await press(tester, find.text('Probar la demostración').last);
+    expect(find.text('Servicio de demostración'), findsOneWidget);
+    expect(find.text('Elemento 1 de 6'), findsOneWidget);
+    await press(tester, find.byTooltip('Modo de concentración'));
+    expect(find.text('Iniciar'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await close(tester);
+  });
+
   testWidgets('large-text Korean console, focus and settings stay usable', (
     tester,
   ) async {

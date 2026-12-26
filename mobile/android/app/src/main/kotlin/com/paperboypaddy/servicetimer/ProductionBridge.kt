@@ -115,7 +115,9 @@ class ProductionBridge(private val activity: Activity, messenger: BinaryMessenge
         val running = data["running"] == true
         val held = data["held"] == true
         val strings = activity.operatorContext()
-        val item = data["title"]?.toString() ?: strings.getString(R.string.app_name)
+        val item = strings.timerTitle(
+            data["title"]?.toString() ?: strings.getString(R.string.app_name), data["titleLabel"] == true
+        )
         val title = if (held) strings.getString(R.string.hold_title, item) else item
         val remaining = (data["remainingMs"] as? Number)?.toLong() ?: 0L
         val deadline = (data["deadlineMs"] as? Number)?.toLong()

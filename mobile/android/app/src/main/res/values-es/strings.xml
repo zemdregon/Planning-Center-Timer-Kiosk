@@ -15,4 +15,8 @@
     <string name="key_unavailable">La clave de cifrado guardada no está disponible</string>
     <string name="cleanup_failed">No se pudieron eliminar las sesiones anteriores</string>
     <string name="discovery_failed">Falló la búsqueda (%1$d)</string>
+    <string name="timer_pre">La preparación empieza en</string>
+    <string name="timer_start">El servicio empieza en</string>
+    <string name="timer_complete">Servicio finalizado</string>
+    <string name="timer_untitled">Elemento sin título</string>
 </resources>

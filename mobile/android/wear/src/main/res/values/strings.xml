@@ -18,4 +18,8 @@
     <string name="mode_automatic">Automatic schedule</string>
     <string name="mode_on_time">End item on time</string>
     <string name="mode_full">Full item length</string>
+    <string name="timer_pre">Pre-service starts in</string>
+    <string name="timer_start">Service starts in</string>
+    <string name="timer_complete">Service complete</string>
+    <string name="timer_untitled">Untitled item</string>
 </resources>

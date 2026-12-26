@@ -1,21 +1,53 @@
-part of '../main.dart';
+part 'spanish.dart';
 
-extension _Strings on BuildContext {
-  bool get korean => Localizations.localeOf(this).languageCode == 'ko';
+class ServiceTimerStrings {
+  const ServiceTimerStrings(this.language);
+  final String language;
+
+  static String preferred(Iterable<String> languages) =>
+      languages.where(const {'en', 'es', 'ko'}.contains).firstOrNull ?? 'en';
 
   // Let the kiosk's own plan titles, room names, and unrecognized API detail
   // pass through verbatim. Only UI copy and known server messages are mapped.
   String tr(String text) {
-    if (!korean) return text;
-    final translated = _korean[text];
+    final catalog = switch (language) {
+      'es' => _spanish,
+      'ko' => _korean,
+      _ => null,
+    };
+    if (catalog == null) return text;
+    final translated = catalog[text];
     if (translated != null) return translated;
     final status = RegExp(r'^Request failed \((\d{3})\)\.$').firstMatch(text);
-    if (status != null) return '요청에 실패했습니다 (${status[1]}).';
+    if (status != null) {
+      return language == 'es'
+          ? 'Falló la solicitud (${status[1]}).'
+          : '요청에 실패했습니다 (${status[1]}).';
+    }
+    if (language == 'es') {
+      if (text.startsWith('Planning Center API unreachable: ')) {
+        return 'No se pudo conectar con la API de Planning Center.';
+      }
+      final http = RegExp(r'^Planning Center API error \(HTTP (\d{3})\)$')
+          .firstMatch(text);
+      if (http != null) {
+        return 'Error de la API de Planning Center (HTTP ${http[1]})';
+      }
+    }
     return text;
   }
+
+  // Substitute once so a name containing braces is always rendered literally.
+  String phrase(String key, Map<String, Object?> values) => tr(key)
+      .replaceAllMapped(
+        RegExp(r'\{(\w+)\}'),
+        (match) => values[match[1]].toString(),
+      );
 }
 
 const _korean = <String, String>{
+  'Unlock Service Timer': '서비스 타이머 잠금 해제',
+  'Invalid or expired sign-in callback.': '로그인 응답이 잘못되었거나 만료되었습니다.',
   'The kiosk could not join this network. Check the name and password.':
       '키오스크가 이 네트워크에 연결하지 못했습니다. 이름과 비밀번호를 확인하세요.',
   'Could not verify the kiosk identity from this QR code.':
@@ -26,8 +58,7 @@ const _korean = <String, String>{
   'Choose your kiosk': '키오스크를 선택하세요',
   'Setup Wi-Fi': '설정용 Wi-Fi',
   'Bluetooth': 'Bluetooth',
-  'Without Bluetooth, join the open Wi-Fi “Service Timer” of the kiosk on this phone, then search again. Or connect the kiosk with an Ethernet cable.':
-      'Bluetooth를 쓸 수 없으면 이 휴대폰을 키오스크의 공개 Wi-Fi “Service Timer”에 연결한 다음 다시 검색하세요. 또는 키오스크를 이더넷 케이블로 연결하세요.',
+  'Without Bluetooth, join the open Wi-Fi “Service Timer” of the kiosk on this phone, then search again. Or connect the kiosk with an Ethernet cable.': 'Bluetooth를 쓸 수 없으면 이 휴대폰을 키오스크의 공개 Wi-Fi “Service Timer”에 연결한 다음 다시 검색하세요. 또는 키오스크를 이더넷 케이블로 연결하세요.',
   'Continue only if this kiosk is yours and it is next to you.':
       '이 키오스크가 본인의 것이고 바로 옆에 있을 때만 계속하세요.',
   'Continue': '계속',
@@ -58,12 +89,10 @@ const _korean = <String, String>{
       '이 휴대폰의 Wi-Fi 설정을 열고 같은 네트워크에 연결하세요.',
   'Come back here. The app finds the kiosk by itself.':
       '여기로 돌아오세요. 앱이 키오스크를 자동으로 찾습니다.',
-  'If the kiosk cannot join, its setup Wi-Fi returns after about a minute. Join that again to see why and to choose another network.':
-      '키오스크가 연결하지 못하면 약 1분 후 설정용 Wi-Fi가 다시 나타납니다. 다시 연결하면 이유를 확인하고 다른 네트워크를 선택할 수 있습니다.',
+  'If the kiosk cannot join, its setup Wi-Fi returns after about a minute. Join that again to see why and to choose another network.': '키오스크가 연결하지 못하면 약 1분 후 설정용 Wi-Fi가 다시 나타납니다. 다시 연결하면 이유를 확인하고 다른 네트워크를 선택할 수 있습니다.',
   'Looking for the kiosk…': '키오스크를 찾는 중…',
   'This kiosk does not answer': '키오스크가 응답하지 않습니다',
-  'Check that the kiosk is on and that this phone uses the same network. If the kiosk lost its Wi-Fi, choose a new one here.':
-      '키오스크가 켜져 있고 이 휴대폰이 같은 네트워크를 사용하는지 확인하세요. 키오스크의 Wi-Fi 연결이 끊어졌다면 여기에서 새 네트워크를 선택하세요.',
+  'Check that the kiosk is on and that this phone uses the same network. If the kiosk lost its Wi-Fi, choose a new one here.': '키오스크가 켜져 있고 이 휴대폰이 같은 네트워크를 사용하는지 확인하세요. 키오스크의 Wi-Fi 연결이 끊어졌다면 여기에서 새 네트워크를 선택하세요.',
   'Scan the code on its screen': '화면의 코드 스캔',
   'Without a network, the kiosk shows a code.': '네트워크가 없으면 키오스크에 코드가 표시됩니다.',
   'Find it nearby': '주변에서 찾기',
@@ -73,24 +102,18 @@ const _korean = <String, String>{
   'Offline · Tap for help': '오프라인 · 탭하여 도움말 보기',
   'Use a kiosk administrator account. Planning Center accounts do not work until the kiosk has a network.':
       '키오스크 관리자 계정을 사용하세요. 키오스크가 네트워크에 연결될 때까지 Planning Center 계정은 사용할 수 없습니다.',
-  'This code joins the setup Wi-Fi of the kiosk. Scan it with the camera app of this phone, then scan the second code here.':
-      '이 코드는 키오스크의 설정용 Wi-Fi에 연결하는 코드입니다. 휴대폰의 카메라 앱으로 스캔한 다음 두 번째 코드를 여기에서 스캔하세요.',
-  'Bluetooth is off. Turn it on and try again. You can also connect the kiosk with an Ethernet cable, or use its own setup Wi-Fi.':
-      'Bluetooth가 꺼져 있습니다. 켠 다음 다시 시도하세요. 키오스크를 이더넷 케이블로 연결하거나 키오스크의 설정용 Wi-Fi를 사용할 수도 있습니다.',
-  'Service Timer may not use Bluetooth. Allow it in the phone settings and try again. You can also connect the kiosk with an Ethernet cable, or use its own setup Wi-Fi.':
-      'Service Timer에 Bluetooth 권한이 없습니다. 휴대폰 설정에서 허용한 다음 다시 시도하세요. 키오스크를 이더넷 케이블로 연결하거나 키오스크의 설정용 Wi-Fi를 사용할 수도 있습니다.',
+  'This code joins the setup Wi-Fi of the kiosk. Scan it with the camera app of this phone, then scan the second code here.': '이 코드는 키오스크의 설정용 Wi-Fi에 연결하는 코드입니다. 휴대폰의 카메라 앱으로 스캔한 다음 두 번째 코드를 여기에서 스캔하세요.',
+  'Bluetooth is off. Turn it on and try again. You can also connect the kiosk with an Ethernet cable, or use its own setup Wi-Fi.': 'Bluetooth가 꺼져 있습니다. 켠 다음 다시 시도하세요. 키오스크를 이더넷 케이블로 연결하거나 키오스크의 설정용 Wi-Fi를 사용할 수도 있습니다.',
+  'Service Timer may not use Bluetooth. Allow it in the phone settings and try again. You can also connect the kiosk with an Ethernet cable, or use its own setup Wi-Fi.': 'Service Timer에 Bluetooth 권한이 없습니다. 휴대폰 설정에서 허용한 다음 다시 시도하세요. 키오스크를 이더넷 케이블로 연결하거나 키오스크의 설정용 Wi-Fi를 사용할 수도 있습니다.',
   'This Android version finds Bluetooth devices only while Location is on. Turn on Location and try again.':
       '이 Android 버전은 위치가 켜져 있어야 Bluetooth 기기를 찾을 수 있습니다. 위치를 켠 다음 다시 시도하세요.',
-  'This phone cannot use Bluetooth. Connect the kiosk with an Ethernet cable, or use its own setup Wi-Fi.':
-      '이 휴대폰은 Bluetooth를 사용할 수 없습니다. 키오스크를 이더넷 케이블로 연결하거나 키오스크의 설정용 Wi-Fi를 사용하세요.',
+  'This phone cannot use Bluetooth. Connect the kiosk with an Ethernet cable, or use its own setup Wi-Fi.': '이 휴대폰은 Bluetooth를 사용할 수 없습니다. 키오스크를 이더넷 케이블로 연결하거나 키오스크의 설정용 Wi-Fi를 사용하세요.',
   'The Bluetooth connection was lost. Stay next to the kiosk and try again.':
       'Bluetooth 연결이 끊겼습니다. 키오스크 옆에서 다시 시도하세요.',
   'The kiosk was not found over Bluetooth. Stand next to it, scan the newest code on its screen and try again.':
       'Bluetooth로 키오스크를 찾지 못했습니다. 키오스크 옆에 서서 화면의 최신 코드를 다시 스캔하세요.',
-  'This kiosk needs its code now. If it has a screen, scan the code on it. If not, turn the kiosk off and on, and try again within 15 minutes.':
-      '이 키오스크는 이제 코드가 필요합니다. 화면이 있으면 화면의 코드를 스캔하세요. 없으면 키오스크를 껐다가 켜고 15분 안에 다시 시도하세요.',
-  'This kiosk already has an administrator, and this phone has not used it before. Connect the kiosk with an Ethernet cable, or connect a screen and scan its code.':
-      '이 키오스크에는 이미 관리자가 있으며 이 휴대폰에서 사용한 적이 없습니다. 키오스크를 이더넷 케이블로 연결하거나 화면을 연결하고 코드를 스캔하세요.',
+  'This kiosk needs its code now. If it has a screen, scan the code on it. If not, turn the kiosk off and on, and try again within 15 minutes.': '이 키오스크는 이제 코드가 필요합니다. 화면이 있으면 화면의 코드를 스캔하세요. 없으면 키오스크를 껐다가 켜고 15분 안에 다시 시도하세요.',
+  'This kiosk already has an administrator, and this phone has not used it before. Connect the kiosk with an Ethernet cable, or connect a screen and scan its code.': '이 키오스크에는 이미 관리자가 있으며 이 휴대폰에서 사용한 적이 없습니다. 키오스크를 이더넷 케이블로 연결하거나 화면을 연결하고 코드를 스캔하세요.',
   'The kiosk has no address on its network yet. Try again in a moment.':
       '키오스크가 아직 네트워크 주소를 받지 못했습니다. 잠시 후 다시 시도하세요.',
   'No pairing is needed. If this phone asks to pair with the kiosk, tap Cancel.':
@@ -101,7 +124,8 @@ const _korean = <String, String>{
       '키오스크의 설정용 Wi-Fi가 잠시 닫혔습니다. 이 휴대폰을 다시 연결한 다음 다시 시도하세요.',
   'The time to set up this kiosk without a code is over. Turn the kiosk off and on, then start again.':
       '코드 없이 설정할 수 있는 시간이 지났습니다. 키오스크를 껐다가 켠 다음 다시 시작하세요.',
-  'Scan the QR on the kiosk screen to create the administrator.': '관리자 계정을 만들려면 키오스크 화면의 QR 코드를 스캔하세요.',
+  'Scan the QR on the kiosk screen to create the administrator.':
+      '관리자 계정을 만들려면 키오스크 화면의 QR 코드를 스캔하세요.',
   'Connect kiosk to Wi-Fi': '키오스크를 Wi-Fi에 연결',
   'Wi-Fi name': 'Wi-Fi 이름',
   'Wi-Fi password (optional)': 'Wi-Fi 비밀번호(선택 사항)',
@@ -123,8 +147,7 @@ const _korean = <String, String>{
   'You': '나',
   'New people': '새로 로그인하는 사람',
   'Planning Center people': 'Planning Center 사용자',
-  "Anyone in the kiosk's church can sign in with Planning Center. They appear here after the first time. A change applies at once.":
-      '키오스크가 속한 교회의 누구나 Planning Center로 로그인할 수 있습니다. 처음 로그인하면 여기에 표시됩니다. 변경 사항은 바로 적용됩니다.',
+  "Anyone in the kiosk's church can sign in with Planning Center. They appear here after the first time. A change applies at once.": '키오스크가 속한 교회의 누구나 Planning Center로 로그인할 수 있습니다. 처음 로그인하면 여기에 표시됩니다. 변경 사항은 바로 적용됩니다.',
   'No scheduled start available.': '예약 시작 시간이 없습니다.',
   'Loaded plan matches Planning Center.': '불러온 순서가 Planning Center와 일치합니다.',
   'Planning Center plan has changed.': 'Planning Center 순서가 변경되었습니다.',
@@ -526,4 +549,18 @@ const _korean = <String, String>{
   'Timer saved. Reconnect the TV and tap Show on TV.':
       '타이머를 저장했습니다. TV를 다시 연결하고 TV에 표시를 탭하세요.',
   'Could not load or save the timer.': '타이머를 불러오거나 저장할 수 없습니다.',
+  'Set up {name}?': '{name}을(를) 설정할까요?',
+  'Join {ssid} on this phone': '이 휴대폰을 {ssid}에 연결하세요',
+  'Forget {name}?': '{name} 연결을 삭제할까요?',
+  'Pairing symbols: {symbols}': '페어링 기호 {symbols}',
+  '{n}s left': '{n}초 남음',
+  '{n} seconds left': '{n}초 남음',
+  'Item {index} of {count}': '총 {count}개 중 {index}번째',
+  'Current item {index}': '현재 항목 {index}',
+  'Load {name}?': '{name}을(를) 불러올까요?',
+  'The countdown will follow the plan starting {time}. This replaces the current countdown.':
+      '{time}에 시작하는 일정으로 현재 카운트다운을 바꿉니다.',
+  '1 second left': '1초 남음',
+  '1 kiosk online': '온라인 키오스크 1대',
+  '{count} kiosks online': '온라인 키오스크 {count}대',
 };
