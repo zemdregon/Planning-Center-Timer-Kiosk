@@ -215,7 +215,7 @@ struct CompactTimer: View {
   var body: some View {
     Group {
       if let session = model.session, !session.reachable {
-        Label("Reconnecting to the kiosk…", systemImage: "wifi.exclamationmark")
+        Label(kioskText("Reconnecting to the kiosk…"), systemImage: "wifi.exclamationmark")
       } else if let session = model.session, let timer = session.timer, timer.loaded {
         let locked = !session.canControl || timer.held
         VStack(spacing: 12) {
@@ -224,11 +224,11 @@ struct CompactTimer: View {
             Button(kioskText("Back"), systemImage: "backward.fill") { session.step(-1) }.disabled(locked || timer.index <= 0)
             Button(timer.running ? kioskText("Pause") : kioskText("Start"), systemImage: timer.running ? "pause.fill" : "play.fill") { session.toggle() }
               .buttonStyle(.borderedProminent).disabled(locked)
-            Button("Next", systemImage: "forward.fill") { session.step(1) }.disabled(locked || timer.index >= timer.items.count - 1)
+            Button(kioskText("Next"), systemImage: "forward.fill") { session.step(1) }.disabled(locked || timer.index >= timer.items.count - 1)
             if session.canOperate, let cues = timer.automation, cues.enabled {
-              Button("Turn cues off", systemImage: "bolt.slash", role: .destructive) {
+              Button(kioskText("Turn cues off"), systemImage: "bolt.slash", role: .destructive) {
                 session.setCues(false, revision: cues.revision)
-              }.help("Turn automatic cues off")
+              }.help(kioskText("Turn automatic cues off"))
             }
           }.labelStyle(.iconOnly).controlSize(.large)
         }

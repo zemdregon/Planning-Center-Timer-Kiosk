@@ -153,7 +153,8 @@ test('malformed display fields do not prevent native clients from reading a vali
   assert.equal(screen.warning, 60);
   assert.equal(screen.view.eyebrow, 'Service Timer');
   assert.equal(screen.cue, null);
-  assert.equal(screen.remaining, undefined);
+  // Running snapshots derive a fresh numeric remainder from the surviving deadline.
+  assert.equal(screen.remaining, 10000);
   assert.equal((await kiosk.local('timer')).data.starts, undefined);
   const paused = await kiosk.local('timer', { action: 'pause', revision: 'saved' });
   assert.equal(paused.data.remaining, 10000);

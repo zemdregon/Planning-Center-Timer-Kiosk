@@ -5,11 +5,11 @@ struct PresenterCue: Codable, Identifiable, Equatable {
     case start, remaining, overtime, hold, release
     var title: String {
       switch self {
-      case .start: "Item starts"
-      case .remaining: "Time remaining"
-      case .overtime: "Overtime"
-      case .hold: "Hold starts"
-      case .release: "Hold ends"
+      case .start: kioskText("Item starts")
+      case .remaining: kioskText("Time remaining")
+      case .overtime: kioskText("Overtime")
+      case .hold: kioskText("Hold starts")
+      case .release: kioskText("Hold ends")
       }
     }
   }
@@ -18,11 +18,11 @@ struct PresenterCue: Codable, Identifiable, Equatable {
     var usesTimerID: Bool { self == .timerStart || self == .timerStop }
     var title: String {
       switch self {
-      case .macro: "Run macro"
-      case .timerStart: "Start timer"
-      case .timerStop: "Stop timer"
-      case .stage: "Show stage message"
-      case .clear: "Clear stage message"
+      case .macro: kioskText("Run macro")
+      case .timerStart: kioskText("Start timer")
+      case .timerStop: kioskText("Stop timer")
+      case .stage: kioskText("Show stage message")
+      case .clear: kioskText("Clear stage message")
       }
     }
   }
@@ -34,7 +34,7 @@ struct PresenterCue: Codable, Identifiable, Equatable {
   var value: String?
 
   var summary: String {
-    let trigger = when == .remaining ? "\(seconds ?? 0)s left" : when.title
+    let trigger = when == .remaining ? kioskText("%@s left", String(seconds ?? 0)) : when.title
     return [trigger, action.title, action == .clear ? nil : value].compactMap { $0 }.joined(separator: " · ")
   }
   var valid: Bool {
@@ -65,7 +65,13 @@ private struct CueEvent: Decodable {
   let status: String?
   var label: String {
     let time = Date(timeIntervalSince1970: at / 1000).formatted(date: .omitted, time: .standard)
-    return [status?.capitalized, time, cue.summary].compactMap { $0 }.joined(separator: " · ")
+    let result: String? = switch status {
+      case "sent": kioskText("Sent")
+      case "failed": kioskText("Failed")
+      case "missed": kioskText("Missed")
+      default: nil
+    }
+    return [result, time, cue.summary].compactMap { $0 }.joined(separator: " · ")
   }
 }
 

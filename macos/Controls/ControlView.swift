@@ -94,7 +94,7 @@ private struct ControllerBar: View {
   var body: some View {
     HStack {
       if session.isAdmin {
-        Toggle("One controller at a time", isOn: Binding(
+        Toggle(kioskText("One controller at a time"), isOn: Binding(
           get: { control.enabled },
           set: { session.changeControl($0 ? "enable" : "disable", revision: control.revision) }
         ))
@@ -102,20 +102,20 @@ private struct ControllerBar: View {
       Spacer()
       Text(control.status).lineLimit(1).foregroundStyle(.secondary)
       if let action = control.handoff(role: role) {
-        Button(action == "take" ? "Take control" : "Release control") {
+        Button(action == "take" ? kioskText("Take control") : kioskText("Release control")) {
           if action == "release" && !control.mine { releasing = control }
           else { session.changeControl(action, revision: control.revision) }
         }
       }
     }
     .padding(.horizontal).padding(.vertical, 8).background(.bar)
-    .confirmationDialog("Release another device?", isPresented: Binding(
+    .confirmationDialog(kioskText("Release another device?"), isPresented: Binding(
       get: { releasing != nil }, set: { if !$0 { releasing = nil } }
     ), presenting: releasing) { previous in
-      Button("Release control", role: .destructive) {
+      Button(kioskText("Release control"), role: .destructive) {
         session.changeControl("release", revision: previous.revision)
       }
-    } message: { previous in Text("\(previous.status). The countdown will continue.") }
+    } message: { previous in Text(kioskText("%@. The countdown will continue.", previous.status)) }
   }
 }
 
@@ -137,9 +137,9 @@ struct TimerPage: View {
       .toolbar { serviceMenu }
       .sheet(isPresented: $showingCues) { PresenterSheet(session: session) }
       .modifier(ReplaceService(session: session, service: $replacing))
-      .confirmationDialog("Release the emergency hold?", isPresented: Binding(get: { releasing != nil }, set: { if !$0 { releasing = nil } }), presenting: releasing) { held in
-        Button("Release Hold") { session.command("releaseHold", confirmed: held) }
-      } message: { _ in Text("The timer stays paused.") }
+      .confirmationDialog(kioskText("Release the emergency hold?"), isPresented: Binding(get: { releasing != nil }, set: { if !$0 { releasing = nil } }), presenting: releasing) { held in
+        Button(kioskText("Release Hold")) { session.command("releaseHold", confirmed: held) }
+      } message: { _ in Text(kioskText("The timer stays paused.")) }
     } else {
       ContentUnavailableView {
         Label(kioskText("No service loaded"), systemImage: "timer")
@@ -156,7 +156,7 @@ struct TimerPage: View {
   }
 
   private var serviceMenu: some View {
-    Menu("Service", systemImage: "calendar") {
+    Menu(kioskText("Service"), systemImage: "calendar") {
       ForEach(session.services) { service in
         Button(service.name) {
           if let timer = session.timer { replacing = ServiceSelection(service: service, revision: timer.revision) }
@@ -179,20 +179,20 @@ struct TimerPage: View {
         Button(timer.held ? kioskText("Release Hold…") : kioskText("Emergency Hold"), systemImage: "hand.raised.fill", role: .destructive) {
           if timer.held { releasing = timer } else { session.command("hold") }
         }.tint(.red).disabled(!session.canOperate || (timer.held && !session.canControl))
-        Button("Undo", systemImage: "arrow.uturn.backward") { session.command("undo") }.disabled(!timer.canUndo || !session.canControl)
+        Button(kioskText("Undo"), systemImage: "arrow.uturn.backward") { session.command("undo") }.disabled(!timer.canUndo || !session.canControl)
       }
 
       Form {
         if let cues = timer.automation {
           HStack {
-            Toggle("Automatic cues", isOn: Binding(get: { cues.enabled }, set: { session.setCues($0, revision: cues.revision) }))
+            Toggle(kioskText("Automatic cues"), isOn: Binding(get: { cues.enabled }, set: { session.setCues($0, revision: cues.revision) }))
               .disabled(!session.canOperate || (!cues.enabled && (!cues.configured || !session.canControl)))
-            Button("ProPresenter…") { showingCues = true }
+            Button(kioskText("ProPresenter…")) { showingCues = true }
           }
-          if let next = cues.next { LabeledContent("Next cue", value: next) }
+          if let next = cues.next { LabeledContent(kioskText("Next cue"), value: next) }
           if let issue = cues.issue { Label(issue, systemImage: "exclamationmark.triangle").foregroundStyle(.orange) }
         }
-        LabeledContent("Adjust this item") {
+        LabeledContent(kioskText("Adjust this item")) {
           HStack {
             Button("−1 min") { session.command("adjust", ["seconds": -60]) }
               .accessibilityLabel(kioskText("Subtract one minute"))
@@ -208,8 +208,8 @@ struct TimerPage: View {
             Button(kioskText("Clear")) { session.command("clearCue") }.disabled(timer.cue == nil)
           }
         }.disabled(!session.canControl)
-        Picker("Countdown", selection: mode(timer)) {
-          Text("Full item length").tag("full")
+        Picker(kioskText("Countdown"), selection: mode(timer)) {
+          Text(kioskText("Full item length")).tag("full")
           if timer.canSchedule {
             ForEach(timer.times) { time in
               let when = time.label()
@@ -223,7 +223,7 @@ struct TimerPage: View {
             Text(warningLabel(seconds)).tag(seconds)
           }
         }.disabled(!session.canControl)
-        Toggle("Show the next item", isOn: Binding(get: { timer.showNext }, set: { session.command("settings", ["seconds": timer.warning, "showNext": $0]) }))
+        Toggle(kioskText("Show the next item"), isOn: Binding(get: { timer.showNext }, set: { session.command("settings", ["seconds": timer.warning, "showNext": $0]) }))
           .disabled(!session.canControl)
         if let variance = timer.variance, let finish = timer.finish {
           let time = Date(timeIntervalSince1970: finish / 1000).formatted(date: .omitted, time: .shortened)
@@ -328,13 +328,13 @@ struct ServicesPage: View {
     List {
       ForEach(session.services) { service in
         LabeledContent {
-          Button("Load") {
+          Button(kioskText("Load")) {
             guard let timer = session.timer else { return }
             let selection = ServiceSelection(service: service, revision: timer.revision)
             if timer.loaded { replacing = selection } else { session.attempt { try await session.load(selection) } }
           }.disabled(!session.canControl || session.timer?.held == true)
           if session.isAdmin, let timer = session.timer {
-            Button("Remove", systemImage: "trash", role: .destructive) {
+            Button(kioskText("Remove"), systemImage: "trash", role: .destructive) {
               removing = ServiceSelection(service: service, revision: timer.revision)
             }.labelStyle(.iconOnly)
               .disabled(timer.serviceID == service.id && !session.canControl)
@@ -351,16 +351,16 @@ struct ServicesPage: View {
       }
     }
     .toolbar {
-      Button("Clear Screens", systemImage: "xmark.rectangle") {
+      Button(kioskText("Clear Screens"), systemImage: "xmark.rectangle") {
         if let revision = session.timer?.revision { session.attempt { try await session.clear(revision: revision) } }
       }
         .disabled(session.timer?.loaded != true || session.timer?.held == true || !session.canControl)
-      Button("Add from Planning Center", systemImage: "plus") { adding = true }.disabled(!session.canControl || session.planningCenter?.connected != true)
+      Button(kioskText("Add from Planning Center"), systemImage: "plus") { adding = true }.disabled(!session.canControl || session.planningCenter?.connected != true)
     }
     .sheet(isPresented: $adding) { PlanPicker(session: session).frame(width: 460, height: 480) }
     .modifier(ReplaceService(session: session, service: $replacing))
-    .confirmationDialog("Remove this service?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), presenting: removing) { service in
-      Button("Remove", role: .destructive) {
+    .confirmationDialog(kioskText("Remove this service?"), isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), presenting: removing) { service in
+      Button(kioskText("Remove"), role: .destructive) {
         session.attempt { try await session.remove(service) }
       }
     } message: { Text(kioskText("%@ stays in Planning Center.", $0.service.name)) }
@@ -404,14 +404,14 @@ struct PlanPicker: View {
       HStack {
         Text(message).foregroundStyle(.red)
         Spacer()
-        Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction).disabled(busy)
+        Button(kioskText("Cancel"), role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction).disabled(busy)
       }.padding(16)
     }
     .interactiveDismissDisabled(busy)
     .onDisappear { loading?.cancel() }
-    .confirmationDialog("Replace the current timer?", isPresented: Binding(get: { replacing != nil }, set: { if !$0 { replacing = nil } }), presenting: replacing) { choice in
-      Button("Load \(choice.plan.type) · \(choice.plan.date)") { choose(choice) }
-    } message: { _ in Text("The service loads fresh from Planning Center.") }
+    .confirmationDialog(kioskText("Replace the current timer?"), isPresented: Binding(get: { replacing != nil }, set: { if !$0 { replacing = nil } }), presenting: replacing) { choice in
+      Button(kioskText("Load %@", choice.plan.type + " · " + choice.plan.date)) { choose(choice) }
+    } message: { _ in Text(kioskText("The service loads fresh from Planning Center.")) }
     .task {
       do { plans = try await session.plans() } catch { message = error.localizedDescription }
     }
