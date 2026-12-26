@@ -35,7 +35,10 @@ A Linux kiosk without a network adds [two more](NETWORK-SETUP.md#the-code-on-the
   administrator. The kiosk's own window needs no token. Nor does a phone right
   beside [a new kiosk without a screen](NETWORK-SETUP.md#a-kiosk-without-a-screen).
 - **Every other phone.** The phone and the kiosk each work out five symbols from the
-  certificate and a random number. The person compares them. They stay for 30
+  certificate and one random number from each. The phone sends a hash of its number
+  first and the number only after it has the kiosk's, so a device between them
+  cannot choose the symbols. An app from before this cannot pair with a newer
+  kiosk. The person compares the symbols. They stay for 30
   seconds, for one phone at a time, and at most five times in two minutes.
 - Pairing only identifies the kiosk. The phone must still sign in.
 - A kiosk with a new certificate must be paired again. Two kiosks must never share

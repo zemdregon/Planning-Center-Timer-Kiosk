@@ -99,7 +99,7 @@ final class NetworkConnection: KioskConnection {
     request.httpMethod = method
     // The kiosk may be waiting for Planning Center.
     request.timeoutInterval = method == "POST" || path.hasPrefix("pco/") ? 35 : 6
-    if let cookie, !path.hasPrefix("pairing/start"), !path.hasPrefix("pairing/finish") { request.setValue(cookie, forHTTPHeaderField: "Cookie") }
+    if let cookie, !path.hasPrefix("pairing/") { request.setValue(cookie, forHTTPHeaderField: "Cookie") }
     if let body {
       request.setValue("application/json", forHTTPHeaderField: "Content-Type")
       request.httpBody = try JSONSerialization.data(withJSONObject: body)

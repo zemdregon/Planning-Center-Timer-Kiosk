@@ -85,7 +85,7 @@ signing in, pairing and connecting a TV.
 | Method | Path | Purpose |
 | --- | --- | --- |
 | `GET`, `POST` | `/api/auth/*` | Status, setup, login, logout. See [ACCOUNTS.md](docs/ACCOUNTS.md) |
-| `POST` | `/api/pairing/start`, `/finish`, `/showqr` | Symbols for pairing a phone. `showqr` shows the code again and needs a login |
+| `POST` | `/api/pairing/start`, `/reveal`, `/finish`, `/showqr` | Symbols for pairing a phone. `showqr` shows the code again and needs a login |
 | `GET`, `POST` | `/api/timer` | Current timer, and commands with a revision |
 | `GET` | `/api/timer/events`, `/history`, `/history/summary` | Who did what, and planned against actual times |
 | `GET`, `POST` | `/api/timer/plan`, `/plan/check` | Preview a plan and look for changes |

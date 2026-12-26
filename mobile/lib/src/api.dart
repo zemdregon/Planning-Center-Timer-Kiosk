@@ -92,7 +92,7 @@ class HttpsKioskApi implements KioskApi {
     String? networkToken,
   }) async {
     if (!_routes.hasMatch(path)) throw ArgumentError.value(path);
-    final pairing = path == 'pairing/start' || path == 'pairing/finish';
+    final pairing = path.startsWith('pairing/');
     final client = HttpClient(
       context: SecurityContext(withTrustedRoots: false),
     );

@@ -170,6 +170,8 @@ class ScanApi implements KioskApi {
       case 'auth/logout':
         signedIn = false;
         return const ApiResult({'ok': true}, null);
+      case 'pairing/reveal':
+        return const ApiResult({'ok': true}, null);
       case 'pairing/start':
         return ApiResult({
           'id': 'pair',

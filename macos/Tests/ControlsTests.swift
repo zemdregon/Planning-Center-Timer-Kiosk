@@ -7,6 +7,11 @@ final class ControlsTests: XCTestCase {
     XCTAssertEqual(pairingSymbols(certificate: Data("certificate".utf8), nonce: Data(repeating: 7, count: 32)), "🦊 🎩 🍇 🍉 🍩")
   }
 
+  func testPairingSeedMatchesTheKioskServer() {
+    // sha256("kiosk.phone"), as server/pairing-session.js derives it.
+    XCTAssertEqual(pairingSeed(kiosk: "kiosk", phone: "phone").base64EncodedString(), "BKutokGAi4PQZr4vIpQVLQSKSIIMgtkhxltBuBqORsc=")
+  }
+
   func testPairingLinksAreStrict() {
     let id = Data(repeating: 1, count: 32).base64EncodedString().addingPercentEncoding(withAllowedCharacters: .alphanumerics)!
     let token = String(repeating: "a", count: 43)

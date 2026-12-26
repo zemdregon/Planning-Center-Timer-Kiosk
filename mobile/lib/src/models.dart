@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
@@ -6,6 +7,20 @@ import 'package:crypto/crypto.dart';
 typedef Json = Map<String, dynamic>;
 
 String certificateId(List<int> der) => base64Encode(sha256.convert(der).bytes);
+
+/// The phone's half of a pairing: a random number and the hash sent first.
+({String nonce, String commit}) pairingCommitment([Random? random]) {
+  final source = random ?? Random.secure();
+  final nonce = base64Encode(List.generate(32, (_) => source.nextInt(256)));
+  final commit = base64Url
+      .encode(sha256.convert(utf8.encode(nonce)).bytes)
+      .replaceAll('=', '');
+  return (nonce: nonce, commit: commit);
+}
+
+/// Joins the kiosk's number and the phone's into the seed of the symbols.
+String pairingSeed(String kioskNonce, String phoneNonce) =>
+    base64Encode(sha256.convert(utf8.encode('$kioskNonce.$phoneNonce')).bytes);
 
 String pairingSymbols(List<int> der, String nonce) {
   const alphabet =

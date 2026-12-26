@@ -89,6 +89,13 @@ public class TimerTests
     }
 
     [Fact]
+    public void Pairing_seed_matches_the_kiosk_server()
+    {
+        // sha256("kiosk.phone"), as server/pairing-session.js derives it.
+        Assert.Equal("BKutokGAi4PQZr4vIpQVLQSKSIIMgtkhxltBuBqORsc=", PairingSymbols.Seed("kiosk", "phone"));
+    }
+
+    [Fact]
     public void Qr_codes_have_no_border()
     {
         var code = new QrModules("servicetimer://pair");

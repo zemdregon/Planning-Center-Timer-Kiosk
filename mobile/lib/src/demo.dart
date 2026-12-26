@@ -355,7 +355,7 @@ class _DemoApi implements KioskApi {
           'nonce': 'c2VydmljZS10aW1lci1kZW1v',
           'ttl': 30000,
         }, null);
-      case 'pairing/finish':
+      case 'pairing/reveal' || 'pairing/finish':
         return const ApiResult({}, null);
     }
     if (!_authenticated) {

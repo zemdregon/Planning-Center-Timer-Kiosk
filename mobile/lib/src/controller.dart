@@ -739,13 +739,28 @@ class TimerController extends ChangeNotifier {
     message = null;
     notifyListeners();
     try {
-      final result = await api.request(kiosk, 'pairing/start', body: {});
+      final own = pairingCommitment();
+      final result = await api.request(
+        kiosk,
+        'pairing/start',
+        body: {'commit': own.commit},
+      );
       if (stamp != _generation || _disposed) return null;
       final data = result.json;
+      // Sent only now that the kiosk has committed to its own number.
+      await api.request(
+        kiosk,
+        'pairing/reveal',
+        body: {'id': data['id'], 'nonce': own.nonce},
+      );
+      if (stamp != _generation || _disposed) return null;
       return PairPrompt(
         kiosk,
         data['id'] as String,
-        pairingSymbols(kiosk.der, data['nonce'] as String),
+        pairingSymbols(
+          kiosk.der,
+          pairingSeed(data['nonce'] as String, own.nonce),
+        ),
         ((data['ttl'] as int) - elapsed.elapsedMilliseconds).clamp(0, 30000),
       );
     } catch (e) {
