@@ -179,6 +179,29 @@ public class TimerSessionTests
         Assert.Equal("running", session.Timer.Revision);
     }
 
+    [Theory]
+    [InlineData("load")]
+    [InlineData("releaseHold")]
+    public async Task A_poll_during_confirmation_cannot_change_which_timer_the_operator_approved(string action)
+    {
+        var kiosk = new Kiosk { NextPoll = Snapshot("shown", 1) };
+        var session = new TimerSession(kiosk);
+        await session.RefreshAsync();
+        var confirmed = session.Timer;
+        kiosk.NextPoll = Snapshot("newer", 2);
+        await session.RefreshAsync();
+
+        kiosk.Reply.SetException(new KioskException(409, "Timer changed."));
+        var args = action == "load" ? new JsonObject { ["id"] = "sunday" } : null;
+        var error = await Assert.ThrowsAsync<KioskException>(() => session.SendAsync(action, args, confirmed));
+        Assert.Equal(409, error.Status);
+        var sent = Assert.Single(kiosk.Commands);
+        Assert.Equal("shown", sent.Text("revision"));
+        Assert.Equal(1, sent.Number("indexAtClick"));
+        Assert.Equal("newer", session.Timer!.Revision);
+        Assert.Equal(2, session.Timer.Index);
+    }
+
     [Fact]
     public async Task A_delayed_poll_cannot_undo_a_successful_command()
     {

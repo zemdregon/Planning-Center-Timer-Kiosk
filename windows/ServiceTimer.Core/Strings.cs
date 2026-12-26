@@ -46,6 +46,7 @@ public static class Strings
     public static string ErrorDetails => Localize("That did not work. Details are in the log of this app.");
 
     // Kiosk
+    public static string LocalUpdateDelayed(long seconds) => string.Format(Localize("Local update delayed · {0}s ago"), seconds);
     public static string KioskMenu => Localize("Kiosk menu");
     public static string KioskSettings => Localize("Service Timer Settings");
     public static string Starting => Localize("Starting…");

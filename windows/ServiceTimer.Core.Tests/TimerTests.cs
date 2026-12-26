@@ -169,6 +169,7 @@ public class TimerTests
     [Fact]
     public void The_screen_counts_between_snapshots()
     {
+        using var locale = new TestLanguage("en-US");
         var display = DisplaySnapshot.Parse(
             """{"now":1000,"active":true,"title":"Welcome","deadline":62000,"warning":30,"symbols":"🍎 🍌","symbolsTtl":5000,"view":{"screen":"timer","message":"Full item length","overtime":"Overtime"}}""");
         Assert.Equal(new DisplayFrame("01:01", Tone.Normal, "Full item length", "🍎 🍌", ""), display.Frame(0));
@@ -181,6 +182,7 @@ public class TimerTests
     [Fact]
     public void A_delayed_screen_keeps_its_hold_and_recovers_the_network_detail()
     {
+        using var locale = new TestLanguage("en-US");
         var held = new DisplaySnapshot
         {
             Hold = true, Remaining = 16500, Symbols = "🍎 🍌", SymbolsTtl = 5000,
@@ -190,6 +192,11 @@ public class TimerTests
         Assert.Equal(new DisplayFrame("00:17", Tone.Danger, "Emergency hold", null, "Local update delayed · 3600s ago"),
             held.Frame(3600000));
         Assert.Equal("No network", held.Frame(0).Detail);
+        using (new TestLanguage("es-ES"))
+        {
+            Assert.Equal("Actualización local retrasada · hace 3 s", held.Frame(3999).Detail);
+            Assert.Equal("No network", held.Frame(2500).Detail);
+        }
     }
 
     [Fact]

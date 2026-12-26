@@ -19,6 +19,7 @@
   "KioskProblem": "El quiosco informó de un problema",
   "ErrorHeading": "Se produjo un error",
   "ErrorDetails": "La operación falló. Consulta los detalles en el registro de esta aplicación.",
+  "LocalUpdateDelayed": "Actualización local retrasada · hace {0} s",
   "KioskMenu": "Menú del quiosco",
   "KioskSettings": "Configuración de Service Timer",
   "Starting": "Iniciando…",

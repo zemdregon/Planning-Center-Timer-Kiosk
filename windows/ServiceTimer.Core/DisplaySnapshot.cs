@@ -64,7 +64,7 @@ public sealed record DisplaySnapshot
             Hold || over ? Tone.Danger : timing && left <= Warning * 1000 ? Tone.Warning : Tone.Normal,
             over && View.Overtime != "" ? View.Overtime : View.Message,
             Symbols is { Length: > 0 } && SymbolsTtl > age ? Symbols : null,
-            age > 2500 ? $"Local update delayed · {(long)(age / 1000)}s ago" : View.Detail);
+            age > 2500 ? Strings.LocalUpdateDelayed((long)(age / 1000)) : View.Detail);
     }
 
     /// <summary>Compares only what an operator changes, not the passing of time.</summary>
