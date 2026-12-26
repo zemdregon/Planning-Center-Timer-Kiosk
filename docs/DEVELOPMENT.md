@@ -35,6 +35,12 @@ that file inside a native app:
 `node tv-host/build.js <file>` builds the bundle. Add `linux` for the Linux one.
 Every app's build does this by itself.
 
+When several operators open the plan picker or import at once, the kiosk shares
+the current Planning Center catalog request. It reads up to four service types
+at once and discards the result after answering. Catalog and plan reads each
+have a 20-second budget across pages. A native request can still finish after
+that deadline, but the kiosk ignores its result.
+
 Both Mac apps run in the App Sandbox, which TestFlight requires. `macos/Mac.entitlements`
 lets them use the network and nothing else. Debug builds can also use `/private/tmp`,
 for test data.
