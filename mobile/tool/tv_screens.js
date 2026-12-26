@@ -77,7 +77,17 @@ function client(port) {
 }
 
 async function ownKiosk() {
-  adb('install', '-r', apk);
+  // The emulator can briefly drop its adb connection just after boot.
+  // Only retry that transport error, leaving APK failures visible.
+  await until(() => {
+    try {
+      adb('install', '-r', apk);
+      return true;
+    } catch (error) {
+      if (error.stderr?.includes('adb: device offline')) return false;
+      throw error;
+    }
+  }, 'the TV emulator to come online for installation', 15);
   adb('logcat', '-c');
   adb('shell', 'am', 'start', '-W', '-n', `${TV}/.MainActivity`, '--ez', 'qaSyntheticPco', 'true');
   const first = await until(async () => scan(await capture('01-setup')), 'the first-run code');
