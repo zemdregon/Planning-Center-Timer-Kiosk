@@ -213,7 +213,7 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
     next.revision = randomUUID();
     const batch = cues?.reserve(next, action, now);
     persist(next);
-    cues?.committed(batch, now);
+    cues?.committed(batch, now, action);
   }
   function close(actor, reason = 'deselect') {
     if (!state.items) return true;

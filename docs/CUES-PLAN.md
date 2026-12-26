@@ -1,8 +1,8 @@
 # ProPresenter cues and MIDI plans
 
 Linux, Windows, Mac and Apple TV kiosks can run a ProPresenter macro
-or show or clear a stage message
-when the timer reaches a chosen point. This is separate from **Stage cue**,
+or show or clear a stage message when the timer reaches a chosen point.
+This is separate from **Stage cue**,
 which puts text on Service Timer's own screens. The kiosk sends the commands
 even with no remote connected. On Apple TV keep the hosting app open.
 A TV following another kiosk only displays its timer. Android TV does not
@@ -38,7 +38,7 @@ service deletes its cues. A new load starts a fresh run.
 | Overtime | Reach zero. In automatic playback only the final timed item goes into overtime. |
 | Hold starts or ends | The active item's hold or release cue. Hold suppresses normal cues and test sends. Release leaves playback paused. |
 
-A saved cue runs at most once per run, including after undo, reset, going back
+A saved cue runs at most once per item per run, including after undo, reset, going back
 or restarting the kiosk. A backward jump or undo never triggers the destination's
 start cue. Joining a schedule considers only the current timed item. Automatic
 playback skips excluded and untimed items. Pausing stops clock triggers.
@@ -46,7 +46,8 @@ playback skips excluded and untimed items. Pausing stops clock triggers.
 The timer reports the next predictable cue and the ten most recent results,
 newest first. A paused timer has no predicted time. **Sent** means the HTTP
 request succeeded. **Missed** means more than two seconds late, for instance
-after sleep. **Failed** includes interrupted requests with no confirmed reply.
+after sleep, or canceled before sending by a hold, a stop or a settings
+change. **Failed** includes interrupted requests with no confirmed reply.
 Check ProPresenter before sending again. There are no automatic retries.
 
 ## ProPresenter
@@ -66,7 +67,9 @@ ID uses 1–80 ASCII letters, digits, hyphens or underscores. See the
 Check for `capabilities.cues === 1` on the timer. Its `automation` contains
 `revision`, `configured`, `enabled`, `next` (null or `{cue, at}`) and `recent`
 (entries with `cue`, `at` in epoch milliseconds and `status`). The cue revision
-is separate from the playback revision. It changes on a new run and edits.
+is separate from the playback revision. It changes on a new run, on edits and
+when switching cues off. This prevents a delayed request from turning them
+back on.
 
 | Route | Body |
 | --- | --- |
@@ -86,9 +89,9 @@ remaining, overtime, hold or release), `seconds` for remaining, `action`
 `server/cue-controller.js` checks timer commits and the native host clock
 (four times per second) with `due()` in `server/cues.js`. It reserves each cue
 in the timer file before starting any output. Undo does not restore that
-ledger. If writing fails, nothing is sent. The kiosk allows up to eight
-requests in flight. It drops excess sends as failed instead of delaying
-playback. Timing, restart and access tests use a fake clock and output.
+ledger. If writing fails, nothing is sent. Automatic sends run in order, with
+up to eight outstanding. The kiosk drops excess sends as failed instead of
+delaying playback. Timing, restart and access tests use a fake clock and output.
 The Linux transport tests use a local HTTP server.
 
 ## Future work

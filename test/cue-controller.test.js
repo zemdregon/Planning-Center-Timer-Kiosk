@@ -128,7 +128,8 @@ test('a slow or failed output never holds up playback and cannot update a replac
   await f.command('start');
   f.tick(5000);
   await flush();
-  assert.equal((await f.get()).recent[0].status, 'failed');
+  assert.deepEqual((await f.get()).recent, []);
+  assert.equal(f.calls.length, 1);
   const testSend = await f.local('cues/test', { ...f.saved, id: f.saved.cues[1].id });
   assert.equal(testSend.status, 502);
   assert.doesNotMatch(JSON.stringify(testSend), /private upstream/);
@@ -138,6 +139,19 @@ test('a slow or failed output never holds up playback and cannot update a replac
   await flush();
   assert.deepEqual((await f.get()).recent, []);
   assert.equal((await f.get()).enabled, false);
+});
+
+test('failed automatic sends are final, with no retry or leaked error after restart', async t => {
+  const f = await setup(t, async () => { throw new Error('private network response'); });
+  await f.command('start');
+  await flush();
+  f.restart();
+  await f.command('reset');
+  await f.command('start');
+  const status = await f.get();
+  assert.equal(f.calls.length, 1);
+  assert.equal(status.recent[0].status, 'failed');
+  assert.doesNotMatch(JSON.stringify(status), /private network response/);
 });
 
 test('stale edits, unmatched items, disabled intervals and explicit test sends', async t => {
@@ -154,7 +168,7 @@ test('stale edits, unmatched items, disabled intervals and explicit test sends',
   await f.enable();
   f.tick();
   assert.equal(f.calls.length, 0);
-  const current = await f.post('cues', change);
+  const current = await f.post('cues', { ...change, revision: (await f.get()).revision });
   assert.equal(current.enabled, false);
   assert.equal((await f.local('cues', change)).status, 409);
   assert.equal((await f.local('cues/enabled', { enabled: true, revision: change.revision })).status, 409);
@@ -197,6 +211,72 @@ test('viewers can inspect, operators can disarm and admins alone configure or te
     assert.equal((await client('cues/enabled', { enabled: false })).status, role === 'viewer' ? 403 : 200);
   }
   assert.equal(f.calls.length, 1);
+});
+
+test('a stop wins against stale enable requests and cancels queued output across rearming', async t => {
+  let finish;
+  const f = await setup(t, () => new Promise(resolve => { finish = resolve; }),
+    [intro, { ...over, when: 'start' }]);
+  const running = await f.command('start');
+  assert.equal(f.calls.length, 1);
+  const off = await f.post('cues/enabled', { enabled: false, revision: 'old' });
+  assert.notEqual(off.revision, running.automation.revision);
+  assert.equal((await f.local('cues/enabled', { enabled: true, revision: running.automation.revision })).status, 409);
+  await f.enable();
+  finish();
+  await flush();
+  assert.equal(f.calls.length, 1);
+  assert.deepEqual((await f.get()).recent.map(row => row.status), ['missed', 'sent']);
+  f.restart();
+  f.tick();
+  assert.equal((await f.get()).enabled, true);
+  assert.equal(f.calls.length, 1);
+});
+
+test('automatic sends preserve order and check lateness again when a slow output finishes', async t => {
+  for (const elapsed of [2000, 2001]) {
+    let finish;
+    const f = await setup(t, (address, port, method) => {
+      if (method === 'PUT') return new Promise(resolve => { finish = resolve; });
+    }, [{ ...warning, when: 'start' }, { ...over, when: 'start' }]);
+    await f.command('start');
+    await f.command('pause');
+    assert.deepEqual(f.calls.map(call => call[2]), ['PUT']);
+    f.advance(elapsed);
+    finish();
+    await flush();
+    assert.deepEqual(f.calls.map(call => call[2]), elapsed === 2000 ? ['PUT', 'DELETE'] : ['PUT']);
+    f.restart();
+    assert.equal((await f.get()).recent[0].status, elapsed === 2000 ? 'sent' : 'missed');
+  }
+});
+
+test('emergency hold cancels queued playback cues and preserves the hold action', async t => {
+  let finish;
+  const f = await setup(t, (address, port, method) => {
+    if (method === 'GET') return new Promise(resolve => { finish = resolve; });
+  }, [intro, { ...warning, when: 'start' }, { ...over, when: 'hold' }]);
+  await f.command('start');
+  await f.command('hold');
+  finish();
+  await flush();
+  assert.deepEqual(f.calls.map(call => call[2]), ['GET', 'DELETE']);
+  assert.deepEqual((await f.get()).recent.map(row => row.status), ['sent', 'missed', 'sent']);
+});
+
+test('moving a cue to a second item and back keeps both deliveries reserved', async t => {
+  const f = await setup(t, null, [intro]);
+  await f.command('start');
+  for (const itemId of ['2', '1']) {
+    const state = await f.get();
+    await f.post('cues', { ...state, cues: [{ ...state.cues[0], itemId }] });
+    await f.enable();
+    await f.command('jump', { index: Number(itemId) - 1 });
+    await f.command('reset');
+    await f.command('start');
+  }
+  assert.equal(f.calls.length, 2);
+  assert.deepEqual((await f.get()).recent.map(entry => entry.cue.itemId), ['2', '1']);
 });
 
 test('a failed atomic write cannot trigger output or advance the reservation', async t => {
