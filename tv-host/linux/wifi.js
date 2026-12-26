@@ -25,6 +25,7 @@ function sanitizeError(message, secret) {
 
 function createWifi({ run, enabled }) {
   let device = null; // Only a Wi-Fi that NetworkManager runs.
+  let missed = false;
   const unsupported = { ok: false, error: 'Wi-Fi settings are not available on this computer.' };
   async function profiles() {
     const { ok, out } = await run('wifi-saved');
@@ -68,7 +69,16 @@ function createWifi({ run, enabled }) {
     // Finds the Wi-Fi, and says whether Wi-Fi or Ethernet is connected.
     async look() {
       if (!enabled) return false;
-      const list = rows((await run('wifi-devices')).out);
+      const result = await run('wifi-devices');
+      // A single timeout must not take the setup hotspot away from a phone.
+      // A successful empty list still means the adapter is gone.
+      if (!result.ok) {
+        if (missed) device = null;
+        missed = true;
+        return false;
+      }
+      missed = false;
+      const list = rows(result.out);
       device = list.find(([type, state]) => type === 'wifi' && !['unmanaged', 'unavailable'].includes(state))?.[3] ?? null;
       return list.some(([type, state, name]) => ['wifi', 'ethernet'].includes(type) && /^connected/.test(state) && name !== PROFILE);
     },

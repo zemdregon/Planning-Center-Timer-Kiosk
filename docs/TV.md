@@ -51,6 +51,9 @@ history and accounts work as on every other kiosk.
 - If an Android TV loses power during a save, reopen the app. It also checks
   for the backup Android 8–10 leave during a write, so Android can restore the
   previous settings, sign-in or timer.
+- If Android TV cannot announce itself on the network, the local timer keeps
+  running and the TV retries every three minutes. On the same network you can
+  still connect by scanning the TV's code.
 
 ## Follow another kiosk
 

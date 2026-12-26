@@ -144,6 +144,83 @@ final class ControlsTests: XCTestCase {
   }
 }
 
+final class ServiceActionTests: XCTestCase {
+  private final class ChangingKiosk: KioskConnection {
+    var revision = "first"
+    var cancelImport = false
+    var commands: [JSON] = []
+    func send(_ method: String, _ path: String, _ body: JSON?) async throws -> JSON {
+      switch path {
+      case "state": return ["services": revision == "first" ? [] : [["id": "saved", "serviceId": "12"]]]
+      case "pco/import":
+        revision = "second"
+        if cancelImport { withUnsafeCurrentTask { $0?.cancel() } }
+      case "timer" where method == "GET": return ["revision": revision, "index": 3, "hold": ["at": 10]]
+      case "timer", "services/remove", "deselect":
+        commands.append(body ?? [:])
+        if body?["revision"] as? String != revision { throw KioskError(status: 409, message: "Timer changed") }
+      default: break
+      }
+      return [:]
+    }
+  }
+
+  @MainActor func testImportDoesNotAdoptAnotherOperatorsRevision() async throws {
+    let kiosk = ChangingKiosk()
+    let session = KioskSession(connection: kiosk, isLocal: true)
+    await session.refresh()
+    let before = try XCTUnwrap(session.timer)
+    let plan = Plan(id: "12", title: "Sunday", type: "Morning", date: "May 10", saved: false)
+    do {
+      try await session.use(plan, revision: before.revision)
+      XCTFail("Replaced another operator's timer")
+    } catch let error as KioskError { XCTAssertEqual(error.status, 409) }
+    XCTAssertEqual(kiosk.commands.first?["revision"] as? String, "first")
+    XCTAssertEqual(kiosk.commands.first?["id"] as? String, "saved")
+    XCTAssertEqual(session.timer?.revision, "second")
+  }
+
+  @MainActor func testClosingSetupDuringImportDoesNotLoadThePlan() async {
+    let kiosk = ChangingKiosk()
+    kiosk.cancelImport = true
+    let session = KioskSession(connection: kiosk, isLocal: true)
+    let task = Task {
+      try await session.use(Plan(id: "12", title: "Sunday", type: "Morning", date: "May 10", saved: false), revision: "first")
+    }
+    do { try await task.value; XCTFail("The picker closed") }
+    catch { XCTAssertTrue(error is CancellationError) }
+    XCTAssertTrue(kiosk.commands.isEmpty)
+  }
+
+  @MainActor func testRemoveAndClearUseTheConfirmedRevision() async throws {
+    let kiosk = ChangingKiosk()
+    let session = KioskSession(connection: kiosk, isLocal: true)
+    let service = try XCTUnwrap(Service(["id": "saved"]))
+    let selection = ServiceSelection(service: service, revision: kiosk.revision)
+    kiosk.revision = "second"
+    await session.refresh()
+    do { try await session.remove(selection); XCTFail("Removed a changed service") }
+    catch let error as KioskError { XCTAssertEqual(error.status, 409) }
+    try await session.clear(revision: "second")
+    XCTAssertEqual(kiosk.commands.compactMap { $0["revision"] as? String }, ["first", "second"])
+  }
+
+  @MainActor func testReleaseConfirmationPreservesTheOriginalHeldTimer() async throws {
+    let kiosk = ChangingKiosk()
+    let session = KioskSession(connection: kiosk, isLocal: true)
+    await session.refresh()
+    let held = try XCTUnwrap(session.timer)
+    kiosk.revision = "second"
+    await session.refresh()
+    session.command("releaseHold", confirmed: held)
+    for _ in 0..<100 where session.errorMessage == nil { try await Task.sleep(for: .milliseconds(5)) }
+    XCTAssertEqual(session.errorMessage, "Timer changed")
+    XCTAssertEqual(kiosk.commands.count, 1)
+    XCTAssertEqual(kiosk.commands.first?["revision"] as? String, "first")
+    XCTAssertEqual(session.timer?.revision, "second")
+  }
+}
+
 private final class FakeKiosk: KioskConnection {
   let id: String
   var finished: JSON?

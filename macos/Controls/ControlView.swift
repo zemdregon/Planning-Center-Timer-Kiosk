@@ -124,8 +124,8 @@ private struct ControllerBar: View {
 struct TimerPage: View {
   let session: KioskSession
   @State private var cue = ""
-  @State private var replacing: Service?
-  @State private var releasing = false
+  @State private var replacing: ServiceSelection?
+  @State private var releasing: TimerState?
   @State private var showingCues = false
 
   var body: some View {
@@ -137,18 +137,18 @@ struct TimerPage: View {
       .toolbar { serviceMenu }
       .sheet(isPresented: $showingCues) { PresenterSheet(session: session) }
       .modifier(ReplaceService(session: session, service: $replacing))
-      .confirmationDialog(kioskText("Release the emergency hold?"), isPresented: $releasing) {
-        Button(kioskText("Release Hold")) { session.command("releaseHold") }
-      } message: { Text(kioskText("The timer stays paused.")) }
+      .confirmationDialog("Release the emergency hold?", isPresented: Binding(get: { releasing != nil }, set: { if !$0 { releasing = nil } }), presenting: releasing) { held in
+        Button("Release Hold") { session.command("releaseHold", confirmed: held) }
+      } message: { _ in Text("The timer stays paused.") }
     } else {
       ContentUnavailableView {
         Label(kioskText("No service loaded"), systemImage: "timer")
       } description: {
         Text(session.services.isEmpty ? kioskText("Add a service from Planning Center first.") : kioskText("Choose a saved service to show it on every screen."))
       } actions: {
-        if session.canControl {
+        if session.canControl, let revision = session.timer?.revision {
           ForEach(session.services.suffix(5)) { service in
-            Button(service.name) { session.attempt { try await session.load(service) } }
+            Button(service.name) { session.attempt { try await session.load(ServiceSelection(service: service, revision: revision)) } }
           }
         }
       }
@@ -156,8 +156,12 @@ struct TimerPage: View {
   }
 
   private var serviceMenu: some View {
-    Menu(kioskText("Service"), systemImage: "calendar") {
-      ForEach(session.services) { service in Button(service.name) { replacing = service } }
+    Menu("Service", systemImage: "calendar") {
+      ForEach(session.services) { service in
+        Button(service.name) {
+          if let timer = session.timer { replacing = ServiceSelection(service: service, revision: timer.revision) }
+        }
+      }
     }.disabled(!session.canControl || session.timer?.held == true)
   }
 
@@ -173,7 +177,7 @@ struct TimerPage: View {
       }.controlSize(.extraLarge).lineLimit(1).minimumScaleFactor(0.8)
       HStack {
         Button(timer.held ? kioskText("Release Hold…") : kioskText("Emergency Hold"), systemImage: "hand.raised.fill", role: .destructive) {
-          if timer.held { releasing = true } else { session.command("hold") }
+          if timer.held { releasing = timer } else { session.command("hold") }
         }.tint(.red).disabled(!session.canOperate || (timer.held && !session.canControl))
         Button("Undo", systemImage: "arrow.uturn.backward") { session.command("undo") }.disabled(!timer.canUndo || !session.canControl)
       }
@@ -240,7 +244,10 @@ struct TimerPage: View {
     }
   }
 
-  private func sendCue() { session.command("cue", ["text": cue]); cue = "" }
+  private func sendCue() {
+    let sent = cue
+    session.command("cue", ["text": sent]) { if cue == sent { cue = "" } }
+  }
 
   private func mode(_ timer: TimerState) -> Binding<String> {
     Binding {
@@ -301,10 +308,10 @@ struct TimerFace: View {
 
 private struct ReplaceService: ViewModifier {
   let session: KioskSession
-  @Binding var service: Service?
+  @Binding var service: ServiceSelection?
   func body(content: Content) -> some View {
     content.confirmationDialog(kioskText("Replace the current timer?"), isPresented: Binding(get: { service != nil }, set: { if !$0 { service = nil } }), presenting: service) { service in
-      Button(kioskText("Load %@", service.name)) { session.attempt { try await session.load(service) } }
+      Button(kioskText("Load %@", service.service.name)) { session.attempt { try await session.load(service) } }
     } message: { _ in Text(kioskText("The service loads fresh from Planning Center.")) }
   }
 }
@@ -314,18 +321,24 @@ private struct ReplaceService: ViewModifier {
 struct ServicesPage: View {
   let session: KioskSession
   @State private var adding = false
-  @State private var removing: Service?
-  @State private var replacing: Service?
+  @State private var removing: ServiceSelection?
+  @State private var replacing: ServiceSelection?
 
   var body: some View {
     List {
       ForEach(session.services) { service in
         LabeledContent {
-          Button(kioskText("Load")) {
-            if session.timer?.loaded == true { replacing = service } else { session.attempt { try await session.load(service) } }
+          Button("Load") {
+            guard let timer = session.timer else { return }
+            let selection = ServiceSelection(service: service, revision: timer.revision)
+            if timer.loaded { replacing = selection } else { session.attempt { try await session.load(selection) } }
           }.disabled(!session.canControl || session.timer?.held == true)
-          if session.isAdmin { Button("Remove", systemImage: "trash", role: .destructive) { removing = service }.labelStyle(.iconOnly)
-            .disabled(session.timer?.serviceID == service.id && !session.canControl) }
+          if session.isAdmin, let timer = session.timer {
+            Button("Remove", systemImage: "trash", role: .destructive) {
+              removing = ServiceSelection(service: service, revision: timer.revision)
+            }.labelStyle(.iconOnly)
+              .disabled(timer.serviceID == service.id && !session.canControl)
+          }
         } label: {
           Text(service.name)
           if session.timer?.serviceID == service.id && session.timer?.loaded == true { Text(kioskText("On the screens now")) }
@@ -338,25 +351,33 @@ struct ServicesPage: View {
       }
     }
     .toolbar {
-      Button("Clear Screens", systemImage: "xmark.rectangle") { session.attempt { try await session.clear() } }
+      Button("Clear Screens", systemImage: "xmark.rectangle") {
+        if let revision = session.timer?.revision { session.attempt { try await session.clear(revision: revision) } }
+      }
         .disabled(session.timer?.loaded != true || session.timer?.held == true || !session.canControl)
       Button("Add from Planning Center", systemImage: "plus") { adding = true }.disabled(!session.canControl || session.planningCenter?.connected != true)
     }
     .sheet(isPresented: $adding) { PlanPicker(session: session).frame(width: 460, height: 480) }
     .modifier(ReplaceService(session: session, service: $replacing))
-    .confirmationDialog(kioskText("Remove this service?"), isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), presenting: removing) { service in
-      Button(kioskText("Remove"), role: .destructive) {
-        session.attempt { try await session.connection.post("services/remove", ["id": service.id]); await session.refresh() }
+    .confirmationDialog("Remove this service?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), presenting: removing) { service in
+      Button("Remove", role: .destructive) {
+        session.attempt { try await session.remove(service) }
       }
-    } message: { Text(kioskText("%@ stays in Planning Center.", $0.name)) }
+    } message: { Text(kioskText("%@ stays in Planning Center.", $0.service.name)) }
   }
 }
 
 /// Choosing a plan saves it and puts it on every screen.
 struct PlanPicker: View {
+  private struct Choice {
+    let plan: Plan
+    let revision: String
+  }
   let session: KioskSession
   @Environment(\.dismiss) private var dismiss
   @State private var plans: [Plan]?
+  @State private var replacing: Choice?
+  @State private var loading: Task<Void, Never>?
   @State private var busy = false
   @State private var message = ""
 
@@ -364,14 +385,18 @@ struct PlanPicker: View {
     VStack(alignment: .leading, spacing: 0) {
       Text(kioskText("Choose a service")).font(.title2.bold()).padding([.horizontal, .top], 20).padding(.bottom, 8)
       List(plans ?? []) { plan in
-        Button { choose(plan) } label: {
+        Button {
+          guard let timer = session.timer else { return }
+          let choice = Choice(plan: plan, revision: timer.revision)
+          if timer.loaded { replacing = choice } else { choose(choice) }
+        } label: {
           LabeledContent {
             Text(plan.date)
           } label: {
             Text(plan.type)
             Text([plan.title, plan.saved ? kioskText("Saved") : ""].filter { !$0.isEmpty }.joined(separator: " · "))
           }.padding(.vertical, 4).contentShape(Rectangle())
-        }.buttonStyle(.plain).disabled(busy || !session.canControl)
+        }.buttonStyle(.plain).disabled(busy || !session.canControl || session.timer?.held == true)
       }
       .overlay {
         if let plans { if plans.isEmpty { ContentUnavailableView(kioskText("No upcoming plans"), systemImage: "calendar") } } else if message.isEmpty { ProgressView() }
@@ -379,18 +404,28 @@ struct PlanPicker: View {
       HStack {
         Text(message).foregroundStyle(.red)
         Spacer()
-        Button(kioskText("Cancel"), role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+        Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction).disabled(busy)
       }.padding(16)
     }
+    .interactiveDismissDisabled(busy)
+    .onDisappear { loading?.cancel() }
+    .confirmationDialog("Replace the current timer?", isPresented: Binding(get: { replacing != nil }, set: { if !$0 { replacing = nil } }), presenting: replacing) { choice in
+      Button("Load \(choice.plan.type) · \(choice.plan.date)") { choose(choice) }
+    } message: { _ in Text("The service loads fresh from Planning Center.") }
     .task {
       do { plans = try await session.plans() } catch { message = error.localizedDescription }
     }
   }
-  private func choose(_ plan: Plan) {
+  private func choose(_ choice: Choice) {
+    guard !busy else { return }
     busy = true
-    Task {
-      defer { busy = false }
-      do { try await session.use(plan); dismiss() } catch { message = error.localizedDescription }
+    loading = Task {
+      defer { busy = false; loading = nil }
+      do {
+        try await session.use(choice.plan, revision: choice.revision)
+        if !Task.isCancelled { dismiss() }
+      } catch is CancellationError {
+      } catch { message = error.localizedDescription }
     }
   }
 }

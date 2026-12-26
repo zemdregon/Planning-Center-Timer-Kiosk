@@ -20,7 +20,7 @@ object HostRuntime {
     private val worker = Executors.newSingleThreadExecutor()
     private var js: QuickJs? = null
     private var server: NanoHTTPD? = null
-    private var registration: NsdManager.RegistrationListener? = null
+    private val advertisement = HostAdvertisement<NsdManager.RegistrationListener>()
     @Volatile private var ready = false
     @Volatile private var port = 0
 
@@ -101,22 +101,35 @@ object HostRuntime {
                 port = http.listeningPort
                 ready = true
                 android.util.Log.i("ServiceTimerHost", "Local TLS listener ready on port $port")
-                val nsd = app.getSystemService(Context.NSD_SERVICE) as NsdManager
-                val listener = object : NsdManager.RegistrationListener {
-                    override fun onServiceRegistered(info: NsdServiceInfo) {}
-                    override fun onRegistrationFailed(info: NsdServiceInfo, error: Int) {}
-                    override fun onServiceUnregistered(info: NsdServiceInfo) {}
-                    override fun onUnregistrationFailed(info: NsdServiceInfo, error: Int) {}
-                }
-                registration = listener
-                val info = NsdServiceInfo().apply { serviceName = "Service Timer TV"; serviceType = "_servicetimer._tcp."; port = this@HostRuntime.port }
-                nsd.registerService(info, NsdManager.PROTOCOL_DNS_SD, listener)
+                advertise(app)
             } catch (error: Exception) {
                 android.util.Log.e("ServiceTimerHost", "Host initialization failed: ${error.javaClass.simpleName}")
                 ready = false
                 server?.stop(); server = null
                 js?.close(); js = null
             }
+        }
+    }
+    private fun advertise(app: Context) {
+        advertisement.ensure {
+            val nsd = app.getSystemService(NsdManager::class.java) ?: return@ensure null
+            val listener = object : NsdManager.RegistrationListener {
+                override fun onServiceRegistered(info: NsdServiceInfo) {}
+                override fun onRegistrationFailed(info: NsdServiceInfo, error: Int) {
+                    worker.execute { advertisement.ended(this) }
+                }
+                override fun onServiceUnregistered(info: NsdServiceInfo) {
+                    worker.execute { advertisement.ended(this) }
+                }
+                override fun onUnregistrationFailed(info: NsdServiceInfo, error: Int) {}
+            }
+            val info = NsdServiceInfo().apply {
+                serviceName = "Service Timer TV"
+                serviceType = "_servicetimer._tcp."
+                port = this@HostRuntime.port
+            }
+            nsd.registerService(info, NsdManager.PROTOCOL_DNS_SD, listener)
+            listener
         }
     }
     private fun evaluate(function: String, raw: String): JSONObject {
@@ -131,9 +144,12 @@ object HostRuntime {
         val addresses = JSONArray(HostAddresses.current(port))
         return evaluate("serviceTimerDisplay", addresses.toString())
     }
-    @JvmStatic fun refresh() {
+    @JvmStatic fun refresh(context: Context) {
         if (!ready) return
+        val app = context.applicationContext
         worker.execute {
+            if (!ready) return@execute
+            advertise(app)
             try { runBlocking { js?.evaluate<Any?>("serviceTimerRefresh()") } } catch (_: Exception) { }
         }
     }
@@ -141,9 +157,7 @@ object HostRuntime {
         val app = context.applicationContext
         worker.execute {
             ready = false
-            val nsd = app.getSystemService(Context.NSD_SERVICE) as NsdManager
-            registration?.let { try { nsd.unregisterService(it) } catch (_: Exception) {} }
-            registration = null
+            advertisement.stop { app.getSystemService(NsdManager::class.java)?.unregisterService(it) }
             server?.stop(); server = null
             js?.close(); js = null
         }

@@ -27,13 +27,13 @@ fn view(content: &impl IsA<gtk::Widget>, actions: &[&gtk::Button]) -> adw::Toolb
     view
 }
 
-async fn load(session: Rc<Session>, parent: gtk::Widget, id: String, name: String) -> Outcome {
-    if session.timer().is_some_and(|timer| timer.loaded())
+async fn load(session: Rc<Session>, timer: Rc<Timer>, parent: gtk::Widget, id: String, name: String) -> Outcome {
+    if timer.loaded()
         && !confirm(&parent, tr("Replace the current timer?"), tr("The service loads fresh from Planning Center."), &i18n::load(name), false).await
     {
         return Ok(());
     }
-    session.load(&id).await
+    session.load(&id, &timer).await
 }
 
 /// A choice that also changes by itself when the kiosk does.
@@ -169,8 +169,8 @@ pub fn timer(session: &Rc<Session>) -> gtk::Widget {
             let choose = button(name, "pill");
             let id = id.clone();
             choose.connect_clicked(clone!(#[strong] session, move |button| {
-                let (own, id) = (session.clone(), id.clone());
-                session.attempt(button, async move { own.load(&id).await });
+                let id = id.clone();
+                session.with_timer(button, |own, timer| async move { own.load(&id, &timer).await });
             }));
             choices.append(&choose);
         }
@@ -254,14 +254,12 @@ fn controls(session: &Rc<Session>) -> gtk::Widget {
     safety.append(&hold);
     safety.append(&undo);
     hold.connect_clicked(clone!(#[strong] session, move |button| {
-        if !session.timer().is_some_and(|timer| timer.held()) {
-            return session.command(button, "hold", json!({}));
-        }
-        let (session, button) = (session.clone(), button.clone());
-        spawn(async move {
-            if confirm(&button, tr("Release the emergency hold?"), tr("The timer stays paused."), tr("Release Hold"), false).await {
-                session.command(&button, "releaseHold", json!({}));
+        let parent = button.clone();
+        session.with_timer(button, |own, timer| async move {
+            if timer.held() && !confirm(&parent, tr("Release the emergency hold?"), tr("The timer stays paused."), tr("Release Hold"), false).await {
+                return Ok(());
             }
+            own.send_command(&timer, if timer.held() { "releaseHold" } else { "hold" }, json!({})).await
         });
     }));
     undo.connect_clicked(clone!(#[strong] session, move |button| session.command(button, "undo", json!({}))));
@@ -289,8 +287,14 @@ fn controls(session: &Rc<Session>) -> gtk::Widget {
     message.connect_changed(clone!(#[weak] send, move |message| send.set_sensitive(!message.text().trim().is_empty())));
     message.connect_entry_activated(clone!(#[weak] send, move |_| send.emit_clicked()));
     send.connect_clicked(clone!(#[strong] session, #[weak] message, move |button| {
-        session.command(button, "cue", json!({ "text": message.text().as_str() }));
-        message.set_text("");
+        let text = message.text();
+        session.with_timer(button, |own, timer| async move {
+            own.send_command(&timer, "cue", json!({ "text": text.as_str() })).await?;
+            if message.text() == text {
+                message.set_text("");
+            }
+            Ok(())
+        });
     }));
     settings.add(&message);
 
@@ -434,8 +438,9 @@ pub fn services(session: &Rc<Session>) -> gtk::Widget {
     add.connect_clicked(clone!(#[strong] session, move |button| plan_dialog(&session, button)));
     let clear = button(tr("Clear Screens"), "");
     clear.connect_clicked(clone!(#[strong] session, move |button| {
-        let own = session.clone();
-        session.attempt(button, async move { own.change("deselect", json!({})).await.map(drop) });
+        session.with_timer(button, |own, timer| async move {
+            own.change("deselect", json!({ "revision": timer.text("revision") })).await.map(drop)
+        });
     }));
 
     let rows = Rows::new(&list);
@@ -456,13 +461,13 @@ pub fn services(session: &Rc<Session>) -> gtk::Widget {
             remove.set_sensitive(allowed || active.as_deref() != Some(&service.id));
             let own = service.clone();
             open.connect_clicked(clone!(#[strong] session, #[strong] own, move |button| {
-                session.attempt(button, load(session.clone(), button.clone().upcast(), own.id.clone(), own.name.clone()));
+                session.with_timer(button, |session, timer| load(session, timer, button.clone().upcast(), own.id.clone(), own.name.clone()));
             }));
             remove.connect_clicked(clone!(#[strong] session, move |button| {
-                let (own, id, body, parent) = (session.clone(), own.id.clone(), i18n::remove_service(&own.name), button.clone());
-                session.attempt(button, async move {
+                let (id, body, parent) = (own.id.clone(), i18n::remove_service(&own.name), button.clone());
+                session.with_timer(button, |own, timer| async move {
                     if confirm(&parent, tr("Remove this service?"), &body, tr("Remove"), true).await {
-                        own.change("services/remove", json!({ "id": id })).await?;
+                        own.change("services/remove", json!({ "id": id, "revision": timer.text("revision") })).await?;
                     }
                     Ok(())
                 });

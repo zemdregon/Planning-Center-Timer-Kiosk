@@ -95,6 +95,10 @@ any leftover setup hotspot, retrying if NetworkManager is busy. Only an
 outside connection counts as online, even if it has the same address as the
 hotspot.
 
+If NetworkManager times out while reporting the Wi-Fi adapter, the kiosk
+keeps the hotspot through one missed check. A second failure in a row or
+confirmation that the adapter is gone ends setup on that adapter.
+
 ## Requests
 
 Allowed with an administrator session, with a valid `X-Network-Token` header, or

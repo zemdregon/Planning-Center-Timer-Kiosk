@@ -179,6 +179,11 @@ On the phone, [review the plan and load it](OPERATIONS.md#before-people-arrive).
 Only a loaded service can run without internet. Leave the local network up
 for controllers and TVs.
 
+The kiosk asks before replacing a loaded service. If another operator changes
+the timer during confirmation or import, review the timer and try again.
+The same check applies when you clear the screens, remove a service or
+release a hold. If a stage cue fails to send, the text stays in the box.
+
 ### Turn the TV on before a service
 
 With HDMI-CEC, open **Settings › This computer › TV over HDMI** and turn on
