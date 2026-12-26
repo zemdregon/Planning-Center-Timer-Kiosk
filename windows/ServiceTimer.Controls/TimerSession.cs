@@ -6,7 +6,7 @@ namespace ServiceTimer.Controls;
 public sealed class TimerSession(IKioskConnection kiosk)
 {
     private bool busy;
-    private int generation;
+    private long requested, applied;
 
     public TimerState? Timer { get; private set; }
     public event Action? Changed;
@@ -14,10 +14,13 @@ public sealed class TimerSession(IKioskConnection kiosk)
     public async Task RefreshAsync()
     {
         if (busy) return;
-        var asked = generation;
+        var asked = ++requested;
         var answer = new TimerState(await kiosk.GetAsync("timer"));
-        // A command that finished meanwhile already brought a newer state.
-        if (asked == generation && !busy) Apply(answer);
+        // A slow poll can still update the clock while a newer one is pending,
+        // but must never replace a later answer or a command.
+        if (asked <= applied) return;
+        applied = asked;
+        Apply(answer);
     }
 
     /// <summary>
@@ -28,12 +31,12 @@ public sealed class TimerSession(IKioskConnection kiosk)
     {
         if (busy || Timer is not { } timer) return;
         busy = true;
+        applied = ++requested;
         try { Apply(new TimerState(await kiosk.PostAsync("timer", timer.Command(action, arguments)))); }
         catch (KioskException error) when (error.Status == 409)
         {
-            // Show what changed before the person tries again.
-            busy = false;
-            await RefreshAsync();
+            // Keep commands blocked until the operator can see what changed.
+            Apply(new TimerState(await kiosk.GetAsync("timer")));
             throw;
         }
         finally { busy = false; }
@@ -53,7 +56,6 @@ public sealed class TimerSession(IKioskConnection kiosk)
 
     private void Apply(TimerState timer)
     {
-        generation++;
         Timer = timer;
         Changed?.Invoke();
     }
