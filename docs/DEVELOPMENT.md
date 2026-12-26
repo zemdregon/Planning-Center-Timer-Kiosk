@@ -33,9 +33,11 @@ that file inside a native app:
 | Android TV | Encrypted with a key in Android Keystore |
 
 `node tv-host/build.js <file>` builds the bundle. Add `linux` for the Linux one.
-The Linux and Windows release builds append `--release` to leave out the
-synthetic Planning Center and TV demo responses. The installers' build scripts
-check for test data before packaging. Debug and QA builds use separate bundles.
+Linux, Windows and Android TV release builds append `--release` to omit the
+synthetic Planning Center and TV demo responses. The Linux and Windows installers
+check for test data before packaging. Android TV generates separate assets for
+each build variant, so building debug and release together keeps the test data
+in the debug app only.
 
 ## Linux
 
