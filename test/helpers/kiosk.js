@@ -82,7 +82,7 @@ function nativeCalls({ storage, identity, other }) {
 //               addresses  [{ device, address, prefix }], up now
 //               bluetooth  whether the adapter works; `running` and `phone` follow
 //               uptime     milliseconds; a kiosk that sleeps moves it on
-function createKiosk({ config, device, commands = {}, pcoBase, releases, people, refreshReply, accessToken = 'synthetic-access', now = Date.now, radio } = {}) {
+function createKiosk({ config, cueHttp, device, commands = {}, pcoBase, releases, people, refreshReply, accessToken = 'synthetic-access', now = Date.now, radio } = {}) {
   const storage = new Map(config ? [['host.config', config]] : []);
   const identity = certificate();
   const ran = [], tokenRequests = [];
@@ -138,7 +138,7 @@ function createKiosk({ config, device, commands = {}, pcoBase, releases, people,
 
   function boot() {
     const context = vm.createContext({ setTimeout, clearTimeout, TVNativeDemo: false, TVNativeDesktop: true,
-      TVNative: { run, call: nativeCalls({ storage, identity, other: method => {
+      TVNative: { run, cueHttp, call: nativeCalls({ storage, identity, other: method => {
         if (method === 'device') return info;
         if (method === 'uptime') return cards.uptime;
         if (method === 'addresses') return addresses();
@@ -154,6 +154,7 @@ function createKiosk({ config, device, commands = {}, pcoBase, releases, people,
     const dispatch = async message => JSON.parse(await context.serviceTimerDispatch(JSON.stringify(message)));
     return {
       dispatch,
+      cueTick: () => context.serviceTimerCueTick(),
       tick: () => context.serviceTimerTick(),
       refresh: () => context.serviceTimerRefresh(),
       watch: () => context.serviceTimerNetwork(),

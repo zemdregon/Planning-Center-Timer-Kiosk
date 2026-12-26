@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const { randomUUID } = require('node:crypto');
 const pco = require('./pco');
+const { mountCues } = require('./cue-controller');
 const journal = require('./timer-history');
 
 // The published start anchors the first in-service item.
@@ -180,7 +181,7 @@ function variance(state, now) {
 }
 
 function timerFields(state) {
-  const { events, history, run, undo, revision, ...fields } = state;
+  const { events, history, run, undo, revision, automation, ...fields } = state;
   return fields;
 }
 
@@ -189,7 +190,7 @@ class PlanError extends Error {
 }
 
 // `connected` reports whether any screen is currently showing this timer.
-module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, connected, activate }) {
+module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, connected, activate, output }) {
   const file = configPath && configPath + '.timer.json';
   let state = { revision: randomUUID(), events: [], history: [] };
   if (file && fs.existsSync(file)) {
@@ -211,11 +212,13 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
     }
   }
 
+  const cues = output && mountCues(app, { ...output, read: () => state, persist, scheduled });
   function persist(next) {
     if (file) {
       fs.writeFileSync(file + '.tmp', JSON.stringify(next), { mode: 0o600 });
       fs.renameSync(file + '.tmp', file);
     }
+    state = next;
   }
   function save(next, now) {
     // A manual takeover may follow a scheduled checkpoint still in the
@@ -223,7 +226,6 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
     if (!next.schedule && next.run?.checkpointAt > now) next.run = { ...next.run, checkpointAt: now };
     next.revision = randomUUID();
     persist(next);
-    state = next;
   }
   function checkpoint(now) {
     return journal.accrue(state.run, state, now, scheduled);
@@ -235,7 +237,9 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
   function commit(next, action, actor, now, detail = {}) {
     // Automatic playback advances between commands without rewriting state.index.
     next.events = journal.appendEvent(state.events, action, actor, now, scheduled(next, now), detail);
+    const batch = cues?.reserve(next, action, now);
     save(next, now);
+    cues?.committed(batch, now);
   }
   function close(actor, reason = 'deselect') {
     if (!state.items) {
@@ -258,7 +262,8 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
     const lastAction = state.events?.at(-1) || null;
     res.set('Cache-Control', 'no-store').json({ ...visible, timingMode: view.timingMode || 'duration', revision: state.revision, canSchedule: !!order,
       now, connected: connected(), account: actor ? { username: actor.username, role: actor.role } : undefined,
-      canUndo: !!state.undo && !state.hold, lastAction, variance: variance(state, now), capabilities: { productionSuite: 1, timingModes: 1 } });
+      canUndo: !!state.undo && !state.hold, lastAction, variance: variance(state, now), capabilities: { productionSuite: 1, timingModes: 1, ...(cues && { cues: 1 }) },
+      ...(cues && { automation: cues.status({ ...view, now }) }) });
   }
   async function readPlan(id) {
     const service = findService(id);
@@ -385,7 +390,7 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
       remaining: view.remaining, warning: view.warning ?? 60, hold: !!view.hold, cue: view.cue?.text || null,
       mode: view.schedule ? 'Automatic schedule' : view.timingMode === 'schedule' ? 'End item on time' : 'Full item length' };
   }
-  return { displaySnapshot, revision: () => state.revision, active: () => !!state.items, activeId: () => state.items ? state.id : null, holding: () => !!state.hold, close };
+  return { displaySnapshot, cueTick: cues?.tick, revision: () => state.revision, active: () => !!state.items, activeId: () => state.items ? state.id : null, holding: () => !!state.hold, close };
 };
 module.exports.transition = transition;
 module.exports.scheduled = scheduled;

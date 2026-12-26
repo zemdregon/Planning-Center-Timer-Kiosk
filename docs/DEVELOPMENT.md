@@ -49,10 +49,15 @@ kiosk needs no Node.js.
 | `tv-host/linux/` | TV power, restart schedule, network setup and updates, only in the Linux bundle |
 | `linux/data/` | Desktop entry, systemd units, session script and polkit rules |
 
-- The bridge has one more call than on other platforms: `TVNative.run(name, json)`
-  starts a program and returns a promise. `linux/src/host/commands.rs` has the
+- `TVNative.run(name, json)` runs slow work on a separate thread and returns
+  a promise. `linux/src/host/commands.rs` has the
   complete list of programs with their arguments. There is no shell, and a value
   from a request is only ever one checked argument.
+- The host checks `serviceTimerCueTick` every 250 ms, even without a screen.
+  `TVNative.cueHttp(address, port, method, path, body)` uses a separate HTTP
+  client on a worker thread. `linux/src/host/cues.rs` checks the private IPv4
+  address and the [ProPresenter action](CUES-PLAN.md#propresenter). It sends no
+  credentials, skips proxies, refuses redirects and gives up after two seconds.
 - The listener has the same limits as `apple/Host/HostRuntime.swift`, and passes on
   only `/api/` requests.
 - `tv-host/linux/network.js` decides when a phone may choose the network. The

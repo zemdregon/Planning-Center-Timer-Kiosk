@@ -1,6 +1,7 @@
 'use strict';
 
 const { randomUUID } = require('node:crypto');
+const { connection, rules } = require('../../server/propresenter');
 const { cronFromTime } = require('./cron');
 
 const text = value => typeof value === 'string' && value ? value : null;
@@ -52,7 +53,10 @@ function normalize(data) {
         name: (typeof service.name === 'string' && service.name.trim()) || service.serviceId.trim(),
         serviceId: service.serviceId.trim(),
         serviceTypeId: text(service.serviceTypeId),
+        ...(service.cues && { cues: rules(service.cues) || [] }),
       })),
+    ...(connection(from.proPresenter) && { proPresenter: connection(from.proPresenter) }),
+    ...(text(from.cuesRevision) && { cuesRevision: from.cuesRevision }),
     nativeDisplays: (Array.isArray(from.nativeDisplays) ? from.nativeDisplays : [])
       .filter(d => typeof d?.id === 'string' && typeof d.name === 'string' && typeof d.tokenHash === 'string' && /^[a-f0-9]{64}$/.test(d.tokenHash))
       .slice(0, 20).map(({ id, name, tokenHash }) => ({ id, name, tokenHash })),

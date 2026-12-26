@@ -2,6 +2,7 @@
 //! Bluetooth.
 mod bluetooth;
 mod commands;
+mod cues;
 mod http;
 mod identity;
 mod js;
@@ -286,6 +287,8 @@ pub mod tests {
         let made = post(&host, "pco/import", json!({ "planIds": [plan] })).unwrap();
         let revision = get(&host, "timer")["revision"].clone();
         let loaded = post(&host, "timer", json!({ "action": "load", "id": made["created"][0]["id"], "revision": revision })).unwrap();
+        assert_eq!(loaded["capabilities"]["cues"], 1);
+        assert_eq!(get(&host, "cues")["enabled"], false);
         post(&host, "timer", json!({ "action": "start", "revision": loaded["revision"], "indexAtClick": loaded["index"] })).unwrap();
         let picture = screen(&host);
         assert_eq!(picture["view"]["screen"], "timer");
