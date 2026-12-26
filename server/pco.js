@@ -24,6 +24,21 @@ class PcoError extends Error {
   }
 }
 
+// The embedded kiosk runtimes have neither Buffer nor btoa. Basic auth
+// uses standard padded base64 of the UTF-8 bytes of the saved key.
+function basicKey(key) {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  const bytes = encodeURIComponent(key).replace(/%([0-9A-F]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+  let encoded = '';
+  for (let i = 0; i < bytes.length; i += 3) {
+    const block = (bytes.charCodeAt(i) << 16) | (bytes.charCodeAt(i + 1) << 8) | bytes.charCodeAt(i + 2);
+    encoded += alphabet[block >> 18] + alphabet[(block >> 12) & 63];
+    encoded += i + 1 < bytes.length ? alphabet[(block >> 6) & 63] : '=';
+    encoded += i + 2 < bytes.length ? alphabet[block & 63] : '=';
+  }
+  return encoded;
+}
+
 function authHeaders(apiKey) {
   const headers = {
     Accept: 'application/vnd.api+json',
@@ -31,7 +46,7 @@ function authHeaders(apiKey) {
   };
   if (!apiKey) return headers;
   if (apiKey.includes(':')) {
-    headers.Authorization = `Basic ${Buffer.from(apiKey).toString('base64')}`;
+    headers.Authorization = `Basic ${basicKey(apiKey)}`;
   } else {
     headers.Authorization = `Bearer ${apiKey}`;
   }
