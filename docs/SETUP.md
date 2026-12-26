@@ -192,6 +192,11 @@ nothing: set up the Wi-Fi there, or use a cable. To choose Bluetooth or the
 hotspot only, or neither, change `SERVICE_TIMER_SETUP` in
 `/etc/default/service-timer` to `bluetooth`, `hotspot` or `off`.
 
+On a kiosk without its own screen, the timer and TV status show a connected
+screen only while at least one [following TV](TV.md#follow-another-kiosk) has
+checked in within the last ten seconds. The countdown keeps running while
+the TVs sleep. HDMI power status is separate.
+
 ## Prepare a disk image
 
 On a fresh system, run the installer with `KIOSK_STAGE_IMAGE=1`. It installs

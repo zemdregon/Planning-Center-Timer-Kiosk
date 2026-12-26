@@ -21,7 +21,7 @@ function createLinux({ call, run, now = Date.now }) {
     return result.ok ? result : { ok: false, error: result.error || 'The TV did not answer.' };
   }
 
-  function mount(api, { config, save, credential, claimed }) {
+  function mount(api, { config, save, credential, connected, claimed }) {
     const network = createNetwork({ call, run, wifi, setup: info.setup, headless: info.headless, claimed });
     network.mount(api);
     const scheduler = createScheduler({ config, saveServices: services => save({ services }), pco, credential, now,
@@ -56,7 +56,7 @@ function createLinux({ call, run, now = Date.now }) {
 
     api.get('/api/tv/status', async (req, res) => {
       const result = info.cec ? await power('status') : null;
-      res.json({ supported: info.cec, available: info.cec, connected: true,
+      res.json({ supported: info.cec, available: info.cec, connected: connected(),
         power: /power status:\s*(on|standby)/i.exec(result?.out || '')?.[1].toLowerCase() || null, error: result?.error || null });
     });
     for (const command of ['on', 'off']) api.post('/api/tv/' + command, async (req, res) => {
