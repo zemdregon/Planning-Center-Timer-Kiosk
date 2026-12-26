@@ -113,8 +113,10 @@ function createKiosk({ config, cueHttp, device, commands = {}, pcoBase, releases
       const result = { access_token: accessToken, refresh_token: 'synthetic-refresh-' + tokenRequests.length, expires_in: 3600 };
       if (form.grant_type === 'refresh_token') return reply(...(refreshReply?.() ?? [200, result]));
       const claims = people ? people[form.code] : { organization_name: 'Example Church' };
-      return claims ? reply(200, { ...result, id_token: idToken(form.code_verifier, text => sha256(text).digest('base64url'), claims) })
-        : reply(400, { error: 'invalid_grant' });
+      if (!claims) return reply(400, { error: 'invalid_grant' });
+      // Time travel in a rehearsal also advances the mock issuer's clock.
+      const timedClaims = { exp: Math.floor(now() / 1000) + result.expires_in, ...claims };
+      return reply(200, { ...result, id_token: idToken(form.code_verifier, text => sha256(text).digest('base64url'), timedClaims) });
     }
     if (releases && url.startsWith('https://api.github.com/')) return reply(...releases(url));
     if (!pcoBase || !url.startsWith(PCO + '/services/v2')) throw new Error('Unexpected request to ' + url);
