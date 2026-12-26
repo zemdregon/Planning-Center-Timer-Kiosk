@@ -198,7 +198,18 @@ function createHost({ store, credentials, tokens, randomToken, challenge, equal,
     }
     return invoke('POST', body);
   }
-  return { dispatch, dispatchLocal, display, demoAction, refresh: async () => { if (!demo) await setup.credential(); await pcoStatus(); }, tick: async () => { await device?.tick(); },
+  // A headless kiosk can lose every screen. Keep its saved deadline current
+  // even when there are no snapshot requests before the next restart.
+  async function tick() {
+    timer.syncClock();
+    await device?.tick();
+  }
+  async function refresh() {
+    timer.syncClock();
+    if (!demo) await setup.credential();
+    await pcoStatus();
+  }
+  return { dispatch, dispatchLocal, display, demoAction, refresh, tick,
     watch: async () => { await device?.network.watch(); }, pcoStatus };
 }
 

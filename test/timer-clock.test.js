@@ -8,9 +8,9 @@ const start = Date.parse('2030-03-10T09:59:30Z');
 const items = [{ title: 'Welcome', seconds: 60 }, { title: 'Talk', seconds: 120 }];
 const remaining = view => view.deadline == null ? view.remaining : view.deadline - view.now;
 
-function rehearsal() {
+function rehearsal(headless = false) {
   let wall = start, ticks = 40000;
-  const fixture = createKiosk({ now: () => wall, elapsedMs: () => ticks });
+  const fixture = createKiosk({ device: { headless }, now: () => wall, elapsedMs: () => ticks });
   fixture.storage.set('host.timer.json', JSON.stringify({
     id: 'morning', name: 'Morning', revision: 'loaded', index: 0,
     items, order: items, itemSlots: [0, 1], remaining: 60000, deadline: null,
@@ -21,7 +21,7 @@ function rehearsal() {
   const read = async (path = 'timer') => (await host.local(path)).data;
   let revision = 'loaded';
   return {
-    fixture, read, display: () => host.display([]),
+    fixture, read, tick: () => host.tick(), display: () => host.display([]),
     advance(ms, correction = 0) { ticks += ms; wall += ms + correction; },
     reboot() { ticks = 0; host = fixture.boot(); },
     async command(action, options = {}) {
@@ -119,6 +119,8 @@ test('a restart with a clock earlier than the last command cannot add hours to a
   r.reboot();
   assert.equal(remaining(r.display()), 49000);
   r.advance(1000);
+  r.reboot();
+  assert.equal(remaining(r.display()), 48000);
   assert.equal((await r.command('pause')).itemElapsedMs, 12000);
   assert.equal((await r.read('timer/history')).active.actualMs, 12000);
 });
@@ -144,4 +146,29 @@ test('a missed correction save retries without interrupting the screen or floodi
   assert.equal(attempts, 2);
   r.reboot();
   assert.equal(remaining(r.display()), 51000);
+});
+
+test('a headless kiosk saves a correction before any screen reconnects', async () => {
+  const r = rehearsal(true);
+  const started = await r.command('start');
+  assert.equal(started.connected, false);
+  r.advance(5000, 7200000);
+  await r.tick();
+  r.advance(20000);
+  r.reboot();
+  const current = await r.read();
+  assert.equal(remaining(current), 35000);
+  assert.equal(current.revision, started.revision);
+  assert.equal((await r.read('timer/history')).active.actualMs, 25000);
+});
+
+test('a backward correction to a paused timer applies to undo only once', async () => {
+  const r = rehearsal();
+  await r.command('start');
+  r.advance(2000);
+  await r.command('pause');
+  r.advance(0, -3600000);
+  r.display();
+  r.reboot();
+  assert.equal(remaining(await r.command('undo')), 58000);
 });

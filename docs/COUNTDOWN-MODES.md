@@ -18,7 +18,8 @@ automatic playback still follow the published times. An automatic service can
 therefore move to an earlier or later item. Pauses and emergency holds stay frozen.
 
 The kiosk saves a corrected deadline without logging an operator action or
-changing the revision. If storage is unavailable it keeps counting in memory
+changing the revision. A headless Linux kiosk also checks its clock on each
+scheduler tick while all screens are offline. If storage is unavailable it keeps counting in memory
 and retries on the next timer update after five seconds. After a restart only
 the saved clock times are available. The kiosk counts time away using the wall
 clock, treating a restart before the last saved command as zero time away.
