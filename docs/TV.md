@@ -10,6 +10,9 @@ can work in two ways:
 Press OK or Select once to show **Settings**, and again to open it. To build the
 apps, see [DEVELOPMENT.md](DEVELOPMENT.md).
 
+On Apple TV, VoiceOver reads the timer in hours, minutes and seconds and
+distinguishes a countdown from overtime.
+
 ## Use the TV as a kiosk
 
 1. Connect the TV and the phone to the same network. The TV uses its own network
@@ -47,7 +50,11 @@ history and accounts work as on every other kiosk.
 
 The TV shows the current item and countdown, the next item, holds, overtime and
 stage cues. If it hears nothing from the kiosk for about ten seconds, it hides the
-countdown and says that the connection is lost.
+countdown and says that the connection is lost. Apple TV also shows this message
+if the kiosk never answers after the app starts. It keeps trying to reconnect
+and hides the pairing code when it expires.
+If the kiosk rejects a saved pairing, Apple TV returns to **Connect your TV**.
+Use a new setup code or choose **Use TV as kiosk**.
 
 A TV that follows a kiosk can only show the timer. It cannot control it, and it
 cannot read accounts, history or the Planning Center sign-in. The kiosk stores
