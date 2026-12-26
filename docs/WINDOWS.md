@@ -31,6 +31,10 @@ On the first start, choose **Sign in on this computer**, or scan the code with t
 Service Timer phone app. Both create the kiosk's administrator and then sign in to
 Planning Center in a browser.
 
+If another operator changes the timer while you import a plan during setup,
+the plan stays saved and their timer keeps running. Select the plan again
+when you are ready to load it.
+
 Move the mouse or press **Esc** to show the menu: start, pause, next item, hold,
 choose a service, show the phone code, **All settings** and **Close kiosk screen**.
 Closing the screen keeps the kiosk running for other devices. Its icon in the

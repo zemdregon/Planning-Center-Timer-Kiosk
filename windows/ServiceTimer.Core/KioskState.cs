@@ -59,13 +59,15 @@ public static class Plans
     public static async Task LoadAsync(IKioskConnection kiosk, UpcomingPlan plan)
     {
         SavedService? Find(KioskState state) => state.Services.FirstOrDefault(service => service.PlanId == plan.Id);
+        // Keep the revision from the selection, even if importing takes long
+        // enough for another operator to start or change the service.
+        var timer = new TimerState(await kiosk.GetAsync("timer"));
         var service = Find(await KioskState.LoadAsync(kiosk));
         if (service == null)
         {
             await ImportAsync(kiosk, [plan.Id]);
             service = Find(await KioskState.LoadAsync(kiosk)) ?? throw new KioskException(404, "This plan is no longer available.");
         }
-        var timer = new TimerState(await kiosk.GetAsync("timer"));
         await kiosk.PostAsync("timer", timer.Command("load", new JsonObject { ["id"] = service.Id }));
     }
 }
