@@ -18,7 +18,7 @@ function sample(time, ended = false) {
 async function setup(request) {
   const nodes = {};
   const makeNode = tag => ({
-    tag, children: [], append(...nodes) { this.children.push(...nodes); },
+    tag, children: [], setAttribute(name, value) { this[name] = value; }, append(...nodes) { this.children.push(...nodes); },
     replaceChildren(...nodes) { this.children = nodes; },
   });
   const dialog = {
@@ -45,7 +45,9 @@ test('viewers can compare item and total times, with exclusions and a stable sel
   await ui.open();
   const { select, tbody, tfoot, caption } = ui.nodes;
   assert.match(select.children[0].textContent, /Current/);
-  assert.match(caption.textContent, /Partial record/);
+  assert.match(caption.textContent, /Morning .*Partial record/);
+  assert.equal(tbody.children[0].children[1]['data-label'], 'Planned');
+  assert.equal(tbody.children[0].children[2]['data-label'], 'Actual');
   const cells = row => row.children.map(cell => cell.textContent);
   assert.deepEqual(tbody.children.map(cells), [['<Welcome>', '01:00', '01:02'], ['Later service only', '00:00', '00:00']]);
   assert.equal(tbody.children[0].children[0].scope, 'row');
