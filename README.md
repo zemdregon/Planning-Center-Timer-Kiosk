@@ -77,6 +77,12 @@ Load the plan again to get changes from Planning Center.
 
 Go through [DEPLOYMENT.md](docs/DEPLOYMENT.md) before you depend on a kiosk.
 
+## Optional browser remote
+
+Run the [web remote](docs/WEB-REMOTE.md) on a computer with Node.js to
+control a configured kiosk or try a sample service. The remote serves the
+page on that computer only.
+
 ## API for paired apps
 
 Every kiosk answers the same routes over TLS. All need a login, except those for

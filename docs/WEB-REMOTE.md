@@ -39,3 +39,45 @@ current item and time after reconnecting before deciding whether to try again.
 The sample runs the same JavaScript host with synthetic plans and temporary
 accounts. Use the operator to change playback or the viewer to watch. Restart
 the process to discard the sample session.
+
+## Run it
+
+From this repository with Node.js 18 or later, install the locked packages
+with `npm ci` for the sample or the tests. The remote itself uses Node's
+built-in modules. Try the sample first with
+
+```sh
+node web/remote.js --demo
+```
+
+For a configured kiosk, substitute its address and fingerprint in
+
+```sh
+node web/remote.js 'https://192.0.2.4:8443' 'SHA256_FINGERPRINT'
+```
+
+Open the printed link on this computer. Stop the remote with **Ctrl+C**.
+The remote uses kiosk usernames and passwords. Use a native app for initial
+setup, account management and connecting the kiosk to Planning Center.
+
+## Run a service
+
+- **Choose service** lists saved services. **Browse Planning Center** and
+  **Import plan** save a new service without interrupting playback. **Preview
+  plan** reads the latest order. Check it before **Load service** or
+  **Replace timer**. These steps require the kiosk to reach Planning Center.
+- **Start** and **Pause** affect the shared timer. Use **Previous**, **Next**
+  or an item in **Service order** to jump. **Timing** chooses a
+  [countdown mode](COUNTDOWN-MODES.md). Published times are shown in this
+  computer's time zone. **Set time** accepts seconds, minutes:seconds or
+  hours:minutes:seconds. **Display** controls the warning and next item.
+- **Emergency hold** stops playback immediately. You can still send a stage
+  cue. **Release hold** leaves the countdown paused. **End service** returns
+  the screen to idle after confirmation.
+- **Service report** compares recorded and planned time by item. Use
+  **Refresh report** for a new reading. Viewers can read the timer and
+  reports. Only operators and administrators see controls.
+
+Use Tab to reach controls, Enter or Space to press a button and Escape to
+close a dialog. The clock has a spoken value. Item and status changes are
+announced separately so the countdown does not interrupt every second.
