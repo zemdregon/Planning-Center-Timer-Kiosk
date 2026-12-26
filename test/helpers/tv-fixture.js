@@ -52,4 +52,18 @@ function tvFixture(identity = 'synthetic') {
   }
   return { boot, storage, calls, person };
 }
-module.exports = { tvFixture };
+
+// One client with its own cookie, like one phone.
+function tvPhone(context, address = '192.0.2.10') {
+  let cookie;
+  return async (route, body, peer = address) => {
+    const reply = JSON.parse(await context.serviceTimerDispatch(JSON.stringify({
+      method: body === undefined ? 'GET' : 'POST', path: '/api/' + route, body, peer,
+      headers: { 'content-type': 'application/json', ...(cookie && { cookie }) },
+    })));
+    if (reply.headers['Set-Cookie']) cookie = reply.headers['Set-Cookie'].split(';')[0];
+    return { status: reply.status, data: reply.body };
+  };
+}
+
+module.exports = { tvFixture, tvPhone };

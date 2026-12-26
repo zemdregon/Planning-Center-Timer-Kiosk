@@ -234,7 +234,12 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
     save(next);
   }
   function close(actor, reason = 'deselect') {
-    if (!state.items) return true;
+    if (!state.items) {
+      // An operator may still be fetching the first plan. Invalidate that
+      // load without logging a run or a transition that never happened.
+      save({ ...state });
+      return true;
+    }
     if (state.hold) return false;
     const now = Date.now();
     const history = addHistory(now, reason);

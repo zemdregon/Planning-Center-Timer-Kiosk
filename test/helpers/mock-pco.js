@@ -10,7 +10,10 @@ const { URL } = require('url');
 //   requiredAuth  - if set, reject requests unless the Authorization header
 //                   matches ("Bearer <token>" or "Basic <b64(app_id:secret)>")
 //   rateLimited   - always answer 429
-function startMockPco({ requiredAuth, rateLimited = false, allPlans = false, items = [{ title: 'Welcome', length: 60 }] } = {}) {
+//   allPlans      - give every listed plan the sample items
+//   intercept(req, res, url) - return true to supply a custom reply for this request
+function startMockPco({ requiredAuth, rateLimited = false, allPlans = false,
+  items = [{ title: 'Welcome', length: 60 }], intercept } = {}) {
   const serviceTypes = [
     { id: '10', name: 'Sunday 9am', sequence: 0 },
     { id: '20', name: 'Wednesday Night', sequence: 1 },
@@ -72,6 +75,8 @@ function startMockPco({ requiredAuth, rateLimited = false, allPlans = false, ite
         return;
       }
     }
+
+    if (intercept?.(req, res, url)) return;
 
     const api = (body) => {
       res.setHeader('Content-Type', 'application/vnd.api+json');

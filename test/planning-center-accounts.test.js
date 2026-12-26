@@ -5,7 +5,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
-const { tvFixture } = require('./helpers/tv-fixture');
+const { tvFixture, tvPhone } = require('./helpers/tv-fixture');
 const { idToken } = require('../tv-host/qa-pco');
 const { readIdentity } = require('../server/identity');
 const { CLIENT_ID } = require('../server/kiosk-setup');
@@ -14,24 +14,11 @@ const { createKiosk, setupToken } = require('./helpers/kiosk');
 const sha = value => crypto.createHash('sha256').update(value).digest('base64url');
 const admin = { username: 'Local admin', password: 'synthetic-password' };
 
-// One client with its own cookie, like one phone.
-function native(context) {
-  return () => {
-    let cookie;
-    return async (route, body, peer = '192.0.2.10') => {
-      const reply = JSON.parse(await context.serviceTimerDispatch(JSON.stringify({ method: body ? 'POST' : 'GET', path: '/api/' + route, body, peer,
-        headers: { 'content-type': 'application/json', ...(cookie && { cookie }) } })));
-      if (reply.headers['Set-Cookie']) cookie = reply.headers['Set-Cookie'].split(';')[0];
-      return { status: reply.status, data: reply.body };
-    };
-  };
-}
-
 const hosts = {
   tv() {
     const fixture = tvFixture();
     const context = fixture.boot();
-    return { client: native(context), person: fixture.person, fingerprint: crypto.createHash('sha256').update('synthetic').digest('base64'),
+    return { client: () => tvPhone(context), person: fixture.person, fingerprint: crypto.createHash('sha256').update('synthetic').digest('base64'),
       token: () => new URL(JSON.parse(context.serviceTimerDisplay('["https://192.0.2.4:8443"]')).locator).searchParams.get('setupToken'),
       saved: () => JSON.stringify([...fixture.storage]) };
   },

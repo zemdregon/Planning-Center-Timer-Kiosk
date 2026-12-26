@@ -74,7 +74,15 @@ async function pcoFetch(path, { apiKey, signal } = {}) {
   if (!res.ok) {
     throw new PcoError(`Planning Center API error (HTTP ${res.status})`, { status: res.status });
   }
-  return res.json();
+  // All the Services endpoints used here return collections. An empty list
+  // is valid, but a missing one must not look like a plan with no times or
+  // an empty folder. Missing item attributes would become a zero-length cue.
+  const page = await res.json();
+  if (!Array.isArray(page?.data) || page.data.some(row =>
+    !row?.attributes || typeof row.attributes !== 'object' || Array.isArray(row.attributes))) {
+    throw new PcoError('Planning Center returned an incomplete list. Try again.', { code: 'invalid_response' });
+  }
+  return page;
 }
 
 // The API can return fewer rows than requested. Follow its offset, and
@@ -199,10 +207,10 @@ async function resolveServiceTypeId(planId, { apiKey, signal } = {}) {
   const types = await pagingGet('/service_types', { apiKey, signal });
   for (const type of types) {
     const found = await pagingGet(
-      `/service_types/${type.id}/plans?where[id]=${encodeURIComponent(planId)}&per_page=1`,
-      { apiKey, signal }
+      `/service_types/${type.id}/plans?where[id]=${encodeURIComponent(planId)}`,
+      { apiKey, signal, pageSize: 1 }
     );
-    if (found.length) return type.id;
+    if (found.some(plan => plan.id === planId)) return type.id;
   }
   return null;
 }
