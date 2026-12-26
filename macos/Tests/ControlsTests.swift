@@ -145,6 +145,18 @@ final class ControlsTests: XCTestCase {
 }
 
 final class ServiceActionTests: XCTestCase {
+  func testModePickerDistinguishesRepeatingLocalTimes() throws {
+    let timer = TimerState(["times": [
+      ["startsAt": "2026-11-01T05:30:00Z"],
+      ["id": "first", "startsAt": "2026-11-01T01:30:00-04:00"],
+      ["id": "second", "startsAt": "2026-11-01T01:30:00-05:00"],
+      ["id": "next", "startsAt": "2026-11-08T01:30:00-05:00"],
+    ]])
+    let zone = try XCTUnwrap(TimeZone(identifier: "America/New_York"))
+    XCTAssertEqual(timer.times.map(\.id), ["first", "second", "next"])
+    XCTAssertEqual(Set(timer.times.map { $0.label(in: zone) }).count, 3)
+  }
+
   private final class ChangingKiosk: KioskConnection {
     var revision = "first"
     var cancelImport = false

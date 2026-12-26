@@ -179,6 +179,10 @@ On the phone, [review the plan and load it](OPERATIONS.md#before-people-arrive).
 Only a loaded service can run without internet. Leave the local network up
 for controllers and TVs.
 
+In **Countdown**, each service time shows the date and the kiosk's local
+time with its UTC offset. If the clocks go back, check the offset to choose
+the right occurrence of a repeated hour.
+
 The kiosk asks before replacing a loaded service. If another operator changes
 the timer during confirmation or import, review the timer and try again.
 The same check applies when you clear the screens, remove a service or

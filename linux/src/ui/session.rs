@@ -15,11 +15,17 @@ use std::{
 
 pub type Outcome<T = ()> = Result<T, String>;
 
-/// The time of day the way this computer writes it.
-pub fn clock(milliseconds: f64, weekday: bool) -> String {
+/// A local clock time. Include the date and offset when choosing a service
+/// so the same hour on two Sundays or twice on one Sunday is unambiguous.
+pub fn clock(milliseconds: f64, service: bool) -> String {
     let Some(time) = glib::DateTime::from_unix_local((milliseconds / 1000.0) as i64).ok() else { return String::new() };
+    format_clock(&time, service)
+}
+
+fn format_clock(time: &glib::DateTime, service: bool) -> String {
     let twelve = time.format("%p").is_ok_and(|text| !text.is_empty());
-    let format = format!("{}{}", if weekday { "%a " } else { "" }, if twelve { "%-I:%M %p" } else { "%H:%M" });
+    let hour = if twelve { "%-I:%M %p" } else { "%H:%M" };
+    let format = if service { format!("%a %b %-d {hour} UTC%:z") } else { hour.to_owned() };
     time.format(&format).map(Into::into).unwrap_or_default()
 }
 
@@ -414,6 +420,20 @@ mod tests {
         let account = last(json!({ "username": "This kiosk" }));
         assert!(account.starts_with("This kiosk, "));
         assert!(local.starts_with(if i18n::language() == "es" { "Este quiosco, " } else { "This kiosk, " }));
+    }
+
+    #[test]
+    fn service_choices_distinguish_repeated_hours_and_weeks() {
+        let time = |text| glib::DateTime::from_iso8601(text, None).unwrap();
+        let summer = time("2026-11-01T01:30:00-04:00");
+        let winter = time("2026-11-01T01:30:00-05:00");
+        let later = time("2026-11-08T01:30:00-05:00");
+        assert_eq!(format_clock(&summer, false), format_clock(&winter, false));
+        assert!(format_clock(&summer, true).ends_with("UTC-04:00"));
+        assert!(format_clock(&winter, true).ends_with("UTC-05:00"));
+        assert_ne!(format_clock(&winter, true), format_clock(&later, true));
+        let nepal = time("2026-11-01T01:30:00+05:45");
+        assert!(format_clock(&nepal, true).ends_with("UTC+05:45"));
     }
 
     #[test]

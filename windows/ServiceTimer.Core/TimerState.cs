@@ -132,11 +132,18 @@ public sealed class TimerState
         foreach (var time in data.List("times"))
         {
             var id = time.Text("id");
-            var when = DateTimeOffset.TryParse(time.Text("startsAt"), System.Globalization.CultureInfo.InvariantCulture,
-                System.Globalization.DateTimeStyles.None, out var start) ? $"{start.LocalDateTime:ddd} {start.LocalDateTime:t}" : "";
+            if (string.IsNullOrEmpty(id) || !DateTimeOffset.TryParse(time.Text("startsAt"), System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var start)) continue;
+            var when = ServiceTime(start, TimeZoneInfo.Local);
             yield return new(Strings.EndOnTime(when), "timingMode", "schedule", id);
             yield return new(Strings.FollowClock(when), "schedule", null, id);
         }
+    }
+
+    internal static string ServiceTime(DateTimeOffset start, TimeZoneInfo zone)
+    {
+        var local = TimeZoneInfo.ConvertTime(start, zone);
+        return $"{local:ddd MMM d} {local:t} UTC{local:zzz}";
     }
 
     private bool IsCurrent(CountdownMode mode) => data.Text("schedule") is { } followed

@@ -20,6 +20,10 @@ when the clocks go back are distinct. Excluded items do not count, and the
 kiosk skips times with no timed items. Post-service items do not extend a
 service. You can still choose a different time.
 
+On Windows and Mac, the countdown menu includes the local date and UTC
+offset. For example, in New York the first 1:30 AM when clocks go back has
+offset −04:00 and the second has offset −05:00.
+
 Before automatic playback begins, the kiosk says **Pre-service starts in**
 when it is counting down to the warmup. An emergency hold leaves automatic
 playback and pauses on the current item. The service order keeps its planned
