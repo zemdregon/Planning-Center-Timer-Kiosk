@@ -86,3 +86,34 @@ export function timerView(timer, elapsedMs = 0) {
     spoken: spokenDuration(Math.abs(seconds)) + (overtime ? ' overtime' : ' remaining'),
   };
 }
+
+const actionNames = {
+  load: 'Loaded service', start: 'Started timer', pause: 'Paused timer', jump: 'Changed item',
+  reset: 'Reset item', adjust: 'Adjusted countdown', duration: 'Set remaining time',
+  timingMode: 'Changed timing', schedule: 'Started automatic schedule', settings: 'Changed display settings',
+  cue: 'Sent cue', clearCue: 'Cleared cue', undo: 'Undid change', hold: 'Emergency hold', releaseHold: 'Released hold',
+};
+const clockTime = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
+const calendarTime = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+
+function timestamp(at, now) {
+  if (!Number.isFinite(at) || !Number.isFinite(new Date(at).getTime())) return '';
+  const today = new Date(at).toDateString() === new Date(now).toDateString();
+  return (today ? clockTime : calendarTime).format(at);
+}
+
+// Use the kiosk's forecast. It knows about exclusions, holds and pre-service items.
+export function serviceDetails({ lastAction, now, variance }) {
+  let last = '', finish = '';
+  if (lastAction?.actor?.username) {
+    const action = Object.hasOwn(actionNames, lastAction.action) ? actionNames[lastAction.action] : 'Timer updated';
+    last = [action, lastAction.actor.username, timestamp(lastAction.at, now)].filter(Boolean).join(' · ');
+  }
+  const time = timestamp(variance?.predictedFinishAt, now);
+  if (time && Number.isFinite(variance.varianceMs)) {
+    const seconds = Math.round(Math.abs(variance.varianceMs) / 1000);
+    const drift = seconds ? formatDuration(seconds) + (variance.varianceMs > 0 ? ' behind' : ' ahead') : 'On schedule';
+    finish = 'Estimated finish ' + time + ' · ' + drift;
+  }
+  return { last, finish };
+}

@@ -28,8 +28,8 @@ The remote reads the timer once a second. It counts down between updates
 using the kiosk's deadline. During an interruption it keeps the last snapshot,
 blocks controls and retries reads with delays up to 15 seconds. The banner
 shows the time of the last kiosk reading and the next retry. **Retry now**
-starts a fresh read. If the local process restarted, use its new link. A certificate
-mismatch stops automatic retries. A kiosk restart or expired session may
+starts a fresh read. If the local process restarted, use its new link.
+A certificate mismatch stops automatic retries. A kiosk restart or expired session may
 require signing in again.
 
 Playback commands carry the timer revision and item you saw. The remote never
@@ -41,8 +41,9 @@ current item and time after reconnecting before deciding whether to try again.
 The sample runs the same JavaScript host with synthetic plans and temporary
 accounts. Its first published start is two to three minutes after launch.
 Choose **Timing** and **Follow scheduled time** to try it. The two other
-plans include a pre-service item and an untimed note. Use the operator to change playback or the viewer to watch. Restart
-the process to discard the sample session.
+plans include a pre-service item and an untimed note. Use the operator to
+change playback or the viewer to watch. Restart the process to discard
+the sample session.
 
 ## Run it
 
@@ -78,10 +79,15 @@ setup, account management and connecting the kiosk to Planning Center.
 - **Emergency hold** stops playback immediately. You can still send a stage
   cue. **Release hold** leaves the countdown paused. **End service** returns
   the screen to idle after confirmation.
+- Below the countdown, check the most recent action and who made it before
+  using **Undo** on a shared timer. When the kiosk sends a forecast,
+  **Service order** shows the estimated finish and how far ahead or behind
+  the service is.
 - **Service report** compares recorded and planned time by item. Use
   **Refresh report** for a new reading. Viewers can read the timer and
   reports. Only operators and administrators see controls.
 
-Tab to the clock for its spoken value. Use Tab to reach controls, Enter or Space to press a button and Escape to
-close a dialog. Item and status changes are
-announced separately so the countdown does not interrupt every second.
+Use Tab to reach the clock for its spoken value or move between controls.
+Use Enter or Space to press a button and Escape to close a dialog.
+Item and status changes are announced separately so the countdown does
+not interrupt every second.

@@ -57,6 +57,7 @@
             <h1 id="name" tabindex="-1"></h1>
           </div>
           <div class="actions">
+            <button id="hold" class="danger">Emergency hold</button>
             <button id="history">Service report</button>
             <button id="choose">Choose service</button>
           </div>
@@ -95,12 +96,12 @@
                   <button id="timingMode">Timing</button>
                   <button id="settings">Display</button>
                   <button id="reset">Reset item</button>
-                  <button id="undo">Undo</button>
+                  <button id="undo" aria-describedby="last-action">Undo</button>
                 </div>
               </div>
             </section>
             <div id="safety" class="actions">
-              <button id="hold" class="danger">Emergency hold</button>
+              <span id="last-action" class="muted"></span>
               <button id="deselect" class="plain">End service</button>
             </div>
           </div>
@@ -109,6 +110,7 @@
               <h2 id="order-title">Service order</h2>
               <p id="jump-help" class="muted">Select an item to jump to it.</p>
               <ol id="items"></ol>
+              <p id="finish" class="muted"></p>
             </section>
             <section class="card" id="cues" aria-labelledby="cue-title">
               <h2 id="cue-title">Stage cue</h2>

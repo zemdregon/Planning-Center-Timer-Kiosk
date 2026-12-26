@@ -10,7 +10,7 @@ body {
   overflow-wrap: anywhere;
 }
 h1, h2, h3, p { margin: 0; }
-h1 { font-size: clamp(1.35rem, 3vw, 1.9rem); letter-spacing: -.025em; line-height: 1.2; }
+h1 { text-wrap: balance; font-size: clamp(1.35rem, 3vw, 1.9rem); letter-spacing: -.025em; line-height: 1.2; }
 h2 { font-size: 1.15rem; }
 h3 { font-size: 1rem; margin-top: 1em; }
 p:empty { margin: 0; }
@@ -83,7 +83,9 @@ main { padding-block: clamp(1rem, 3.5vw, 2.5rem) 3rem; }
 #console[aria-busy="true"] button { cursor: progress; }
 .toolbar, .meta, #safety { justify-content: space-between; }
 .toolbar { margin-bottom: 1.4rem; gap: 1rem; }
-.toolbar > div:first-child { flex: 1 1 50%; }
+.toolbar > div:first-child { flex: 1 1 18rem; }
+#last-action { flex: 1 1 12rem; font-size: .9rem; }
+#finish { border-top: 1px solid var(--stroke); padding-top: .9rem; font-size: .93rem; font-variant-numeric: tabular-nums; }
 .eyebrow { font-size: .85rem; font-weight: 600; margin-bottom: .35rem; }
 #live { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(19rem, 1fr); gap: 1.25rem; }
 .column { min-width: 0; display: flex; flex-direction: column; gap: 1.25rem; }
@@ -154,7 +156,8 @@ td, th { text-align: end; padding: .55rem .25rem; border-bottom: 1px solid var(-
   #connection { margin-left: auto; }
   .bar { padding-block: .65rem .25rem; }
   .toolbar .actions { width: 100%; }
-  .toolbar button { flex: 1; }
+  .toolbar button { flex: 1; padding-inline: .25rem; }
+  #hold { flex-grow: 1.25; }
   .toolbar, #live, .column { gap: .8rem; }
   .toolbar { margin-bottom: .85rem; }
   #title { margin-top: 1.1rem; }
