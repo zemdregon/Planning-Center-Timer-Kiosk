@@ -39,6 +39,21 @@ Both Mac apps run in the App Sandbox, which TestFlight requires. `macos/Mac.enti
 lets them use the network and nothing else. Debug builds can also use `/private/tmp`,
 for test data.
 
+## Languages
+
+The display bundle reads `TVNativeLanguage` on each local snapshot. Set it to
+`es` for Spanish or `en` for English before running the bundle. A following TV
+selects its own language with `Accept-Language`. English is the fallback.
+Keep the display's wording in `server/display-view.js` and add Spanish entries
+to `server/display-es.json`. Do not translate imported names, item titles or cues.
+
+For known failures the host can return `localizedError` alongside `error` and
+`code`. Use it for display only. The settings window uses the host language and
+network requests use their own `Accept-Language`. Add new messages to
+`server/errors-es.json`. Timer events mark a local actor with `local: true` so
+apps can label it without guessing from the username. Check the catalogs and
+the bundled runtime with `node --test test/localization.test.js test/tv-host-runtime.test.js`.
+
 ## Linux
 
 `linux/` is one Rust program. `linux/build.rs` puts the bundle into it, so a

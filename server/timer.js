@@ -341,11 +341,11 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
       res.status(502).json({ error: err instanceof pco.PcoError ? err.message : 'Could not load or save the timer.' });
     }
   });
-  function displaySnapshot() {
+  function displaySnapshot(startLabel = 'Service starts in') {
     const now = Date.now();
     const view = scheduled(state, now);
     if (!view.items) return { now, active: false };
-    return { now, active: true, name: view.name, title: view.items[view.index]?.title || 'Service starts in',
+    return { now, active: true, name: view.name, title: view.items[view.index]?.title || startLabel,
       next: view.showNext ? view.items[view.index + 1]?.title : null, deadline: view.deadline ?? null,
       remaining: view.remaining, warning: view.warning ?? 60, hold: !!view.hold, cue: view.cue?.text || null,
       mode: view.schedule ? 'Automatic schedule' : view.timingMode === 'schedule' ? 'End item on time' : 'Full item length' };

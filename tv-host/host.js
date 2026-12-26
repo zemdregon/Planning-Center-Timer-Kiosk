@@ -4,6 +4,7 @@ const { createSetup, SetupError } = require('../server/kiosk-setup');
 const { mountAuth, mountOperators, mountPlanningCenter, mountServices } = require('../server/host-routes');
 const { nativeDisplays } = require('../server/native-display');
 const { createPairing } = require('../server/pairing-session');
+const { localizeError } = require('../server/language');
 const { displaySnapshot } = require('../server/display-view');
 const mountTimer = require('../server/timer');
 const pco = require('../server/pco');
@@ -78,7 +79,7 @@ function createHost({ store, credentials, tokens, randomToken, challenge, equal,
     displays = nativeDisplays(api, { store: { list: () => config.nativeDisplays || [], save: displays => save({ ...config, nativeDisplays: displays }) },
       // The native listener speaks only HTTPS.
       secure: () => true, trusted: host.trusted, fingerprint: fingerprintHex, address: () => reachable()[0] || null,
-      qrTtl: pairing.qrTtl, screen: () => snapshot({ local: false }), now });
+      qrTtl: pairing.qrTtl, screen: language => snapshot({ local: false, language }), now });
     displays.mountAdmin();
   }
   const planningCenter = mountPlanningCenter(api, host);
@@ -119,12 +120,12 @@ function createHost({ store, credentials, tokens, randomToken, challenge, equal,
   const publicRoutes = new Set(['GET /api/auth/status', 'POST /api/auth/setup', 'POST /api/auth/login',
     'POST /api/auth/planning-center/start', 'POST /api/auth/planning-center/finish', 'POST /api/pairing/start', 'POST /api/pairing/finish',
     'POST /api/tv-display/enroll', 'GET /api/tv-display/snapshot']);
-  const dispatch = request => handle(request, false);
+  const dispatch = async request => localizeError(await handle(request, false), request.headers?.['accept-language']);
   // The kiosk app's own window. It needs no session, like the local screen on
   // a Linux kiosk, and never travels over the network.
-  const dispatchLocal = ({ method, path, body, query }) => desktop
-    ? handle({ method, path, body, query, peer: 'local', headers: { 'content-type': 'application/json' } }, true)
-    : Promise.resolve(response(403, { error: 'This kiosk has no settings window.' }));
+  const dispatchLocal = async ({ method, path, body, query }) => localizeError(desktop
+    ? await handle({ method, path, body, query, peer: 'local', headers: { 'content-type': 'application/json' } }, true)
+    : response(403, { error: 'This kiosk has no settings window.' }), globalThis.TVNativeLanguage);
   async function handle({ method, path, headers = {}, body, peer, via, query = {} }, local) {
     const key = `${method} ${path}`;
     if (headers.origin) return response(403, { error: 'Use the Service Timer app.' });
@@ -158,9 +159,9 @@ function createHost({ store, credentials, tokens, randomToken, challenge, equal,
 
   // Only a kiosk with its own screen calls display(). Linux may have none.
   const reachable = () => device?.network.addresses() || addresses;
-  function snapshot({ local }) {
+  function snapshot({ local, language }) {
     const network = local && device?.network.screen() || null;
-    return displaySnapshot({ timer, setup, pairing, location: { addresses: local ? addresses : reachable(), fingerprint }, network, setupRequired: !config.admin,
+    return displaySnapshot({ language, timer, setup, pairing, location: { addresses: local ? addresses : reachable(), fingerprint }, network, setupRequired: !config.admin,
       // A TV that asks for this has reached the kiosk over the network.
       offline: local && !demo && (network ? network.offline : !addresses.length),
       pcoConnected, organization: demo ? 'Demo auditorium' : config.organization, localSignIn: local && desktop,
@@ -169,7 +170,7 @@ function createHost({ store, credentials, tokens, randomToken, challenge, equal,
   }
   function display(current) {
     addresses = current;
-    return snapshot({ local: true });
+    return snapshot({ local: true, language: globalThis.TVNativeLanguage });
   }
   async function demoAction(action) {
     if (!demo) return { status: 403 };
