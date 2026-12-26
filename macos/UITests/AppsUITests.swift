@@ -4,7 +4,8 @@ import XCTest
 /// Drives both apps end to end with synthetic Planning Center data and keeps a
 /// picture of each screen. The debug builds use folders instead of the keychain.
 final class AppsUITests: XCTestCase {
-  private let folder = URL(fileURLWithPath: "/tmp/service-timer-qa-\(ProcessInfo.processInfo.processIdentifier)")
+  // Each first-run scenario needs its own data, even in a shared test process.
+  private let folder = URL(fileURLWithPath: "/tmp/service-timer-qa-\(UUID().uuidString)")
   private let username = "Sunday Team"
   private let password = UUID().uuidString
 
@@ -14,7 +15,9 @@ final class AppsUITests: XCTestCase {
   private func launch(_ name: String, _ arguments: [String] = [], data: String? = nil, language: String = "en") -> XCUIApplication {
     let products = Bundle(for: Self.self).bundleURL.pathComponents.prefix { !$0.hasSuffix("-Runner.app") }
     let app = XCUIApplication(url: URL(fileURLWithPath: NSString.path(withComponents: Array(products))).appendingPathComponent(name + ".app"))
-    app.launchArguments = arguments + ["-AppleLanguages", "(\(language))"]
+    app.launchArguments = [
+      "-AppleLanguages", "(\(language))", "-AppleLocale", language == "es" ? "es_ES" : "en_US",
+    ] + arguments
     app.launchEnvironment = [
       "SERVICE_TIMER_QA_DATA": folder.appendingPathComponent(data ?? name).path, "SERVICE_TIMER_QA_SYNTHETIC_PCO": "1",
     ]
@@ -32,9 +35,16 @@ final class AppsUITests: XCTestCase {
   func testSpanishKioskAndRemote() {
     let kiosk = launch("Service Timer", ["--windowed"], language: "es")
     defer { kiosk.terminate() }
-    XCTAssert(kiosk.staticTexts["Configurar Service Timer"].firstMatch.waitForExistence(timeout: 30))
-    kiosk.buttons["Iniciar sesión en esta Mac"].firstMatch.click()
-    XCTAssert(kiosk.staticTexts["Crear la cuenta de administrador"].firstMatch.waitForExistence(timeout: 10))
+    let signIn = kiosk.buttons["Iniciar sesión en esta Mac"].firstMatch
+    XCTAssert(signIn.waitForExistence(timeout: 30))
+    // SwiftUI exposes a heading as a label or a value depending on its role.
+    func heading(_ text: String) -> XCUIElement {
+      kiosk.windows.descendants(matching: .any)
+        .matching(NSPredicate(format: "label == %@ OR value == %@", text, text)).firstMatch
+    }
+    XCTAssert(heading("Configurar Service Timer").waitForExistence(timeout: 10))
+    signIn.click()
+    XCTAssert(heading("Crear la cuenta de administrador").waitForExistence(timeout: 10))
     let remote = launch("Service Timer Remote", language: "es")
     defer { remote.terminate() }
     let local = remote.buttons["Continuar solo en modo local"].firstMatch
@@ -45,6 +55,7 @@ final class AppsUITests: XCTestCase {
 
   func testKioskAndRemote() throws {
     let kiosk = launch("Service Timer", ["--windowed"])
+    defer { kiosk.terminate() }
     let signIn = kiosk.buttons["Sign In on This Mac"]
     XCTAssert(signIn.waitForExistence(timeout: 30))
     picture("kiosk-1-setup", kiosk)
@@ -106,6 +117,7 @@ final class AppsUITests: XCTestCase {
 
     // Local only: the kiosk's own username and password.
     let remote = launch("Service Timer Remote", ["-AppleInterfaceStyle", "Dark"])
+    defer { remote.terminate() }
     XCTAssert(remote.buttons["Continue Local Only"].waitForExistence(timeout: 20))
     picture("remote-0-welcome-dark", remote)
     remote.buttons["Continue Local Only"].click()
