@@ -34,4 +34,8 @@ async function nativeFetch(url, { headers = {}, method = 'GET', body } = {}) {
   return { ok: response.status >= 200 && response.status < 300, status: response.status,
     headers: { get: name => response.headers?.[name.toLowerCase()] || null }, json: async () => JSON.parse(response.body) };
 }
-module.exports = { call, fetchJson, nativeFetch, run };
+// The native clock measures intervals including sleep, independent of UTC.
+function elapsedMs() {
+  return call('elapsedMs', {});
+}
+module.exports = { elapsedMs, call, fetchJson, nativeFetch, run };

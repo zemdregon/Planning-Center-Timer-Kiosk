@@ -11,9 +11,13 @@ namespace ServiceTimer.Host;
 /// timer file, randomness, hashing, and requests to Planning Center. Anything
 /// else is refused. The Apple TV and Android TV apps have the same bridge.
 /// </summary>
-internal sealed class HostPlatform : IDisposable
+internal sealed partial class HostPlatform : IDisposable
 {
     public const string TimerFile = "host.timer.json";
+    // Includes sleep even on runtimes where Environment.TickCount64 excludes it.
+    [System.Runtime.InteropServices.LibraryImport("kernel32.dll")]
+    private static partial ulong GetTickCount64();
+
     private const int MaxResponse = 4_000_000;
 
     private readonly ProtectedStore store;
@@ -57,6 +61,8 @@ internal sealed class HostPlatform : IDisposable
 
         switch (method)
         {
+            case "elapsedMs":
+                return (long)GetTickCount64();
             case "qaPco":
 #if QA
                 return AppData.SyntheticPlanningCenter;

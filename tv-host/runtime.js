@@ -19,7 +19,7 @@ function start() {
   // tv-host/build.js leaves this out of every other platform's bundle.
   const linux = process.env.TV_HOST_LINUX ? require('./linux').createLinux(bridge) : null;
   let demoConfig;
-  const host = createHost({ demo, desktop, linux, configPath: demo ? null : 'host',
+  const host = createHost({ demo, desktop, linux, elapsedMs: bridge.elapsedMs, configPath: demo ? null : 'host',
     store: demo ? { load: () => demoConfig, save: config => { demoConfig = config; } } :
       { load: () => linux ? linux.normalize(read('host.config')) : read('host.config'), save: config => save('host.config', config) },
     credentials: demo ? { load: async () => null, save: async () => { throw new Error('Demo has no credentials'); }, clear: async () => {} } :

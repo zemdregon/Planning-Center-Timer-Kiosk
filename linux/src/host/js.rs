@@ -86,6 +86,11 @@ impl Bridge {
     fn call(&self, method: &str, args: &Value) -> Result<Value> {
         let text = |name: &str| args[name].as_str().ok_or("missing text");
         Ok(match method {
+            // Unlike Instant on Linux, CLOCK_BOOTTIME includes suspend.
+            "elapsedMs" => {
+                use nix::{sys::time::TimeValLike, time::{clock_gettime, ClockId}};
+                json!(clock_gettime(ClockId::CLOCK_BOOTTIME)?.num_milliseconds())
+            }
             "qaPco" => json!(self.synthetic),
             "device" => self.device.clone(),
             "read" => self.storage.read(text("name")?)?.unwrap_or(Value::Null),
