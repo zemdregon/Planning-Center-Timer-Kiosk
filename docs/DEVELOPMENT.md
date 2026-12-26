@@ -36,7 +36,10 @@ that file inside a native app:
 | macOS, Apple TV | Keychain |
 | Android TV | Encrypted with a key in Android Keystore |
 
-`node tv-host/build.js <file>` builds the bundle. Add `linux` for the Linux one.
+`node tv-host/build.js <file>` builds the minified bundle. Add `linux` for the
+Linux one. Every app's build does this by itself. The file includes the QR
+generator's license and, where used, the bcryptjs license.
+
 Linux, Windows and Android TV release builds append `--release` to omit the
 synthetic Planning Center and TV demo responses. The Linux and Windows installers
 check for test data before packaging. Android TV generates separate assets for
