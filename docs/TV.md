@@ -13,6 +13,18 @@ apps, see [DEVELOPMENT.md](DEVELOPMENT.md).
 On Apple TV, VoiceOver reads the timer in hours, minutes and seconds and
 distinguishes a countdown from overtime.
 
+## Try the Apple TV demo
+
+Choose **Try demo without an account** on the setup screen or in **Settings**
+while idle. Use the remote to play the sample service, skip to the next item,
+switch timing modes and practise holds and cues. The remote works offline.
+
+To share control, put a phone on the same network and choose **Pair demo phone**.
+Scan the code in Service Timer and create a temporary administrator. The phone
+can also import and load the sample rehearsal. If the phone clears the timer
+or removes the current plan, choose **Load sample** on the TV to start again.
+**Exit demo** discards the temporary account, plans and history.
+
 ## Use the TV as a kiosk
 
 1. Connect the TV and the phone to the same network. The TV uses its own network

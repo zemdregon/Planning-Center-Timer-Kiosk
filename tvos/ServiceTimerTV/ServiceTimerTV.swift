@@ -259,8 +259,12 @@ struct DisplayView: View {
           .font(.system(size: 23)).foregroundStyle(KioskColors.muted)
       }
       HStack(spacing: 18) {
-        Button(data?.deadline == nil ? "Play" : "Pause") { TVHostRuntime.demonstration.demoAction("toggle") }
-          .disabled(data?.active != true || data?.hold == true)
+        if data?.active == false {
+          Button("Load sample") { TVHostRuntime.demonstration.demoAction("load") }
+        } else {
+          Button(data?.deadline == nil ? "Play" : "Pause") { TVHostRuntime.demonstration.demoAction("toggle") }
+            .disabled(data?.active != true || data?.hold == true)
+        }
         Button("Next") { TVHostRuntime.demonstration.demoAction("next") }
           .disabled(data?.active != true || data?.hold == true)
         Button(data?.hold == true ? "Release hold" : "Hold") { TVHostRuntime.demonstration.demoAction("hold") }
