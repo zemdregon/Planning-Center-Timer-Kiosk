@@ -1,26 +1,31 @@
 //! Selections in the cue editor refer to saved IDs, never the current order.
+use crate::i18n::{self, tr};
 use serde_json::{Value, json};
 
-pub const WHEN: &[(&str, &str)] = &[
-    ("start", "Item starts"),
-    ("remaining", "Time remaining"),
-    ("overtime", "Item goes overtime"),
-    ("hold", "Hold starts"),
-    ("release", "Hold ends"),
-];
-pub const ACTION: &[(&str, &str)] = &[
-    ("macro", "Run macro"),
-    ("stage", "Show stage message"),
-    ("clear", "Clear stage message"),
-    ("timerStart", "Start timer"),
-    ("timerStop", "Stop timer"),
-];
+pub fn when_options() -> [(&'static str, &'static str); 5] {
+    [
+        ("start", tr("Item starts")),
+        ("remaining", tr("Time remaining")),
+        ("overtime", tr("Item goes overtime")),
+        ("hold", tr("Hold starts")),
+        ("release", tr("Hold ends")),
+    ]
+}
+pub fn action_options() -> [(&'static str, &'static str); 5] {
+    [
+        ("macro", tr("Run macro")),
+        ("stage", tr("Show stage message")),
+        ("clear", tr("Clear stage message")),
+        ("timerStart", tr("Start timer")),
+        ("timerStop", tr("Stop timer")),
+    ]
+}
 
 pub fn value_title(action: &str) -> Option<&'static str> {
     match action {
-        "macro" => Some("Macro ID"),
-        "stage" => Some("Stage message"),
-        "timerStart" | "timerStop" => Some("Timer ID"),
+        "macro" => Some(tr("Macro ID")),
+        "stage" => Some(tr("Stage message")),
+        "timerStart" | "timerStop" => Some(tr("Timer ID")),
         _ => None,
     }
 }
@@ -37,10 +42,10 @@ pub fn describe(cue: &Value) -> String {
             .map_or("", |(_, text)| *text)
     };
     let when = match cue["seconds"].as_u64() {
-        Some(seconds) => format!("{seconds} s left"),
-        None => label(WHEN, "when").to_owned(),
+        Some(seconds) => i18n::cue_countdown(seconds),
+        None => label(&when_options(), "when").to_owned(),
     };
-    let mut result = format!("{when} · {}", label(ACTION, "action"));
+    let mut result = format!("{when} · {}", label(&action_options(), "action"));
     if let Some(value) = cue["value"].as_str() {
         result.push_str(" · ");
         result.push_str(value);
@@ -51,7 +56,7 @@ pub fn describe(cue: &Value) -> String {
 pub fn item_name(items: &[Value], id: &Value) -> String {
     match items.iter().enumerate().find(|(_, item)| item["id"] == *id) {
         Some((at, item)) => title(at, item),
-        None => format!("Unmatched item · {}", id.as_str().unwrap_or_default()),
+        None => i18n::unmatched_item(id.as_str().unwrap_or_default()),
     }
 }
 
@@ -59,7 +64,7 @@ pub fn title(at: usize, item: &Value) -> String {
     format!(
         "{}. {}",
         at + 1,
-        item["title"].as_str().unwrap_or("Untitled item")
+        item["title"].as_str().unwrap_or(tr("Untitled item"))
     )
 }
 
@@ -85,11 +90,14 @@ mod tests {
     fn timer_actions_use_the_presenter_timer_id() {
         for (action, title) in [("timerStart", "Start timer"), ("timerStop", "Stop timer")] {
             let cue = json!({ "when": "start", "action": action, "value": "Timer_1-A" });
-            assert_eq!(value_title(action), Some("Timer ID"));
-            assert_eq!(describe(&cue), format!("Item starts · {title} · Timer_1-A"));
+            assert_eq!(value_title(action), Some(tr("Timer ID")));
+            assert_eq!(
+                describe(&cue),
+                format!("{} · {} · Timer_1-A", tr("Item starts"), tr(title))
+            );
         }
         assert_eq!(value_title("clear"), None);
-        assert_eq!(value_title("macro"), Some("Macro ID"));
+        assert_eq!(value_title("macro"), Some(tr("Macro ID")));
     }
 
     #[test]
@@ -104,7 +112,11 @@ mod tests {
         assert_eq!(edited["cues"][0]["id"], "one");
         assert_eq!(
             describe(&edited["cues"][0]),
-            "60 s left · Show stage message · Next"
+            format!(
+                "{} · {} · Next",
+                i18n::cue_countdown(60),
+                tr("Show stage message")
+            )
         );
         assert_eq!(
             update(&edited, Some(0), None),
@@ -116,6 +128,9 @@ mod tests {
     fn repeated_titles_and_missing_items_do_not_change_the_match() {
         let items = json!([{ "id": "10", "title": "Song" }, { "id": "5", "title": "Song" }]);
         assert_eq!(item_name(list(&items), &json!("5")), "2. Song");
-        assert_eq!(item_name(list(&items), &json!("1")), "Unmatched item · 1");
+        assert_eq!(
+            item_name(list(&items), &json!("1")),
+            i18n::unmatched_item(1)
+        );
     }
 }

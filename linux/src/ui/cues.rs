@@ -5,9 +5,10 @@ use super::{
     session::{Outcome, Session, clock},
     widgets::{Rows, ask, button, confirm, group, icon_button, page, row, spawn},
 };
+use crate::i18n::tr;
 use adw::prelude::*;
 use gtk::glib::{self, clone};
-use model::{ACTION, WHEN, describe, item_name, list};
+use model::{describe, item_name, list};
 use serde_json::{Value, json};
 use std::{
     cell::{Cell, RefCell},
@@ -16,10 +17,10 @@ use std::{
 
 fn event(event: &Value) -> String {
     let label = match event["status"].as_str() {
-        Some("missed") => "Missed",
-        Some("failed") => "Failed",
-        Some("sent") => "Sent",
-        _ => "Next",
+        Some("missed") => tr("Missed"),
+        Some("failed") => tr("Failed"),
+        Some("sent") => tr("Sent"),
+        _ => tr("Next"),
     };
     format!(
         "{label} · {} · {}",
@@ -30,8 +31,8 @@ fn event(event: &Value) -> String {
 
 /// Keep the same one-click stop on the timer and the setup page, even during a hold.
 pub fn control(session: &Rc<Session>) -> adw::ActionRow {
-    let status = row("ProPresenter cues", "");
-    let toggle = button("Turn on", "");
+    let status = row(tr("ProPresenter cues"), "");
+    let toggle = button(tr("Turn on"), "");
     status.add_suffix(&toggle);
     toggle.connect_clicked(clone!(
         #[strong]
@@ -59,16 +60,20 @@ pub fn control(session: &Rc<Session>) -> adw::ActionRow {
                 let enabled = state["enabled"] == true;
                 let configured = state["configured"] == true;
                 toggle.set_sensitive(timer.control().can_toggle_cues(enabled, configured));
-                toggle.set_label(if enabled { "Turn off" } else { "Turn on" });
+                toggle.set_label(if enabled {
+                    tr("Turn off")
+                } else {
+                    tr("Turn on")
+                });
                 if enabled {
                     toggle.add_css_class("destructive-action")
                 } else {
                     toggle.remove_css_class("destructive-action")
                 }
                 let mut lines = vec![match (enabled, configured) {
-                    (true, _) => "On".to_owned(),
-                    (_, true) => "Off".to_owned(),
-                    _ => "Set up a connection and cue in ProPresenter settings.".to_owned(),
+                    (true, _) => tr("On").to_owned(),
+                    (_, true) => tr("Off").to_owned(),
+                    _ => tr("Set up a connection and cue in ProPresenter settings.").to_owned(),
                 }];
                 if let Some(problem) = list(&state["recent"])
                     .iter()
@@ -122,7 +127,7 @@ pub fn settings(session: &Rc<Session>) -> gtk::Widget {
                 Ok(data) => view.set_content(Some(&editor(&own, Rc::new(data)))),
                 Err(message) => view.set_content(Some(
                     &adw::StatusPage::builder()
-                        .title("Could not load cues")
+                        .title(tr("Could not load cues"))
                         .description(message)
                         .build(),
                 )),
@@ -171,44 +176,54 @@ fn editor(session: &Rc<Session>, data: Rc<Value>) -> gtk::ScrolledWindow {
     let connection = &data["connection"];
     let connected = connection.is_object();
     let address = connection["address"].as_str().map_or_else(
-        || "Not set up".into(),
+        || tr("Not set up").into(),
         |ip| format!("{ip}:{}", connection["port"]),
     );
-    let target = row("Connection", &address);
+    let target = row(tr("Connection"), &address);
     target.add_suffix(&wire(
-        button(if connected { "Edit…" } else { "Set up…" }, ""),
+        button(
+            if connected {
+                tr("Edit…")
+            } else {
+                tr("Set up…")
+            },
+            "",
+        ),
         Command::Connect,
     ));
     if connected {
         target.add_suffix(&wire(
-            icon_button("user-trash-symbolic", "Remove connection", "flat"),
+            icon_button("user-trash-symbolic", tr("Remove connection"), "flat"),
             Command::Disconnect,
         ));
     }
     settings.add(&target);
-    let saved = group("Saved cues");
-    saved.set_description(Some("Saving changes turns off automatic cues."));
+    let saved = group(tr("Saved cues"));
+    saved.set_description(Some(tr("Saving changes turns off automatic cues.")));
     if let Some(timer) = session.timer().filter(|timer| timer.loaded()) {
-        saved.add(&row("Loaded service", timer.text("name")));
+        saved.add(&row(tr("Loaded service"), timer.text("name")));
     }
     let items = list(&data["items"]);
     let cues = list(&data["cues"]);
-    let add = wire(button("Add cue…", "suggested-action"), Command::Edit(None));
+    let add = wire(
+        button(tr("Add cue…"), "suggested-action"),
+        Command::Edit(None),
+    );
     add.set_sensitive(!items.is_empty() && cues.len() < 50);
     saved.set_header_suffix(Some(&add));
     if cues.is_empty() {
         saved.add(&row(
             if items.is_empty() {
-                "Load a service with plan items first."
+                tr("Load a service with plan items first.")
             } else {
-                "No cues saved for this service."
+                tr("No cues saved for this service.")
             },
             "",
         ));
     }
     for (at, cue) in cues.iter().enumerate() {
         let entry = row(&item_name(items, &cue["itemId"]), &describe(cue));
-        let send = wire(button("Send now…", ""), Command::Test(at));
+        let send = wire(button(tr("Send now…"), ""), Command::Test(at));
         session.watch(&send, move |send, session| {
             send.set_sensitive(
                 connected
@@ -219,16 +234,16 @@ fn editor(session: &Rc<Session>, data: Rc<Value>) -> gtk::ScrolledWindow {
         });
         entry.add_suffix(&send);
         entry.add_suffix(&wire(
-            icon_button("document-edit-symbolic", "Edit cue", "flat"),
+            icon_button("document-edit-symbolic", tr("Edit cue"), "flat"),
             Command::Edit(Some(at)),
         ));
         entry.add_suffix(&wire(
-            icon_button("user-trash-symbolic", "Remove cue", "flat"),
+            icon_button("user-trash-symbolic", tr("Remove cue"), "flat"),
             Command::Remove(at),
         ));
         saved.add(&entry);
     }
-    let recent = group("Recent automatic cues");
+    let recent = group(tr("Recent automatic cues"));
     let rows = Rows::new(&recent);
     session.watch(&recent, move |recent, session| {
         let Some(timer) = session.timer() else { return };
@@ -262,19 +277,19 @@ async fn perform(
             let fields = group("");
             let connection = &data["connection"];
             let address = adw::EntryRow::builder()
-                .title("Private IPv4 address")
+                .title(tr("Private IPv4 address"))
                 .text(connection["address"].as_str().unwrap_or_default())
                 .build();
             let port = adw::SpinRow::with_range(1., 65535., 1.);
-            port.set_title("Port");
+            port.set_title(tr("Port"));
             port.set_value(connection["port"].as_f64().unwrap_or(1025.));
             fields.add(&address);
             fields.add(&port);
             if !ask(
                 parent,
-                "ProPresenter connection",
-                "Use a trusted network. ProPresenter receives cues without encryption.",
-                "Save",
+                tr("ProPresenter connection"),
+                tr("Use a trusted network. ProPresenter receives cues without encryption."),
+                tr("Save"),
                 &fields,
             )
             .await
@@ -289,9 +304,9 @@ async fn perform(
         Command::Disconnect => {
             if !confirm(
                 parent,
-                "Remove connection?",
-                "Saved cues stay with each service.",
-                "Remove",
+                tr("Remove connection?"),
+                tr("Saved cues stay with each service."),
+                tr("Remove"),
                 true,
             )
             .await
@@ -312,9 +327,9 @@ async fn perform(
         Command::Remove(at) => {
             if !confirm(
                 parent,
-                "Remove this cue?",
+                tr("Remove this cue?"),
                 &describe(&data["cues"][at]),
-                "Remove",
+                tr("Remove"),
                 true,
             )
             .await
@@ -326,14 +341,15 @@ async fn perform(
         Command::Test(at) => {
             let cue = &data["cues"][at];
             let detail = format!(
-                "{}\n\nThis runs the action once, even when automatic cues are off.",
-                describe(cue)
+                "{}\n\n{}",
+                describe(cue),
+                tr("This runs the action once, even when automatic cues are off.")
             );
             if !confirm(
                 parent,
-                "Send to ProPresenter now?",
+                tr("Send to ProPresenter now?"),
                 &detail,
-                "Send now",
+                tr("Send now"),
                 false,
             )
             .await
@@ -342,8 +358,8 @@ async fn perform(
             }
             session.post("cues/test", json!({ "revision": revision, "serviceId": data["serviceId"], "id": cue["id"] })).await?;
             if let Some(window) = parent.root().and_downcast::<gtk::Window>() {
-                let done = adw::AlertDialog::new(Some("Test cue sent"), None);
-                done.add_response("ok", "OK");
+                let done = adw::AlertDialog::new(Some(tr("Test cue sent")), None);
+                done.add_response("ok", tr("OK"));
                 done.present(Some(&window));
             }
             return Ok(());
@@ -383,12 +399,12 @@ async fn edit(parent: &gtk::Button, data: &Value, at: Option<usize>) -> Option<V
     if options.is_empty() {
         return None;
     }
-    let item = choice("Service item", &options, &cue["itemId"]);
-    let when = choice("When", WHEN, &cue["when"]);
+    let item = choice(tr("Service item"), &options, &cue["itemId"]);
+    let when = choice(tr("When"), &model::when_options(), &cue["when"]);
     let seconds = adw::SpinRow::with_range(1., 86400., 1.);
-    seconds.set_title("Seconds left");
+    seconds.set_title(tr("Seconds left"));
     seconds.set_value(cue["seconds"].as_f64().unwrap_or(60.));
-    let action = choice("Action", ACTION, &cue["action"]);
+    let action = choice(tr("Action"), &model::action_options(), &cue["action"]);
     let value = adw::EntryRow::builder()
         .text(cue["value"].as_str().unwrap_or_default())
         .build();
@@ -397,7 +413,8 @@ async fn edit(parent: &gtk::Button, data: &Value, at: Option<usize>) -> Option<V
         seconds,
         move |when: &adw::ComboRow| {
             seconds.set_visible(
-                WHEN.get(when.selected() as usize)
+                model::when_options()
+                    .get(when.selected() as usize)
                     .is_some_and(|(key, _)| *key == "remaining"),
             );
         }
@@ -408,7 +425,7 @@ async fn edit(parent: &gtk::Button, data: &Value, at: Option<usize>) -> Option<V
         #[weak]
         value,
         move |action: &adw::ComboRow| {
-            let Some(&(name, _)) = ACTION.get(action.selected() as usize) else {
+            let Some(&(name, _)) = model::action_options().get(action.selected() as usize) else {
                 return;
             };
             let title = model::value_title(name);
@@ -426,9 +443,13 @@ async fn edit(parent: &gtk::Button, data: &Value, at: Option<usize>) -> Option<V
     fields.add(&value);
     if !ask(
         parent,
-        if at.is_some() { "Edit cue" } else { "Add cue" },
+        if at.is_some() {
+            tr("Edit cue")
+        } else {
+            tr("Add cue")
+        },
         "",
-        "Save",
+        tr("Save"),
         &fields,
     )
     .await
@@ -437,8 +458,8 @@ async fn edit(parent: &gtk::Button, data: &Value, at: Option<usize>) -> Option<V
     }
     let mut change = json!({
         "itemId": options.get(item.selected() as usize)?.0,
-        "when": WHEN.get(when.selected() as usize)?.0,
-        "action": ACTION.get(action.selected() as usize)?.0,
+        "when": model::when_options().get(when.selected() as usize)?.0,
+        "action": model::action_options().get(action.selected() as usize)?.0,
     });
     if change["when"] == "remaining" {
         change["seconds"] = (seconds.value() as u32).into();

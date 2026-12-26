@@ -95,9 +95,9 @@ fn change_control(session: &Rc<Session>, parent: &impl IsA<gtk::Widget>, setting
     let (own, widget) = (session.clone(), parent.clone());
     session.attempt(parent, async move {
         let confirmed = if setting && body["action"] == "disable" {
-            confirm(&widget, "Allow shared control?", "All operators can control the timer again.", "Disable", false).await
+            confirm(&widget, tr("Allow shared control?"), tr("All operators can control the timer again."), tr("Disable"), false).await
         } else if let Some(name) = confirm_release {
-            confirm(&widget, "Release another device?", &format!("{name} will lose control. The timer keeps running."), "Release control", true).await
+            confirm(&widget, tr("Release another device?"), &i18n::release_control(name), tr("Release control"), true).await
         } else {
             true
         };
@@ -127,8 +127,8 @@ pub fn control_banner(session: &Rc<Session>) -> adw::Banner {
 }
 
 fn control_setting(session: &Rc<Session>) -> adw::PreferencesGroup {
-    let group = group("Timer control");
-    let rule = row("One controller at a time", "");
+    let group = group(tr("Timer control"));
+    let rule = row(tr("One controller at a time"), "");
     let toggle = button("", "");
     toggle.connect_clicked(clone!(#[strong] session, move |button| change_control(&session, button, true)));
     rule.add_suffix(&toggle);
@@ -137,11 +137,11 @@ fn control_setting(session: &Rc<Session>) -> adw::PreferencesGroup {
         let timer = session.timer();
         group.set_visible(timer.as_ref().is_some_and(|timer| timer.control().available()));
         let enabled = timer.is_some_and(|timer| timer.control().enabled);
-        toggle.set_label(if enabled { "Disable…" } else { "Enable" });
+        toggle.set_label(if enabled { tr("Disable…") } else { tr("Enable") });
         rule.set_subtitle(if enabled {
-            "On. Choose Take control on the Timer page before loading or running a service."
+            tr("On. Choose Take control on the Timer page before loading or running a service.")
         } else {
-            "Off. Operators can control the timer together."
+            tr("Off. Operators can control the timer together.")
         });
     });
     group
@@ -965,7 +965,7 @@ fn updates(session: &Rc<Session>) -> adw::PreferencesGroup {
                 Some(found) if found["canApplyUpdate"] == true => {
                     let latest = found["latestVersion"].as_str().unwrap_or_default().to_owned();
                     let body = tr("The kiosk screen goes away for a moment while the new version starts.");
-                    if !confirm(&button, &i18n::install(latest), body, tr("Install"), false).await {
+                    if !confirm(&button, &i18n::install(&latest), body, tr("Install"), false).await {
                         offer.replace(Some(found));
                         return Ok(());
                     }

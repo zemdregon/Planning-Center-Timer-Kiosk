@@ -1,5 +1,6 @@
 //! The controller identity belongs to the current session. A displayed name
 //! can be shared by more than one device, so it cannot establish ownership.
+use crate::i18n::{self, tr};
 use serde_json::{Value, json};
 
 #[derive(Clone, Copy)]
@@ -38,11 +39,14 @@ impl<'a> Control<'a> {
 
     pub fn banner(self) -> (String, &'static str) {
         if self.mine {
-            ("This kiosk controls the timer.".into(), "Release control")
+            (
+                tr("This kiosk controls the timer.").into(),
+                tr("Release control"),
+            )
         } else if let Some(name) = self.holder {
-            (format!("Remote in control · {name}"), "Release control…")
+            (i18n::remote_control(name), tr("Release control…"))
         } else {
-            ("No one controls the timer.".into(), "Take control")
+            (tr("No one controls the timer.").into(), tr("Take control"))
         }
     }
 
@@ -85,7 +89,7 @@ mod tests {
         let free = json!({ "revision": "b", "enabled": true, "holder": null, "mine": false });
         let free = Control::read(&free);
         assert!(!free.permits("load"));
-        assert_eq!(free.banner().1, "Take control");
+        assert_eq!(free.banner().1, tr("Take control"));
         assert_eq!(
             free.request(false),
             Some(json!({ "action": "take", "revision": "b" }))

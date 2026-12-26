@@ -6,9 +6,9 @@ const { join } = require('node:path');
 const test = require('node:test');
 
 const src = join(__dirname, '..', 'linux', 'src');
-const read = file => readFileSync(join(src, file), 'utf8').split('#[cfg(test)]')[0];
+const read = file => readFileSync(join(src, file), 'utf8').split(/#\[cfg\(test\)\]\s*(?:pub )?mod tests\b/)[0];
 const catalog = read('i18n.rs');
-const ui = readdirSync(join(src, 'ui')).filter(file => file.endsWith('.rs')).map(file => ['ui/' + file, read('ui/' + file)]);
+const ui = readdirSync(join(src, 'ui'), { recursive: true }).filter(file => file.endsWith('.rs')).map(file => ['ui/' + file, read('ui/' + file)]);
 const literals = [...catalog.matchAll(/^\s*"([^"]+)"\s*=>\s*"([^"]*)",/gm)].map(([, en, es]) => [en, es]);
 const messages = new Map(literals);
 
@@ -49,7 +49,7 @@ test('Linux translated templates keep all named values', () => {
 
 test('Linux UI literals go through the catalog', () => {
   // Keep the protocol, fonts, identifiers and brands in their original form.
-  const fixed = new Set(['Service Timer', 'Planning Center', 'Wi-Fi', 'Inter 11',
+  const fixed = new Set(['Service Timer', 'Planning Center', 'ProPresenter', 'Wi-Fi', 'Inter 11',
     'Adwaita Sans, Inter, Cantarell, Ubuntu, sans-serif', 'ServiceTimerKioskScreen',
     'GET', 'POST', 'PATH', 'WAYLAND_DISPLAY', 'S256', 'openid services', 'a valid condition']);
   for (const [file, source] of ui) {

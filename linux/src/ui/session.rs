@@ -333,7 +333,7 @@ impl Session {
     }
     /// Saves a plan if it is new, then puts it on every screen.
     pub async fn use_plan(self: &Rc<Self>, plan: &str) -> Outcome {
-        if !self.can_load() { return Err("Check timer control and emergency hold before loading a service.".into()) }
+        if !self.can_load() { return Err(tr("Check timer control and emergency hold before loading a service.").into()) }
         let saved = |session: &Self| session.services().into_iter().find(|service| service.plan == plan);
         if saved(self).is_none() {
             self.post("pco/import", json!({ "planIds": [plan] })).await?;
