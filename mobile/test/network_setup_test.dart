@@ -618,8 +618,7 @@ void main() {
       (phone) async {
         phone.controller.manualAddress('${NetworkApi.venue}');
         await phone.settle();
-        await open(phone);
-        await phone.tap('Continue');
+        await phone.tap('Set up a kiosk without a screen');
         expect(phone.controller.page, Page.nearby);
         expect(
           (phone.api as NetworkApi).requests.map((r) => r.$2),
