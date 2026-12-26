@@ -187,7 +187,8 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
   const file = configPath && configPath + '.timer.json';
   let state = { revision: randomUUID(), events: [], history: [] };
   if (file && fs.existsSync(file)) {
-    state = { ...state, ...JSON.parse(fs.readFileSync(file, 'utf8')) };
+    const restoreTimer = require('./timer-restore');
+    state = { ...state, ...restoreTimer(fs.readFileSync(file, 'utf8'), planClock) };
     if (state.items && !state.run) state.run = journal.makeRun(state, Date.now(), true);
     if (state.items && !state.planTimeId) state.planTimeId = state.schedule || defaultTime(state.times || [], Date.now(), state.order || state.items);
   }

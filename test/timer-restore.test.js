@@ -1,0 +1,130 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { createKiosk } = require('./helpers/kiosk');
+const { startMockPco } = require('./helpers/mock-pco');
+const { tvFixture } = require('./helpers/tv-fixture');
+
+const file = 'host.timer.json';
+const start = Date.parse('2030-01-01T10:00:00Z');
+const order = [
+  { title: 'Welcome', seconds: 30 },
+  { title: 'Reading', seconds: 60, excluded: ['early'] },
+  { title: 'Reading', seconds: 90 },
+];
+const saved = {
+  revision: 'saved', id: 'morning', name: 'Morning', times: [{ id: 'early', startsAt: new Date(start).toISOString() }],
+  index: 1, remaining: 12345, deadline: null, order, items: [order[0], order[2]], itemSlots: [0, 2],
+};
+
+test('a truncated timer boots idle and stays untouched until a new plan loads successfully', async t => {
+  const pco = await startMockPco();
+  t.after(() => { pco.server.closeAllConnections(); return pco.close(); });
+  const fixture = createKiosk({ pcoBase: 'http://127.0.0.1:' + pco.port + '/services/v2',
+    config: { pco: { apiKey: 'synthetic' }, services: [{ id: 'morning', name: 'Morning', serviceId: '90197325', serviceTypeId: '10' }] } });
+  const broken = '{"revision":"saved","items":[';
+  fixture.storage.set(file, broken);
+  fixture.storage.set(file + '.tmp', JSON.stringify(saved));
+  const kiosk = fixture.boot();
+  const { revision } = (await kiosk.local('timer')).data;
+  assert.ok(revision);
+  assert.equal(kiosk.display().active, false);
+  assert.equal((await kiosk.local('timer', { revision, action: 'load', id: 'missing' })).status, 404);
+  assert.equal(fixture.timerFile(), broken);
+  assert.equal(fixture.storage.get(file + '.tmp'), JSON.stringify(saved));
+  const loaded = await kiosk.local('timer', { revision, action: 'load', id: 'morning' });
+  assert.equal(loaded.status, 200);
+  assert.equal(fixture.boot().display().title, 'Welcome');
+  assert.equal(fixture.storage.has(file + '.tmp'), false);
+});
+
+test('unusable selections keep good events and completed runs but reject stale controls', async () => {
+  const event = { action: 'load', at: start };
+  const run = { id: 'previous', plannedSeconds: 90, actualMs: 91000 };
+  for (const damage of [{ index: 5 }, { remaining: 'unknown' }, { order: [null] },
+    { itemSlots: [2, 0] }, { schedule: 'early', times: [null] }]) {
+    const fixture = createKiosk();
+    const raw = JSON.stringify({ ...saved, ...damage, events: [event, null], history: [run, {}] });
+    fixture.storage.set(file, raw);
+    const kiosk = fixture.boot();
+    assert.equal(kiosk.display().active, false);
+    assert.equal((await kiosk.local('timer', { revision: 'saved', action: 'start' })).status, 409);
+    assert.deepEqual((await kiosk.local('timer/events')).data.events, [event]);
+    assert.deepEqual((await kiosk.local('timer/history')).data, { active: null, runs: [run] });
+    assert.equal((await kiosk.local('timer/history/summary')).data.varianceMs, 1000);
+    assert.equal(fixture.timerFile(), raw);
+  }
+});
+
+test('a held selection rebuilds its filtered items despite a damaged checkpoint and undo', async () => {
+  const fixture = createKiosk({ now: () => start });
+  const raw = JSON.stringify({ ...saved, items: [null], hold: { at: start - 5000, by: 'Operator' },
+    deadline: start + 99999, cue: { text: 'Stand by' }, run: { items: {} }, undo: { fields: {} } });
+  fixture.storage.set(file, raw);
+  const kiosk = fixture.boot();
+  assert.equal(kiosk.display().view.message, 'Emergency hold · Stand by');
+  assert.equal(kiosk.display().cue, 'Stand by');
+  const timer = (await kiosk.local('timer')).data;
+  assert.deepEqual(timer.items, saved.items);
+  assert.equal(timer.deadline, null);
+  assert.equal(timer.remaining, saved.remaining);
+  assert.equal((await kiosk.local('timer/history')).data.active.partial, true);
+  assert.equal(fixture.timerFile(), raw);
+  const release = await kiosk.local('timer', { revision: timer.revision, action: 'releaseHold' });
+  assert.equal(release.status, 200);
+  const paused = fixture.boot().display();
+  assert.equal(paused.view.message, 'Paused');
+  assert.equal(paused.remaining, saved.remaining);
+});
+
+test('automatic playback can recover offline from the published order without a cached selection', async () => {
+  const fixture = createKiosk({ now: () => start + 35000 });
+  const raw = JSON.stringify({ ...saved, schedule: 'early', items: null, index: null,
+    events: {}, history: {}, undo: { action: 'jump', fields: { ...saved, index: 99 } } });
+  fixture.storage.set(file, raw);
+  const kiosk = fixture.boot();
+  const display = kiosk.display([]);
+  assert.equal(display.title, 'Reading');
+  assert.equal(display.deadline, start + 120000);
+  assert.equal((await kiosk.local('timer')).data.canUndo, false);
+  assert.equal((await kiosk.local('timer', { revision: 'saved', indexAtClick: 1, action: 'undo' })).status, 400);
+  assert.equal(fixture.timerFile(), raw);
+});
+
+test('a broken elapsed marker falls back to the running deadline through pause and mode changes', async () => {
+  const fixture = createKiosk({ now: () => start + 10000 });
+  fixture.storage.set(file, JSON.stringify({ ...saved, deadline: start + 90000, itemElapsedMs: 1000,
+    itemRunStartedAt: 'unavailable', planTimeId: 'early', timingMode: 'schedule', starts: ['bad'],
+    times: [{ id: {}, startsAt: saved.times[0].startsAt }, { id: 'invalid', startsAt: '?' }, ...saved.times] }));
+  const { local } = fixture.boot();
+  const current = (await local('timer')).data;
+  assert.deepEqual(current.times, saved.times);
+  assert.deepEqual(current.starts, [start, start + 30000]);
+  const paused = (await local('timer', { revision: current.revision, action: 'pause' })).data;
+  assert.equal(paused.itemElapsedMs, 10000);
+  assert.equal(paused.remaining, 80000);
+  const manual = (await local('timer', { revision: paused.revision, action: 'timingMode', mode: 'duration' })).data;
+  assert.equal(manual.remaining, 80000);
+});
+
+test('a missing manual start never moves the countdown to a different service on restart', async () => {
+  const fixture = createKiosk({ now: () => start });
+  fixture.storage.set(file, JSON.stringify({ ...saved, timingMode: 'schedule', planTimeId: 'missing',
+    itemElapsedMs: 15000, itemRunStartedAt: start - 50000 }));
+  const { local } = fixture.boot();
+  const timer = (await local('timer')).data;
+  assert.equal(timer.timingMode, 'duration');
+  const resumed = (await local('timer', { revision: timer.revision, action: 'start' })).data;
+  assert.equal(resumed.deadline, start + saved.remaining);
+  assert.equal(resumed.itemElapsedMs, 15000);
+});
+
+test('the portable bundle starts with an empty or non-object timer file', () => {
+  const { boot, storage } = tvFixture();
+  for (const raw of ['', 'null', '[]', '"broken"']) {
+    storage.set(file, raw);
+    assert.equal(JSON.parse(boot().serviceTimerDisplay('[]')).active, false);
+    assert.equal(storage.get(file), raw);
+  }
+});

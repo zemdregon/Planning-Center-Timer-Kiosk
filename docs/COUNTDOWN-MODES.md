@@ -10,6 +10,17 @@ This behavior follows Planning Center Services LIVE's Full Item Length and End I
 
 References: https://help.planningcenter.com/en/139479-what-is-services-live-.html and https://www.planningcenter.com/blog/live-3
 
+## After a restart
+
+The kiosk reads the last committed timer and ignores unfinished temporary writes.
+It can rebuild the selected items offline from the saved service order and item
+positions, or from the automatic schedule. A damaged undo record or history
+checkpoint does not prevent playback. A manual countdown whose published time
+is missing switches to Full item length and keeps its current countdown.
+
+If the file is incomplete or the selection cannot be recovered, the kiosk starts
+idle. Starting the app leaves the file in place. Load the plan again to replace it.
+
 ## Remote protocol
 
 GET /api/timer reports capabilities.timingModes=1, timingMode=duration or schedule, planTimeId, revision, index, now, deadline and remaining. The existing schedule field indicates active automatic playback, not the manually advancing schedule-aligned mode. A client should continue displaying the server-provided deadline (or frozen remaining) and must not implement an independent clock schedule.
