@@ -215,7 +215,7 @@ struct CompactTimer: View {
   var body: some View {
     Group {
       if let session = model.session, let timer = session.timer, timer.loaded {
-        let locked = !session.canOperate || timer.held
+        let locked = !session.canControl || timer.held
         VStack(spacing: 12) {
           TimerFace(timer: timer, size: 52)
           HStack {

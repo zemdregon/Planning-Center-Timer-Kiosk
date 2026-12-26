@@ -35,6 +35,7 @@ struct TimerState {
   let running, held, canUndo, canSchedule, showNext, anchored: Bool
   let schedule, planTimeID, cue, lastAction: String?
   let variance, finish: Double?
+  let control: TimerControl?
   let automation: CueStatus?
   let role: String
   private let remainingAtRead: Double
@@ -54,6 +55,7 @@ struct TimerState {
       guard let text = time["startsAt"] as? String, let start = format.date(from: text) ?? precise.date(from: text) else { return nil }
       return Time(id: time["id"] as? String ?? "", start: start)
     }
+    control = TimerControl(json["control"] as? JSON)
     automation = CueStatus(timer: json)
     revision = json["revision"] as? String ?? ""
     serviceID = json["id"] as? String
@@ -121,6 +123,20 @@ struct TimerState {
   var isAdmin: Bool { timer?.role == "admin" }
   var canOperate: Bool { timer != nil && timer?.role != "viewer" }
 
+  var canControl: Bool { canOperate && timer?.control?.allowsPlayback != false }
+
+  func changeControl(_ action: String, revision: String) {
+    attempt { [self] in
+      do {
+        try await connection.post("timer/control", ["action": action, "revision": revision])
+      } catch {
+        await refreshTimer()
+        throw error
+      }
+      await refreshTimer()
+    }
+  }
+
   /// Polls until the task is cancelled or the session ends.
   func run() async {
     var turn = 0
@@ -171,7 +187,7 @@ struct TimerState {
   }
 
   func command(_ action: String, _ arguments: JSON = [:]) {
-    guard let timer, !busy else { return }
+    guard let timer, !busy, canControl || (action == "hold" && canOperate) else { return }
     attempt { [self] in
       busy = true
       defer { busy = false }
@@ -185,7 +201,7 @@ struct TimerState {
   }
 
   func setCues(_ enabled: Bool, revision: String) {
-    guard canOperate else { return }
+    guard canOperate, !enabled || canControl else { return }
     attempt { [self] in
       try await connection.post("cues/enabled", ["enabled": enabled, "revision": revision])
       await refreshTimer()
