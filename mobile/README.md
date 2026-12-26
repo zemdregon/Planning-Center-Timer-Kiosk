@@ -133,6 +133,16 @@ For release compilation without publishing, run `flutter build appbundle --relea
 
 The [Mobile workflow](../.github/workflows/mobile.yml) runs the analyzer and tests, builds the phone, Wear OS, Android TV and unsigned iOS apps, and opens the debug TV app on an Android TV emulator. `tool/tv_screens.js` walks that app through setup, sign-in, ready, timer and external-kiosk screens. Download the `tv-screens` and `android-apps` artifacts from the workflow run.
 
+## Android languages
+
+Android widgets and notifications use the phone app's saved language, or the
+device language when set to **System**. Wear OS and Android TV follow their own
+device languages. They support Spanish and fall back to English. An Android TV
+following a kiosk requests its own display language. Older kiosks may still
+send their own labels. Keep native strings in each module's `res/values` and
+`res/values-es`. Run `node --test test/android-localization.test.js` from the
+repository root to check keys and formatting arguments.
+
 ## Operator tools (v0.6.0)
 
 - **Stage and timeline:** Enter focus mode for a distraction-free countdown with essential transport controls. The service timeline shows item progress, planned durations, and an estimated finish. A wide phone layout and tablet layout keep the current item and service order visible.

@@ -26,6 +26,20 @@ object HostRuntime {
     @Volatile private var ready = false
     @Volatile private var port = 0
 
+    private suspend fun setLanguage(engine: QuickJs, app: Context) {
+        val language = JSONObject.quote(app.getString(R.string.display_language))
+        engine.evaluate<Any?>("globalThis.TVNativeLanguage = $language")
+    }
+
+    // The foreground host outlives the display activity on a language change.
+    @JvmStatic fun updateLanguage(context: Context) {
+        val app = context.applicationContext
+        worker.execute {
+            val engine = js ?: return@execute
+            runBlocking { setLanguage(engine, app) }
+        }
+    }
+
     @JvmStatic fun start(context: Context, qaPco: Boolean) {
         val app = context.applicationContext
         worker.execute {
@@ -36,7 +50,10 @@ object HostRuntime {
                 engine.define("TVNative") {
                     function("call") { args -> platform.call(args[0] as String, args[1] as String) }
                 }
-                runBlocking { engine.evaluate<Any?>(app.assets.open("service-timer-host.js").bufferedReader().use { it.readText() }) }
+                runBlocking {
+                    setLanguage(engine, app)
+                    engine.evaluate<Any?>(app.assets.open("service-timer-host.js").bufferedReader().use { it.readText() })
+                }
                 js = engine
                 val http = object : NanoHTTPD(0) {
                     override fun serve(session: IHTTPSession): Response {
