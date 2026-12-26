@@ -42,7 +42,7 @@ test('a truncated timer boots idle and stays untouched until a new plan loads su
 test('unusable selections keep good events and completed runs but reject stale controls', async () => {
   const event = { action: 'load', at: start };
   const run = { id: 'previous', plannedSeconds: 90, actualMs: 91000 };
-  for (const damage of [{ index: 5 }, { remaining: 'unknown' }, { order: [null] },
+  for (const damage of [{ index: 5 }, { remaining: 'unknown' }, { deadline: 1e100 }, { order: [null] },
     { itemSlots: [2, 0] }, { schedule: 'early', times: [null] }]) {
     const fixture = createKiosk();
     const raw = JSON.stringify({ ...saved, ...damage, events: [event, null], history: [run, {}] });
@@ -140,4 +140,30 @@ test('the portable bundle starts with an empty or non-object timer file', () => 
     assert.equal(JSON.parse(boot().serviceTimerDisplay('[]')).active, false);
     assert.equal(storage.get(file), raw);
   }
+});
+
+test('malformed display fields do not prevent native clients from reading a valid timer', async () => {
+  const fixture = createKiosk({ now: () => start });
+  fixture.storage.set(file, JSON.stringify({ ...saved, deadline: start + 10000,
+    name: {}, remaining: 'broken', warning: 'one minute', showNext: [], starts: {}, cue: { text: [] } }));
+  const kiosk = fixture.boot();
+  const screen = kiosk.display();
+  assert.equal(screen.title, 'Reading');
+  assert.equal(screen.deadline - screen.now, 10000);
+  assert.equal(screen.warning, 60);
+  assert.equal(screen.view.eyebrow, 'Service Timer');
+  assert.equal(screen.cue, null);
+  assert.equal(screen.remaining, undefined);
+  assert.equal((await kiosk.local('timer')).data.starts, undefined);
+  const paused = await kiosk.local('timer', { action: 'pause', revision: 'saved' });
+  assert.equal(paused.data.remaining, 10000);
+});
+
+test('a saved boolean hold remains a hold for screens and controls', async () => {
+  const fixture = createKiosk({ now: () => start });
+  fixture.storage.set(file, JSON.stringify({ ...saved, hold: true }));
+  const kiosk = fixture.boot();
+  assert.equal(kiosk.display().hold, true);
+  assert.deepEqual((await kiosk.local('timer')).data.hold, {});
+  assert.equal((await kiosk.local('timer', { action: 'start', revision: 'saved' })).status, 409);
 });
