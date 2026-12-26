@@ -160,12 +160,14 @@ function createHost({ store, credentials, tokens, randomToken, challenge, equal,
   const reachable = () => device?.network.addresses() || addresses;
   function snapshot({ local }) {
     const network = local && device?.network.screen() || null;
-    return displaySnapshot({ timer, setup, pairing, location: { addresses: local ? addresses : reachable(), fingerprint }, network, setupRequired: !config.admin,
+    // Only the kiosk's own screen may show the first administrator's setup code.
+    const location = local || config.admin ? { addresses: local ? addresses : reachable(), fingerprint } : null;
+    return displaySnapshot({ timer, setup, pairing, location, network, setupRequired: !config.admin,
       // A TV that asks for this has reached the kiosk over the network.
       offline: local && !demo && (network ? network.offline : !addresses.length),
       pcoConnected, organization: demo ? 'Demo auditorium' : config.organization, localSignIn: local && desktop,
-      // TVs that follow a Linux kiosk may be its only screens, so they show the pairing symbols too.
-      prompts: local || !!linux });
+      // A TV following a computer kiosk can show the phone pairing symbols too.
+      prompts: local || desktop || !!linux });
   }
   function display(current) {
     addresses = current;
