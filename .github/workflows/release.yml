@@ -89,7 +89,7 @@ jobs:
       - name: Checksum the packages
         run: cd out && sha256sum *.deb > checksums-linux.txt
       - name: Attach to the release
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3
         with:
           files: |
             out/*.deb
@@ -131,7 +131,7 @@ jobs:
           path: out
           name: windows
       - name: Attach to the release
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3
         with:
           files: out/*.exe
 
@@ -174,7 +174,7 @@ jobs:
           path: out
           name: macos
       - name: Attach to the release
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3
         with:
           files: out/*.zip
 
@@ -195,7 +195,7 @@ jobs:
       - name: Checksum the source tarball
         run: sha256sum planningcenter-timer-kiosk.tar.gz > checksums.txt
       - name: Attach to the release
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3
         with:
           files: |
             planningcenter-timer-kiosk.tar.gz

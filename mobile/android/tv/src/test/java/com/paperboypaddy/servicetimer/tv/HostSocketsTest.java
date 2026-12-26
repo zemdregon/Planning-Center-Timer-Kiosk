@@ -50,5 +50,40 @@ public final class HostSocketsTest {
             host.close();
             if (!host.isClosed()) throw new AssertionError("The port stayed open");
         }
+        oneDeviceCannotTakeEveryConnection();
+    }
+
+    private static void oneDeviceCannotTakeEveryConnection() throws Exception {
+        java.util.List<Socket> phones = new java.util.ArrayList<>();
+        java.util.List<Socket> served = new java.util.ArrayList<>();
+        ServerSocket raw = new ServerSocket();
+        try (HostSockets host = new HostSockets(raw)) {
+            host.bind(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 100);
+            for (int i = 0; i < HostSockets.PER_DEVICE; i++) {
+                phones.add(new Socket(InetAddress.getLoopbackAddress(), host.getLocalPort()));
+                served.add(host.accept());
+            }
+            Socket extra = new Socket(InetAddress.getLoopbackAddress(), host.getLocalPort());
+            phones.add(extra);
+            raw.setSoTimeout(500);
+            try {
+                host.accept();
+                throw new AssertionError("One device took more than its share");
+            } catch (java.net.SocketTimeoutException expected) { }
+            extra.setSoTimeout(2000);
+            if (extra.getInputStream().read() != -1) throw new AssertionError("The extra connection stayed open");
+            served.get(0).close();
+            served.get(0).close(); // Closing twice frees one place only.
+            phones.add(new Socket(InetAddress.getLoopbackAddress(), host.getLocalPort()));
+            served.add(host.accept());
+            phones.add(new Socket(InetAddress.getLoopbackAddress(), host.getLocalPort()));
+            try {
+                host.accept();
+                throw new AssertionError("A second close freed a second place");
+            } catch (java.net.SocketTimeoutException expected) { }
+        } finally {
+            for (Socket socket : served) socket.close();
+            for (Socket socket : phones) socket.close();
+        }
     }
 }

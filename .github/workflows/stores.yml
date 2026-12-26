@@ -62,7 +62,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
       - run: npm ci
@@ -126,7 +126,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         if: matrix.app == 'phone'
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
