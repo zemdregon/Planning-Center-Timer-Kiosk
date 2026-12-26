@@ -1,6 +1,7 @@
 package com.paperboypaddy.servicetimer.tv;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.Dialog;
 import android.content.Context;
 import android.graphics.Bitmap;
@@ -53,8 +54,9 @@ public class MainActivity extends Activity {
     private Button settingsButton;
     private boolean settingsOpen, hostMode;
     private EditText address, pin, code;
-    private NsdManager nsd;
-    private NsdManager.DiscoveryListener discovery;
+    private Discovery discovery;
+    private AlertDialog serverList;
+    private Button findServers;
     @Override
     public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -75,18 +77,26 @@ public class MainActivity extends Activity {
     @Override
     public void onPause() {
         active = false;
-        generation++;
-        busy = false;
+        // Discard old polls, but a successful enrollment uses up a one-time
+        // code. Keep that request alive through a temporary interruption.
+        if (hostMode || connection != null) {
+            generation++;
+            busy = false;
+        }
         handler.removeCallbacks(ticker);
         handler.removeCallbacks(poller);
         handler.removeCallbacks(hideSettings);
         hideSettings.run();
-        stopDiscovery();
+        if (discovery != null || serverList != null) {
+            stopDiscovery();
+            status.setText(R.string.search_stopped);
+        }
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         super.onPause();
     }
     @Override
     public void onDestroy() {
+        generation++;
         io.shutdownNow();
         super.onDestroy();
     }
@@ -191,6 +201,7 @@ public class MainActivity extends Activity {
         return row;
     }
     private void startLocalHost() {
+        stopDiscovery();
         hostMode = true;
         generation++;
         busy = false;
@@ -222,98 +233,181 @@ public class MainActivity extends Activity {
         add(code);
         status = label(message, 3, KioskColors.ACCENT, false);
         add(status);
-        add(row(button(getString(R.string.find_servers), false, v -> discover()),
+        findServers = button(getString(R.string.find_servers), false, v -> discover());
+        add(row(findServers,
             button(getString(R.string.connect), true, v -> enroll()),
             button(getString(R.string.use_tv), false, v -> startLocalHost())));
         address.requestFocus();
     }
     private void discover() {
         stopDiscovery();
-        nsd = (NsdManager) getSystemService(Context.NSD_SERVICE);
-        status.setText(getString(R.string.searching));
-        discovery = new NsdManager.DiscoveryListener() {
-            public void onDiscoveryStarted(String type) {}
-            public void onDiscoveryStopped(String type) {}
-            public void onStartDiscoveryFailed(String type, int error) {
-                runOnUiThread(
-                    () -> status.setText(getString(R.string.discovery_failed)));
-            }
-            public void onStopDiscoveryFailed(String type, int error) {}
-            public void onServiceLost(NsdServiceInfo service) {}
-            public void onServiceFound(NsdServiceInfo service) {
-                if (discovery != this)
-                    return;
-                nsd.resolveService(service, new NsdManager.ResolveListener() {
-                    public void onResolveFailed(NsdServiceInfo info, int error) {}
-                    public void onServiceResolved(NsdServiceInfo info) {
-                        runOnUiThread(() -> {
-                            if (connection == null && discovery != null && info.getHost() != null) {
-                                String host = info.getHost().getHostAddress();
-                                if (host.contains(":"))
-                                    host = "[" + host + "]";
-                                address.setText("https://" + host + ":" + info.getPort());
-                                status.setText(getString(R.string.found, info.getServiceName()));
-                                stopDiscovery();
-                            }
-                        });
-                    }
-                });
-            }
-        };
+        status.setText(R.string.searching);
         try {
-            nsd.discoverServices("_servicetimer._tcp.", NsdManager.PROTOCOL_DNS_SD, discovery);
+            discovery = new Discovery();
+            handler.postDelayed(discovery.finish, 5000);
+            discovery.nsd.discoverServices("_servicetimer._tcp.", NsdManager.PROTOCOL_DNS_SD, discovery);
         } catch (Exception e) {
             status.setText(getString(R.string.discovery_failed));
             stopDiscovery();
         }
     }
+    private final class Discovery implements NsdManager.DiscoveryListener {
+        final NsdManager nsd = getSystemService(NsdManager.class);
+        final ServerSearch<NsdServiceInfo> search = new ServerSearch<>();
+        NsdManager.ResolveListener resolving;
+        final Runnable finish = () -> {
+            if (discovery != this)
+                return;
+            stopDiscovery();
+            var servers = search.results();
+            if (servers.isEmpty()) {
+                status.setText(R.string.no_kiosks);
+                return;
+            }
+            status.setText("");
+            String[] labels = new String[servers.size()];
+            for (int i = 0; i < labels.length; i++)
+                labels[i] = servers.get(i).getKey() + " · " + servers.get(i).getValue();
+            serverList = new AlertDialog.Builder(MainActivity.this)
+                .setTitle(R.string.choose_kiosk)
+                .setItems(labels, (dialog, index) -> {
+                    if (dialog != serverList)
+                        return;
+                    address.setText(servers.get(index).getValue());
+                    status.setText(R.string.check_fingerprint);
+                    pin.requestFocus();
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .setOnDismissListener(dialog -> {
+                    if (serverList == dialog)
+                        serverList = null;
+                }).show();
+        };
+        public void onDiscoveryStarted(String type) {}
+        public void onDiscoveryStopped(String type) {}
+        public void onStopDiscoveryFailed(String type, int error) {}
+        public void onStartDiscoveryFailed(String type, int error) {
+            runOnUiThread(() -> {
+                if (discovery == this) {
+                    stopDiscovery();
+                    status.setText(R.string.discovery_failed);
+                }
+            });
+        }
+        public void onServiceLost(NsdServiceInfo service) {
+            runOnUiThread(() -> search.lost(service.getServiceName()));
+        }
+        public void onServiceFound(NsdServiceInfo service) {
+            runOnUiThread(() -> {
+                if (discovery == this) {
+                    search.found(service.getServiceName(), service);
+                    resolveNext();
+                }
+            });
+        }
+        private void resolveNext() {
+            NsdServiceInfo service = search.next();
+            if (service == null)
+                return;
+            try {
+                resolving = new NsdManager.ResolveListener() {
+                    public void onResolveFailed(NsdServiceInfo info, int error) {
+                        runOnUiThread(() -> resolved(this, service, null));
+                    }
+                    public void onServiceResolved(NsdServiceInfo info) {
+                        runOnUiThread(() -> resolved(this, service, info));
+                    }
+                };
+                nsd.resolveService(service, resolving);
+            } catch (RuntimeException e) {
+                resolved(resolving, service, null);
+            }
+        }
+        private void resolved(NsdManager.ResolveListener listener, NsdServiceInfo service, NsdServiceInfo result) {
+            if (discovery != this || resolving != listener)
+                return;
+            resolving = null;
+            search.complete(service.getServiceName(), service,
+                result == null || result.getHost() == null ? null : result.getHost().getHostAddress(),
+                result == null ? 0 : result.getPort());
+            resolveNext();
+        }
+    }
     private void stopDiscovery() {
         if (discovery != null) {
+            Discovery previous = discovery;
+            discovery = null;
+            handler.removeCallbacks(previous.finish);
+            if (android.os.Build.VERSION.SDK_INT >= 34 && previous.resolving != null) {
+                try {
+                    previous.nsd.stopServiceResolution(previous.resolving);
+                } catch (RuntimeException ignored) {}
+            }
             try {
-                nsd.stopServiceDiscovery(discovery);
+                previous.nsd.stopServiceDiscovery(previous);
             } catch (Exception ignored) {
             }
-            discovery = null;
         }
+        if (serverList != null) {
+            serverList.dismiss();
+            serverList = null;
+        }
+    }
+    private void enrolling(boolean value) {
+        busy = value;
+        // Keep focus on Connect so a repeat press cannot switch to host mode.
+        for (View field : new View[] {address, pin, code, findServers})
+            field.setEnabled(!value);
     }
     private void enroll() {
         if (busy)
             return;
-        final String endpoint = address.getText().toString(),
-                     fingerprint = pin.getText().toString(),
-                     setupCode = code.getText().toString().trim();
+        stopDiscovery();
+        final Connection candidate;
+        final String setupCode;
+        try {
+            candidate = new Connection(address.getText().toString(), pin.getText().toString(), null);
+            setupCode = DisplaySetup.code(code.getText().toString());
+        } catch (DisplaySetup.Invalid error) {
+            status.setText(switch (error.field) {
+                case ADDRESS -> R.string.invalid_address;
+                case FINGERPRINT -> R.string.invalid_fingerprint;
+                case CODE -> R.string.invalid_code;
+            });
+            return;
+        }
         final long attempt = ++generation;
-        busy = true;
+        enrolling(true);
         status.setText(getString(R.string.verifying));
         io.execute(() -> {
             try {
-                Connection candidate = new Connection(endpoint, fingerprint, null);
                 JSONObject result =
                     candidate.request("enroll", new JSONObject().put("code", setupCode),
                         getString(R.string.display_language), () -> generation == attempt);
                 Connection saved =
                     new Connection(candidate.address, candidate.pin, result.getString("token"));
                 runOnUiThread(() -> {
-                    if (generation != attempt || !active)
+                    if (generation != attempt || isFinishing())
                         return;
                     try {
                         saved.save(this);
                     } catch (Exception e) {
-                        busy = false;
+                        enrolling(false);
                         status.setText(getString(R.string.save_failed));
                         return;
                     }
                     busy = false;
-                    stopDiscovery();
                     connection = saved;
                     screen();
                 });
             } catch (Exception e) {
                 runOnUiThread(() -> {
-                    if (generation == attempt) {
-                        busy = false;
+                    if (generation == attempt && !isFinishing()) {
+                        enrolling(false);
                         status.setText(e instanceof Connection.Unauthorized
                                 ? getString(R.string.code_rejected)
+                                : e instanceof Connection.DisplayLimit
+                                ? getString(R.string.display_limit)
                                 : getString(R.string.connection_failed));
                     }
                 });
@@ -479,7 +573,8 @@ public class MainActivity extends Activity {
             try {
                 long sent = SystemClock.elapsedRealtime();
                 JSONObject result = local ? HostRuntime.display() : current.request("snapshot", null,
-                    getString(R.string.display_language), () -> attempt == generation && !DisplayResponse.expired(sent, SystemClock.elapsedRealtime()));
+                    getString(R.string.display_language),
+                    () -> attempt == generation && !DisplayResponse.expired(sent, SystemClock.elapsedRealtime()));
                 if (result.optJSONObject("view") == null)
                     result.put("view", legacyView(result));
                 long stamp = DisplayResponse.sampledAt(local, sent, SystemClock.elapsedRealtime());

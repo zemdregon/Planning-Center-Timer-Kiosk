@@ -240,15 +240,20 @@ function mountPlanningCenter(api, host) {
   }
   async function plans(req, res) {
     const signal = host.signal(req, res);
+    const version = setup.connectionVersion();
     const apiKey = await host.credential();
     if (!apiKey) throw new SetupError(400, 'Sign in to Planning Center first.', 'unauthorized');
     // Only share a read while it is in flight. A later visit must see edits,
     // and a new Planning Center connection needs a fresh catalog.
-    if (catalog?.apiKey === apiKey) return catalog.read;
-    const read = pco.listPlanGroups({ apiKey, signal });
-    catalog = { apiKey, read };
-    try { return await read; }
-    finally { if (catalog?.read === read) catalog = undefined; }
+    if (catalog?.apiKey !== apiKey || catalog.version !== version) {
+      catalog = { apiKey, version, read: pco.listPlanGroups({ apiKey, signal }) };
+    }
+    const current = catalog;
+    try {
+      const groups = await current.read;
+      if (version !== setup.connectionVersion()) throw new SetupError(409, 'Planning Center connection changed. Choose the service again.');
+      return groups;
+    } finally { if (catalog === current) catalog = undefined; }
   }
   const flatten = groups => groups.flatMap(group => group.serviceTypes.flatMap(type => type.plans));
 

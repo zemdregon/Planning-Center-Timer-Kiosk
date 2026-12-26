@@ -55,6 +55,7 @@
   "Planning Center did not say who signed in. Try again.": "Planning Center no indicó quién inició sesión. Vuelve a intentarlo.",
   "Planning Center rate limit reached (429); try again in a moment": "Se alcanzó el límite de solicitudes de Planning Center (429). Vuelve a intentarlo en un momento.",
   "Planning Center rejected the API key (401/403)": "Planning Center rechazó la clave de API (401/403).",
+  "Planning Center connection changed. Choose the service again.": "Cambió la conexión con Planning Center. Vuelve a elegir el servicio.",
   "Planning Center returned an incomplete list. Try again.": "Planning Center devolvió una lista incompleta. Vuelve a intentarlo.",
   "Planning Center returned an incomplete sign-in response.": "Planning Center devolvió una respuesta de inicio de sesión incompleta.",
   "Planning Center took too long to answer. Try again.": "Planning Center tardó demasiado en responder. Vuelve a intentarlo.",

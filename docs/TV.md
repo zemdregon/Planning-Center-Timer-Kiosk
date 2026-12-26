@@ -60,6 +60,12 @@ history and accounts work as on every other kiosk.
    Only the kiosk's own screen shows the code for creating the first administrator
    or setting up its network.
 
+On Android TV, **Find servers** searches for five seconds. Choose a kiosk by
+name and address. Cancel leaves your typed address alone. If no kiosk appears,
+enter its HTTPS address and port by hand. The TV checks the address, fingerprint
+and 20-character code before connecting. If you briefly switch away during
+setup, return to the same screen and let it finish before requesting a new code.
+
 The TV shows the current item and countdown, the next item, holds, overtime and
 stage cues. If it hears nothing from the kiosk for about ten seconds, it hides the
 countdown and says that the connection is lost. This also happens if the saved

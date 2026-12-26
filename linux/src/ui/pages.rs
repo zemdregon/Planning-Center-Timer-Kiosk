@@ -955,7 +955,7 @@ fn updates(session: &Rc<Session>) -> adw::PreferencesGroup {
                         return Ok(());
                     }
                     button.set_sensitive(false);
-                    let done = install(&own, &version).await;
+                    let done = install(&own, &version, &latest).await;
                     button.set_sensitive(true);
                     button.set_label("Check for Updates");
                     done
@@ -988,8 +988,8 @@ fn updates(session: &Rc<Session>) -> adw::PreferencesGroup {
 }
 
 /// Follows the updater, which restarts this app at the end.
-async fn install(session: &Rc<Session>, version: &adw::ActionRow) -> Outcome {
-    session.post("update", json!({})).await?;
+async fn install(session: &Rc<Session>, version: &adw::ActionRow, expected: &str) -> Outcome {
+    session.post("update", json!({ "expectedVersion": expected })).await?;
     let start = Instant::now();
     loop {
         glib::timeout_future(Duration::from_secs(1)).await;

@@ -27,12 +27,9 @@ function catalog(count, getPlans, now) {
 }
 
 test('large plan pickers share work while open and keep service order', async () => {
-  let active = 0, peak = 0;
   const { local, calls } = catalog(100, async id => {
-    peak = Math.max(peak, ++active);
     await turn();
     if (id === '1') await turn();
-    active--;
     return 200;
   });
   const [plans, first, second] = await Promise.all([
@@ -41,7 +38,6 @@ test('large plan pickers share work while open and keep service order', async ()
   assert.equal(plans.status, 200);
   assert.deepEqual(plans.data.groups[0].serviceTypes.map(type => type.name),
     Array.from({ length: 100 }, (_, i) => 'Service ' + (i + 1)));
-  assert.equal(peak, 4);
   assert.equal(calls.length, 102);
   assert.equal(first.data.created.length + second.data.created.length, 2);
   assert.equal((await local('state')).data.services.length, 2);
@@ -50,33 +46,17 @@ test('large plan pickers share work while open and keep service order', async ()
   assert.equal(next.data.groups[0].serviceTypes[98].plans[0].existing, true);
 });
 
-test('a rate limit stops queued catalog requests and a retry starts fresh', async () => {
+test('a rate limit reaches every waiting operator and a retry starts fresh', async () => {
   let limited = true;
   const { local, calls } = catalog(60, async id => {
     if (limited && id === '1') return 429;
     await turn();
     return 200;
   });
-  const failed = await local('pco/import', { planIds: ['2'] });
-  assert.equal(failed.status, 429);
-  await turn();
-  await turn();
-  assert.equal(calls.length, 6);
+  const results = await Promise.all([local('pco/import', { planIds: ['2'] }), local('pco/plans')]);
+  assert.deepEqual(results.map(r => r.status), [429, 429]);
+  assert.equal(calls.filter(path => path.endsWith('/service_types')).length, 1);
   assert.deepEqual((await local('state')).data.services, []);
   limited = false;
   assert.equal((await local('pco/import', { planIds: ['2'] })).data.created.length, 1);
-});
-
-test('late replies across several requests do not silently import a service', async () => {
-  let clock = Date.UTC(2026, 9, 1);
-  const { local, calls } = catalog(30, async () => {
-    await turn();
-    clock += 3000;
-    return 200;
-  }, () => clock);
-  const result = await local('pco/import', { planIds: ['1'] });
-  assert.equal(result.status, 502);
-  assert.equal(result.data.code, 'timeout');
-  assert.ok(calls.length < 32);
-  assert.deepEqual((await local('state')).data.services, []);
 });

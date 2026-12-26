@@ -13,11 +13,6 @@ final class DisplayTime {
         lost = !local && DisplayResponse.expired(requested, now);
     }
 
-    // Estimate when the kiosk read its clock, including half of the trip to the TV.
-    static long midpoint(long sent, long received) {
-        return sent + (received - sent) / 2;
-    }
-
     long remaining(Long deadline, long kioskNow, long paused) {
         return deadline == null ? paused : deadline - kioskNow - age;
     }

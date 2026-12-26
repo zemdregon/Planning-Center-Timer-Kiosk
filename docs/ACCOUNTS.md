@@ -96,6 +96,9 @@ stores that church's id. From then on:
 - Connecting again with an account from another church is refused.
 - **Disconnect** clears the church, forgets its people, cancels pending sign-ins
   and ends every Planning Center session. Kiosk accounts stay signed in.
+- Disconnecting or signing the kiosk in again cancels pending plan selections,
+  imports, previews and loads. The current timer keeps running. Open **Choose
+  service** again to use the new connection.
 
 A kiosk that was connected before this existed must be connected once more
 before people can use their Planning Center accounts.

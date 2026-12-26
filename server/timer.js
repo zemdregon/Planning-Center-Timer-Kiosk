@@ -235,7 +235,7 @@ class PlanError extends Error {
 }
 
 // `connected` reports whether any screen is currently showing this timer.
-module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, connected, activate, output, control, elapsedMs = Date.now }) {
+module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, connectionVersion, connected, activate, output, control, elapsedMs = Date.now }) {
   const file = configPath && configPath + '.timer.json';
   let retryAt = null;
   let state = { revision: randomUUID(), events: [], history: [] };
@@ -341,6 +341,7 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
       ...(cues && { automation: cues.status({ ...view, now }) }) });
   }
   async function readPlan(id) {
+    const version = connectionVersion();
     const service = findService(id);
     if (!service) throw new PlanError(404, 'Select a saved service.');
     const opts = { signal: AbortSignal.timeout(20000), apiKey: await pcoApiKey() };
@@ -349,6 +350,7 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
     const type = service.serviceTypeId || await pco.resolveServiceTypeId(plan, opts);
     if (!/^\d+$/.test(type) || !/^\d+$/.test(plan)) throw new PlanError(400, 'Import this service from Planning Center first.');
     const [items, rawTimes] = await Promise.all([pco.listItems(plan, type, opts), pco.listPlanTimes(plan, type, opts)]);
+    if (version !== connectionVersion()) throw new PlanError(409, 'Planning Center connection changed. Choose the service again.');
     if (!items.length) throw new PlanError(422, 'This plan has no items.');
     const times = rawTimes.filter(t => Number.isFinite(Date.parse(t.startsAt))).sort((a,b) => Date.parse(a.startsAt) - Date.parse(b.startsAt) || String(a.id).localeCompare(String(b.id)));
     return { id: service.id, name: service.name, serviceId: plan, items, times, planHash: journal.fingerprint(items, times) };

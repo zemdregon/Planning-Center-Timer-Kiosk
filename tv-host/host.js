@@ -82,7 +82,7 @@ function createHost({ store, credentials, tokens, randomToken, challenge, equal,
     setEnabled: singleController => save({ ...config, singleController }),
   });
   const timer = mountTimer(api, { configPath, elapsedMs, control, findService: id => config.services.find(s => s.id === id),
-    pcoApiKey: host.credential, connected, activate() {},
+    pcoApiKey: host.credential, connectionVersion: setup.connectionVersion, connected, activate() {},
     output: !demo && typeof cueHttp === 'function' ? {
       cueHttp, config: () => config, save: changes => save({ ...config, ...changes }),
     } : null });

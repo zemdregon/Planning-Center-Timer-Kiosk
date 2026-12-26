@@ -12,7 +12,7 @@ public final class DisplayTimeTest {
 
         // The server uses a wall clock unrelated to Android's elapsed time.
         long sent = opened + 12_000;
-        long sample = DisplayTime.midpoint(sent, sent + 600);
+        long sample = DisplayResponse.sampledAt(false, sent, sent + 600);
         DisplayTime back = new DisplayTime(false, sent, sample, sent + 800);
         check(!back.lost && back.age == 500, "recover with transit and render delay");
         long kioskNow = 1_800_000_000_000L;

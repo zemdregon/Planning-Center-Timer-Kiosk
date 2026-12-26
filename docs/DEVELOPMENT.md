@@ -59,10 +59,8 @@ node_modules/check-presenter
 ```
 
 When several operators open the plan picker or import at once, the kiosk shares
-the current Planning Center catalog request. It reads up to four service types
-at once and discards the result after answering. Catalog and plan reads each
-have a 20-second budget across pages. A native request can still finish after
-that deadline, but the kiosk ignores its result.
+the current Planning Center catalog request. It discards the result after
+answering, so reopening the picker will reflect changes to the plans.
 
 Both Mac apps run in the App Sandbox, which TestFlight requires. `macos/Mac.entitlements`
 lets them use the network and nothing else. Debug builds can also use `/private/tmp`,

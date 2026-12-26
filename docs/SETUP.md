@@ -161,6 +161,14 @@ for the timeout and the emergency controls that remain available.
 
 See [ProPresenter cues](CUES-PLAN.md) for timing and emergency hold behavior.
 
+## Check for updates
+
+In **Settings**, choose **Check for Updates**. With **Offer beta versions**
+on, the kiosk checks the 20 most recent releases and offers the highest
+compatible version number, including stable versions. A dedicated kiosk
+checks again when you confirm the installation. If a different version is
+available by then, check again and review the new offer.
+
 ## Move an older kiosk to this version
 
 Releases up to 2026.8.5-beta.2 used a web server and a Chromium window. To move, install
