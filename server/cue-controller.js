@@ -10,12 +10,15 @@ function mountCues(api, { config, save, cueHttp, read, persist, scheduled }) {
   const service = () => config().services.find(item => item.id === read().id);
   const cues = () => service()?.cues || [];
   const items = () => (read().order || read().items || []).filter(item => item.id);
-  const revision = () => (read().run?.id || '-') + ':' + (config().cuesRevision || '-');
+  // A stop invalidates delayed enable requests, even if the same service
+  // and settings are still loaded. Stopping never needs a fresh snapshot.
+  const revision = () => [read().run?.id, config().cuesRevision, read().automation?.stop].join(':');
   const enabled = () => !!config().proPresenter && read().automation?.armed === revision();
   const position = (state, now) => ({ ...scheduled(state, now), now });
+  const key = cue => cue.itemId + ':' + cue.id;
   const pending = () => {
     const used = new Set(read().automation?.used);
-    return cues().filter(cue => !used.has(cue.id));
+    return cues().filter(cue => !used.has(key(cue)));
   };
   const sending = new Set();
   function status(view) {
@@ -48,8 +51,8 @@ function mountCues(api, { config, save, cueHttp, read, persist, scheduled }) {
     const batch = [];
     let recent = ledger.recent;
     for (const { cue, at, missed } of [...elapsed, ...changed]) {
-      if (used.has(cue.id)) continue;
-      used.add(cue.id);
+      if (used.has(key(cue))) continue;
+      used.add(key(cue));
       // An interrupted send stays failed until its success is confirmed.
       const record = { cue, at, status: missed ? 'missed' : 'failed' };
       recent = [record, ...recent].slice(0, 10);
@@ -71,20 +74,42 @@ function mountCues(api, { config, save, cueHttp, read, persist, scheduled }) {
     } catch { return false; }
     finally { inFlight--; }
   }
-  function committed(batch, now) {
-    checkedAt = now;
-    for (const record of batch) {
-      if (Date.now() - record.at > 2000) { record.status = 'missed'; continue; }
-      sending.add(record);
-      void deliver(record.cue).then(sent => {
-        sending.delete(record);
-        const ledger = read().automation;
-        if (!sent || !ledger?.recent.includes(record)) return;
-        const recent = ledger.recent.map(item => item === record ? { ...record, status: 'sent' } : item);
-        try { persist({ ...read(), automation: { ...ledger, recent } }); }
-        catch { /* Reservation already saved. Never send twice. */ }
-      });
+  function finish(record, status) {
+    sending.delete(record);
+    const ledger = read().automation;
+    if (status === record.status || !ledger?.recent.includes(record)) return;
+    const recent = ledger.recent.map(item => item === record ? { ...record, status } : item);
+    try { persist({ ...read(), automation: { ...ledger, recent } }); }
+    catch { /* Reservation already saved. Never send twice. */ }
+  }
+
+  // Preserve the order of automatic commands. A slow "show" must not
+  // overwrite a later "clear". Superseded work never reaches a new target.
+  const queue = [];
+  let draining = false;
+  async function drain() {
+    draining = true;
+    while (queue.length) {
+      const { record, version } = queue.shift();
+      if (revision() !== version || !enabled() || Date.now() - record.at > 2000) {
+        finish(record, 'missed');
+        continue;
+      }
+      finish(record, await deliver(record.cue) ? 'sent' : 'failed');
     }
+    draining = false;
+  }
+  function committed(batch, now, action) {
+    checkedAt = now;
+    if (action === 'hold' || action === 'releaseHold') {
+      for (const { record } of queue.splice(0)) finish(record, 'missed');
+    }
+    for (const record of batch) {
+      if (sending.size >= 8) continue; // Already reserved as failed.
+      sending.add(record);
+      queue.push({ record, version: revision() });
+    }
+    if (!draining && queue.length) void drain();
   }
   function tick() {
     if (!enabled()) return;
@@ -135,7 +160,14 @@ function mountCues(api, { config, save, cueHttp, read, persist, scheduled }) {
     }
     if (body.enabled !== enabled()) {
       const ledger = read().automation || { used: [], recent: [] };
-      persist({ ...read(), automation: { ...ledger, armed: body.enabled ? revision() : null, at: now } });
+      // A rule can move away from an item and back. Keep its old matches
+      // until the rule itself is deleted, so edits cannot replay it.
+      const active = new Set(cues().map(cue => cue.id));
+      const used = ledger.used.filter(match => active.has(match.split(':')[1]));
+      const next = { ...ledger, at: now, used,
+        armed: body.enabled ? revision() : null };
+      if (!body.enabled) next.stop = randomUUID();
+      persist({ ...read(), automation: next });
       checkedAt = now;
     }
     respond(req, res);

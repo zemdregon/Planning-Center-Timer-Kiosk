@@ -259,7 +259,7 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
     next.events = journal.appendEvent(state.events, action, actor, now, scheduled(next, now), detail);
     const batch = cues?.reserve(next, action, now);
     save(next, now);
-    cues?.committed(batch, now);
+    cues?.committed(batch, now, action);
   }
   function close(actor, reason = 'deselect') {
     if (!state.items) {
