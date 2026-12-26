@@ -166,9 +166,11 @@ function startMockPco({ requiredAuth, rateLimited = false, catalog, items = [{ t
         port: server.address().port,
         server,
         requestedPaths,
-        close: () => new Promise(resolve => {
-          server.close(resolve);
-          server.closeAllConnections();
+        close: () => new Promise((res) => {
+          server.close(res);
+          // The client throws on e.g. 429 without reading the error body.
+          // Don't wait for keep-alive timeouts after the test is finished.
+          server.closeAllConnections?.();
         }),
       });
     });

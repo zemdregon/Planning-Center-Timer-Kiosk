@@ -40,6 +40,10 @@ that file inside a native app:
 Linux one. Every app's build does this by itself. The file includes the QR
 generator's license and, where used, the bcryptjs license.
 
+Windows runs `node design/icons.js <folder> kiosk --ico-only` (or `remote`)
+to draw just its executable and tray icon. Omit `--ico-only` to also generate
+the Mac icon. The Linux build uses `node design/icons.js <folder> linux`.
+
 Linux, Windows and Android TV release builds append `--release` to omit the
 synthetic Planning Center and TV demo responses. The Linux and Windows installers
 check for test data before packaging. Android TV generates separate assets for
