@@ -146,6 +146,11 @@ Use **Production tools** for the grouped multi-kiosk dashboard, pre-service read
 
 On iPhone, the widget and Live Activity use the same paused time as the phone, including hours and a plus sign for overtime. The widget keeps the timer value available to VoiceOver. The Dynamic Island icon identifies a running timer, a pause or an emergency hold for VoiceOver.
 
+Wear OS waits up to five seconds for a command reply. New countdown snapshots
+from the same kiosk keep the buttons disabled while a command is pending.
+Update both apps to match each reply to its command. If no reply arrives,
+check the phone before trying again.
+
 Android checks the saved reminder when an alarm arrives. Canceling a reminder
 silences a queued alarm. Moving the reminder to a later time keeps the new
 schedule even if the phone has already queued the earlier alarm.

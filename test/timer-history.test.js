@@ -159,6 +159,20 @@ test('manual history continues after a clock reset while running or paused', asy
   assert.equal((await local('timer/history')).data.active.actualMs, 12000);
 });
 
+test('manual takeover begins measuring immediately after a clock reset', async () => {
+  let now = start;
+  const kiosk = legacyKiosk(() => now, {
+    schedule: 'early', times: [{ id: 'early', startsAt: new Date(start - 3600000).toISOString() }],
+  });
+  const { local } = kiosk.boot();
+  now -= 3600000;
+  const jump = await local('timer', { action: 'jump', index: 0, indexAtClick: 0, revision: 'old' });
+  assert.equal(jump.status, 200);
+  assert.equal(jump.data.schedule, null);
+  now += 4000;
+  assert.equal((await local('timer/history')).data.active.actualMs, 4000);
+});
+
 test('only the newest 100 runs and 250 actions survive, including in the summary', async () => {
   const history = Array.from({ length: 100 }, (_, i) => ({
     id: 'run-' + i, plannedSeconds: 10, actualMs: i === 0 ? 30000 : 10000,

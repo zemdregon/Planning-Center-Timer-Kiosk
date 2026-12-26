@@ -28,7 +28,9 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener, MessageClien
     private val handler = Handler(Looper.getMainLooper())
     private var snapshot: JSONObject? = null
     private var node: String? = null
-    private var pending = false
+    private val commands = WatchCommands()
+    private var updates = 0L
+    private var listening = false
     private var status = "Open Service Timer on your phone"
     private lateinit var header: TextView
     private lateinit var item: TextView
@@ -66,16 +68,96 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener, MessageClien
         setContentView(ScrollView(this).apply { isFillViewport=true; setBackgroundColor(Color.rgb(12,14,23)); addView(content) })
         render()
     }
-    override fun onStart() { super.onStart(); Wearable.getDataClient(this).addListener(this); Wearable.getMessageClient(this).addListener(this)
-        Wearable.getDataClient(this).dataItems.addOnSuccessListener { items -> try { for(item in items){ if(item.uri.path=="/servicetimer/snapshot") receive(item.uri.host,DataMapItem.fromDataItem(item).dataMap.getString("payload")) } } finally { items.release() } }
+    override fun onStart() {
+        super.onStart()
+        listening = true
+        val version = ++updates
+        Wearable.getDataClient(this).addListener(this)
+        Wearable.getMessageClient(this).addListener(this)
+        Wearable.getDataClient(this).dataItems.addOnSuccessListener { items ->
+            try {
+                // A live update can arrive before this cached read completes.
+                if (version == updates) for (item in items) {
+                    if (item.uri.path == "/servicetimer/snapshot") {
+                        receive(item.uri.host, DataMapItem.fromDataItem(item).dataMap.getString("payload"))
+                    }
+                }
+            } finally { items.release() }
+        }
         handler.post(refresh)
     }
-    override fun onStop() { handler.removeCallbacksAndMessages(null); Wearable.getDataClient(this).removeListener(this); Wearable.getMessageClient(this).removeListener(this); super.onStop() }
-    override fun onDataChanged(events:DataEventBuffer){try { for(event in events) if(event.type==DataEvent.TYPE_CHANGED && event.dataItem.uri.path=="/servicetimer/snapshot") receive(event.dataItem.uri.host,DataMapItem.fromDataItem(event.dataItem).dataMap.getString("payload")) } finally { events.release() }}
-    private fun receive(source:String?,payload:String?) { runOnUiThread { node=source; snapshot=try { payload?.takeUnless{it=="null"}?.let{JSONObject(it)} }catch(_:Exception){null}; pending=false; status=if(snapshot==null) "Open Service Timer on your phone" else "Synced from phone"; render() } }
-    override fun onMessageReceived(event:MessageEvent){ if(event.path!="/servicetimer/reply"||event.sourceNodeId!=node)return; runOnUiThread{ pending=false; val reply=try{JSONObject(String(event.data,Charsets.UTF_8))}catch(_:Exception){null}; status=if(reply?.optBoolean("ok")==true) "Command confirmed" else "Refresh on phone";render() } }
-    private fun enabled():Boolean { val value=snapshot?:return false;return node!=null&&!pending&&value.optBoolean("controlsEnabled")&&!value.optBoolean("held")&&System.currentTimeMillis()-value.optLong("synchronizedAtMs")<=15000 }
-    private fun send(action:String){val value=snapshot?:return;val phone=node?:return;if(!enabled())return;pending=true;status="Sending…";render();val payload=JSONObject().put("identity",value.optString("identity")).put("revision",value.optString("revision")).put("index",value.optInt("index")).put("action",action);Wearable.getMessageClient(this).sendMessage(phone,"/servicetimer/command",payload.toString().toByteArray()).addOnFailureListener{pending=false;status="Phone unavailable";render()};handler.postDelayed({if(pending){pending=false;status="Refresh on phone";render()}},5000)}
+
+    override fun onStop() {
+        listening = false
+        handler.removeCallbacksAndMessages(null)
+        Wearable.getDataClient(this).removeListener(this)
+        Wearable.getMessageClient(this).removeListener(this)
+        receive(null, null)
+        super.onStop()
+    }
+
+    override fun onDataChanged(events: DataEventBuffer) {
+        try {
+            if (!listening) return
+            for (event in events) {
+                val item = event.dataItem
+                if (item.uri.path != "/servicetimer/snapshot") continue
+                if (event.type == DataEvent.TYPE_CHANGED) {
+                    receive(item.uri.host, DataMapItem.fromDataItem(item).dataMap.getString("payload"))
+                } else if (event.type == DataEvent.TYPE_DELETED && item.uri.host == node) {
+                    receive(null, null)
+                }
+            }
+        } finally { events.release() }
+    }
+
+    private fun receive(source: String?, payload: String?) {
+        updates++
+        node = source
+        snapshot = try { payload?.takeUnless { it == "null" }?.let { JSONObject(it) } }
+            catch (_: Exception) { null }
+        commands.update(source, snapshot?.optString("identity"), snapshot?.optBoolean("commandIds") == true)
+        if (!commands.pending()) {
+            status = if (snapshot == null) "Open Service Timer on your phone" else "Synced from phone"
+        }
+        render()
+    }
+
+    override fun onMessageReceived(event: MessageEvent) {
+        if (event.path != "/servicetimer/reply") return
+        val reply = try { JSONObject(String(event.data, Charsets.UTF_8)) } catch (_: Exception) { return }
+        finishCommand(event.sourceNodeId, reply.optString("commandId"),
+            if (reply.optBoolean("ok")) "Command confirmed" else "Refresh on phone")
+    }
+
+    private fun finishCommand(phone: String, id: String, text: String) {
+        if (!commands.finish(phone, id)) return
+        status = text
+        render()
+    }
+
+    private fun enabled(): Boolean {
+        val value = snapshot ?: return false
+        return commands.enabled(value.optBoolean("controlsEnabled"), value.optBoolean("held"),
+            value.optLong("synchronizedAtMs"), System.currentTimeMillis())
+    }
+
+    private fun send(action: String) {
+        val value = snapshot ?: return
+        val phone = node ?: return
+        if (!enabled()) return
+        val id = commands.begin()
+        status = "Sending…"
+        render()
+        val payload = JSONObject().put("identity", value.optString("identity"))
+            .put("revision", value.optString("revision")).put("index", value.optInt("index"))
+            .put("action", action).put("commandId", id)
+        Wearable.getMessageClient(this).sendMessage(phone, "/servicetimer/command",
+            payload.toString().toByteArray()).addOnFailureListener {
+                finishCommand(phone, id, "Phone unavailable")
+            }
+        handler.postDelayed({ finishCommand(phone, id, "Refresh on phone") }, 5000)
+    }
     private fun render(){val value=snapshot;header.text=value?.optString("kioskName")?:"SERVICE TIMER";item.text=value?.let { listOfNotNull(it.optString("title"), it.optString("timingMode").takeIf { mode -> mode.isNotBlank() }).joinToString("\n") }?:"No shared countdown";val running=value?.optBoolean("running")==true;val held=value?.optBoolean("held")==true
         val remaining = if (running) value.optLong("deadlineMs") - System.currentTimeMillis()
             else value?.optLong("remainingMs") ?: 0L
@@ -83,6 +165,18 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener, MessageClien
         clock.setTextColor(if(held||remaining<0)Color.rgb(255,145,156)else if(value!=null&&remaining<=value.optInt("warningSeconds",60)*1000L)Color.rgb(255,202,119)else paper)
         next.text=value?.optString("next")?.takeUnless{it.isEmpty()||it=="null"}?.let{"Next: $it"}?:""
         play.visibility = if(value == null) View.GONE else View.VISIBLE;navigation.visibility = play.visibility
-        play.text=if(running)"Pause" else "Start";play.isEnabled=enabled();previous.isEnabled=enabled()&&(value?.optInt("index",0)?:0)>0;forward.isEnabled=enabled() && value != null && value.optInt("index")+1 < value.optInt("itemCount");detail.text=when{value==null->status;held->"Emergency hold";System.currentTimeMillis()-value.optLong("synchronizedAtMs")>15000->"Last synced · Open phone";!value.optBoolean("controlsEnabled")->"Open phone to control";else->status}}
+        val controls = enabled()
+        play.text = if (running) "Pause" else "Start"
+        play.isEnabled = controls
+        previous.isEnabled = controls && (value?.optInt("index", 0) ?: 0) > 0
+        forward.isEnabled = controls && value != null && value.optInt("index") + 1 < value.optInt("itemCount")
+        detail.text = when {
+            value == null -> status
+            held -> "Emergency hold"
+            !WatchCommands.fresh(value.optLong("synchronizedAtMs"), System.currentTimeMillis()) -> "Last synced · Open phone"
+            !value.optBoolean("controlsEnabled") -> "Open phone to control"
+            else -> status
+        }
+    }
     private fun dp(value:Int):Int=(value*resources.displayMetrics.density).toInt()
 }

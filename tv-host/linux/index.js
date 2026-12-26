@@ -29,20 +29,27 @@ function createLinux({ call, run, now = Date.now }) {
     const updates = () => getUpdateInfo({ repo: info.updateRepo, version: info.version, includePrereleases: config().update.includePrereleases });
 
     api.post('/api/settings', (req, res) => {
-      const { tvAutoOn, tvLeadMinutes, rebootCron, updatePrereleases } = req.body || {};
+      if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+        return res.status(400).json({ error: 'Send the settings as a JSON object.' });
+      }
+      const { tvAutoOn, tvLeadMinutes, rebootCron, updatePrereleases } = req.body;
+      if ([tvAutoOn, updatePrereleases].some(value => value !== undefined && typeof value !== 'boolean')) {
+        return res.status(400).json({ error: 'Use true or false for TV auto-on and beta updates.' });
+      }
       const { tv, reboot, update } = config();
       const next = { tv: { ...tv }, reboot: { ...reboot }, update: { ...update } };
-      if (tvAutoOn !== undefined) next.tv.autoOn = !!tvAutoOn;
+      if (tvAutoOn !== undefined) next.tv.autoOn = tvAutoOn;
       if (tvLeadMinutes !== undefined) {
         if (!Number.isInteger(tvLeadMinutes) || tvLeadMinutes < 0 || tvLeadMinutes > 600) return res.status(400).json({ error: 'Choose 0 to 600 minutes.' });
         next.tv.leadMinutes = tvLeadMinutes;
       }
       if (rebootCron !== undefined) {
-        const cron = rebootCron === null ? null : cronFromTime(rebootCron) || String(rebootCron).trim();
+        const text = typeof rebootCron === 'string' ? rebootCron.trim() : '';
+        const cron = rebootCron === null ? null : cronFromTime(text) || text;
         if (cron !== null && !parseCron(cron)) return res.status(400).json({ error: 'Enter a time, or a cron expression with five fields.' });
         next.reboot.cron = cron;
       }
-      if (updatePrereleases !== undefined) next.update.includePrereleases = !!updatePrereleases;
+      if (updatePrereleases !== undefined) next.update.includePrereleases = updatePrereleases;
       save(next);
       res.json({ tvAutoOn: next.tv.autoOn, tvLeadMinutes: next.tv.leadMinutes, rebootCron: next.reboot.cron, updatePrereleases: next.update.includePrereleases });
     });

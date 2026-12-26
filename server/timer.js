@@ -217,7 +217,10 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
       fs.renameSync(file + '.tmp', file);
     }
   }
-  function save(next) {
+  function save(next, now) {
+    // A manual takeover may follow a scheduled checkpoint still in the
+    // future after a clock correction. Start the new segment immediately.
+    if (!next.schedule && next.run?.checkpointAt > now) next.run = { ...next.run, checkpointAt: now };
     next.revision = randomUUID();
     persist(next);
     state = next;
@@ -232,13 +235,13 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
   function commit(next, action, actor, now, detail = {}) {
     // Automatic playback advances between commands without rewriting state.index.
     next.events = journal.appendEvent(state.events, action, actor, now, scheduled(next, now), detail);
-    save(next);
+    save(next, now);
   }
   function close(actor, reason = 'deselect') {
     if (!state.items) {
       // An operator may still be fetching the first plan. Invalidate that
       // load without logging a run or a transition that never happened.
-      save({ ...state });
+      save({ ...state }, Date.now());
       return true;
     }
     if (state.hold) return false;

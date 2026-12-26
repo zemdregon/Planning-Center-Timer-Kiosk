@@ -31,8 +31,8 @@ Actual time includes overtime and excludes pauses and emergency holds. Loading
 another plan or choosing the idle screen closes the current run. The history
 summary counts the last 100 closed runs. The kiosk also keeps the last 250
 operator actions. If the clock moves back, automatic playback counts each
-scheduled interval only once. A manual command can resume measurement
-immediately at the corrected time.
+scheduled interval only once. Taking manual control or resuming a paused
+timer starts measuring immediately at the corrected time.
 
 When an older kiosk has a timer but no history, the first start after the
 upgrade saves a partial run. Measurement begins then and survives restarts
