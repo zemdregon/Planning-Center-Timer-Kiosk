@@ -224,3 +224,31 @@ test('hosts without a native output keep the previous protocol', async () => {
   assert.equal((await host.local('timer')).data.capabilities.cues, undefined);
   assert.equal((await host.local('cues')).status, 404);
 });
+
+test('undo after a paused restart moves the next cue without replaying the item start', async t => {
+  const f = await setup(t);
+  await f.command('start');
+  await flush();
+  f.advance(3000);
+  const paused = await f.command('pause');
+  assert.equal(paused.automation.next, null);
+  f.advance(20000);
+  f.restart();
+  const restored = await f.command('undo');
+  assert.equal(restored.remaining, 7000);
+  assert.equal(restored.automation.next.at, restored.now + 2000);
+  assert.deepEqual(f.calls.map(call => call[2]), ['GET']);
+
+  f.tick(1999);
+  assert.equal(f.calls.length, 1);
+  f.tick(1);
+  await flush();
+  f.restart();
+  f.tick();
+  assert.deepEqual(f.calls.map(call => call[2]), ['GET', 'PUT']);
+  const timer = await f.get('timer');
+  assert.equal(timer.revision, restored.revision);
+  assert.equal(timer.automation.next.at, restored.deadline);
+  assert.equal(timer.automation.recent[0].at, restored.now + 2000);
+  assert.equal((await f.get('timer/history')).active.actualMs, 5000);
+});
