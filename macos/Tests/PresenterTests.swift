@@ -12,8 +12,8 @@ final class PresenterTests: XCTestCase {
     XCTAssertEqual(state?.enabled, true)
     XCTAssertEqual(state?.configured, true)
     XCTAssertEqual(state?.revision, "v1")
-    XCTAssertTrue(state?.next?.contains("Clear stage message") == true)
-    XCTAssertTrue(state?.issue?.contains("Missed") == true)
+    XCTAssertTrue(state?.next?.contains(kioskText("Clear stage message")) == true)
+    XCTAssertTrue(state?.issue?.contains(kioskText("Missed")) == true)
   }
 
   func testEditingKeepsRevisionAndUnmatchedCues() throws {

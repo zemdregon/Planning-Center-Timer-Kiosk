@@ -16,7 +16,7 @@ final class TimerControlTests: XCTestCase {
     let info: JSON = ["enabled": true, "revision": "v2", "holder": "Pat", "mine": false]
     let other = try XCTUnwrap(TimerControl(info))
     XCTAssertFalse(other.allowsPlayback)
-    XCTAssertEqual(other.status, "Pat has control")
+    XCTAssertEqual(other.status, kioskText("%@ has control", "Pat"))
     XCTAssertNil(other.handoff(role: "operator"))
     XCTAssertEqual(other.handoff(role: "admin"), "release")
     var own = info
@@ -24,6 +24,6 @@ final class TimerControlTests: XCTestCase {
     let mine = try XCTUnwrap(TimerControl(own))
     XCTAssertTrue(mine.allowsPlayback)
     XCTAssertEqual(mine.handoff(role: "operator"), "release")
-    XCTAssertEqual(mine.status, "You have control")
+    XCTAssertEqual(mine.status, kioskText("You have control"))
   }
 }

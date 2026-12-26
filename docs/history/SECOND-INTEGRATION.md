@@ -1,9 +1,10 @@
 # Landing order for the second kiosk integration
 
-This record applies to [draft #13](https://github.com/zemdregon/Planning-Center-Timer-Kiosk/pull/13)
+This record applies to [#13](https://github.com/zemdregon/Planning-Center-Timer-Kiosk/pull/13)
 in `zemdregon/Planning-Center-Timer-Kiosk`, based on `claude/combined-native`
-at `0382bdc`. Keep the draft open for native verification. The pull request
-lists the actual check results.
+at `0382bdc`. [#19](https://github.com/zemdregon/Planning-Center-Timer-Kiosk/pull/19)
+includes this integration and subsequent fixes. Check that pull request for
+the combined verification results.
 
 ## Review together, land once
 
@@ -21,7 +22,7 @@ lists the actual check results.
    (#18). Rehearse a hold, undo, a late response and a service change.
    Check the installer and first-run steps (#15) in both languages (#16).
    Confirm that localized messages keep the same underlying actions.
-4. **Land #13 alone after verification.** Recheck the base and source heads
+4. **Land the combined changes through #19.** Recheck the base and source heads
    first. If a head moves, compare the new commits and repeat affected
    checks. Merging the earlier integrations or their component PRs separately
    would bypass the conflict resolutions tested here. Keep signing,
@@ -50,8 +51,8 @@ All branch names below are under `codex/`. Commit IDs refer to the fork.
 | #18 | w3-performance2 | `ba3207b` |
 | #19 | land-kiosk | `8b269db` |
 
-The last commit on #19, `4b2fa1a`, was an empty CI trigger without
-`[skip ci]`. Its parent `8b269db` has the same Git tree. The integration
+The first CI trigger on #19, `4b2fa1a`, was an empty CI trigger without
+`[skip ci]`. Its parent `8b269db` has the same Git tree. The snapshot in #13
 includes the parent and omits the trigger. The base already contains
 `flutter-mobile-rebuild`, `mobile-operator-enhancements`,
 `mobile-production-suite` and `service-timer-release`.

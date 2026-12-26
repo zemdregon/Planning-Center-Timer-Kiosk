@@ -37,7 +37,6 @@ void main() {
   late FakeApi api;
   setUp(() {
     platform = _PreferencesPlatform();
-    settings = OperatorSettings(platform: platform);
     device = FakeDevice();
     api = FakeApi();
   });
@@ -49,6 +48,7 @@ void main() {
     WidgetTester tester, {
     Size size = const Size(390, 844),
   }) async {
+    settings = OperatorSettings(platform: platform);
     controller = TimerController(api, device, operatorSettings: settings);
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;

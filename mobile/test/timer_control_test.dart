@@ -1,5 +1,5 @@
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/widgets.dart' hide Page;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:servicetimer/main.dart';
 import 'package:servicetimer/src/api.dart';
@@ -82,6 +82,10 @@ void main() {
   late TimerController controller;
   setUp(() {
     api = _ControlApi();
+  });
+
+  // Create the controller and its pending storage writes on the test clock.
+  void createController() {
     controller = TimerController(
       api,
       TestDevice(api.one),
@@ -90,9 +94,10 @@ void main() {
         productionPlatform: NativeFixture(),
       ),
     );
-  });
+  }
 
   Future<void> connect() async {
+    createController();
     addTearDown(controller.dispose);
     await controller.initialize();
     await controller.select(api.one);
@@ -171,10 +176,12 @@ void main() {
   );
 
   Future<void> open(WidgetTester tester) async {
+    createController();
     await tester.pumpWidget(ServiceTimerApp(controller: controller));
     await tester.pumpAndSettle();
     await controller.select(api.one);
     await tester.pumpAndSettle();
+    expect(controller.page, Page.timer);
   }
 
   Future<void> press(WidgetTester tester, Finder finder) async {

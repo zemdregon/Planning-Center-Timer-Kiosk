@@ -8,7 +8,7 @@ import 'package:servicetimer/src/models.dart';
 import 'package:servicetimer/src/operator.dart';
 
 import 'operator_test.dart' show FakeOperatorPlatform, TestDevice;
-import 'production_test.dart' show ProductionApi;
+import 'production_test.dart' show NativeFixture, ProductionApi;
 
 const _macro = {
   'id': 'intro',
@@ -88,14 +88,22 @@ void main() {
   late TimerController controller;
   setUp(() {
     api = _CueApi();
+  });
+
+  // Create the controller and its pending storage writes on the test clock.
+  void createController() {
     controller = TimerController(
       api,
       TestDevice(api.one),
-      operatorSettings: OperatorSettings(platform: FakeOperatorPlatform()),
+      operatorSettings: OperatorSettings(
+        platform: FakeOperatorPlatform(),
+        productionPlatform: NativeFixture(),
+      ),
     );
-  });
+  }
 
   Future<void> connect() async {
+    createController();
     addTearDown(controller.dispose);
     await controller.initialize();
     await controller.select(api.one);
@@ -193,10 +201,12 @@ void main() {
   );
 
   Future<void> open(WidgetTester tester) async {
+    createController();
     await tester.pumpWidget(ServiceTimerApp(controller: controller));
     await tester.pumpAndSettle();
     await controller.select(api.one);
     await tester.pumpAndSettle();
+    expect(controller.page, Page.timer);
   }
 
   Future<void> press(WidgetTester tester, Finder finder) async {

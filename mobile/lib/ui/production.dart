@@ -532,8 +532,14 @@ Future<void> _planningCenterSignIn(
   BuildContext context,
   app.TimerController c,
 ) async {
-  if (await c.connectPlanningCenter() && context.mounted) {
-    await _services(context, c);
+  // Unlocking recreates the navigator and disposes the original button.
+  final owner = context.findAncestorStateOfType<_ServiceTimerAppState>();
+  if (owner == null || !await c.connectPlanningCenter()) return;
+  await WidgetsBinding.instance.endOfFrame;
+  if (!owner.mounted || owner.controller != c || owner.settings.locked) return;
+  final current = owner._navigator.currentContext;
+  if (current != null && current.mounted && c.page == app.Page.timer) {
+    await _services(current, c);
   }
 }
 
