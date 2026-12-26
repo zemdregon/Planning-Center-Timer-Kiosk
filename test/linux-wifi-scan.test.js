@@ -65,3 +65,36 @@ test('a scan requested during a join waits until NetworkManager is free', async 
   assert.equal((await scan).status, 200);
   assert.equal(count('wifi-list'), 2);
 });
+
+test('an intermittent adapter status timeout leaves the phone on the setup hotspot', async () => {
+  const radio = { addresses: [], uptime: 0 };
+  let status = { ok: true, out: 'wifi:disconnected::wlan0\n' };
+  const fixture = createKiosk({
+    radio, device: { wifi: true, setup: 'hotspot' },
+    config: { admin: { username: 'owner', passwordHash: 'synthetic' } },
+    commands: { 'wifi-devices': () => status },
+  });
+  const kiosk = fixture.boot();
+  const poll = async next => {
+    status = next;
+    radio.uptime += 5000;
+    await kiosk.watch();
+  };
+  const working = status;
+  const timeout = { ok: false, out: '', error: 'This took too long.' };
+  radio.uptime = 30000;
+  await kiosk.watch();
+  const first = kiosk.display().network.hotspot;
+  assert.ok(first);
+  for (const result of [timeout, working, timeout]) {
+    await poll(result);
+    assert.deepEqual(kiosk.display().network.hotspot, first);
+  }
+  assert.equal(fixture.ran.filter(item => item.name === 'hotspot-start').length, 1);
+  await poll(timeout);
+  assert.equal(kiosk.display().network.hotspot, null);
+  await poll(working);
+  assert.ok(kiosk.display().network.hotspot);
+  await poll({ ok: true, out: '' });
+  assert.equal(kiosk.display().network.hotspot, null);
+});

@@ -84,6 +84,9 @@ connection to the kiosk is encrypted and pinned in both cases. The kiosk is at
 `https://10.42.0.1:8443` there, NetworkManager's own address for a shared network.
 
 The kiosk looks for networks before it opens the hotspot and keeps that list.
+If NetworkManager times out while reporting the Wi-Fi adapter, the kiosk
+keeps the hotspot through one missed check. A second failure in a row or
+confirmation that the adapter is gone ends setup on that adapter.
 
 ## Requests
 
