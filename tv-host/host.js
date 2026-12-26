@@ -67,7 +67,7 @@ function createHost({ store, credentials, tokens, randomToken, challenge, equal,
     return { nonce, emojis: symbols(nonce) };
   } });
   const timer = mountTimer(api, { configPath, findService: id => config.services.find(s => s.id === id),
-    pcoApiKey: host.credential, connected, activate() {} });
+    pcoApiKey: host.credential, connectionVersion: setup.connectionVersion, connected, activate() {} });
   mountAuth(api, host);
   mountOperators(api, host);
   mountServices(api, { ...host, unload: (service, actor) => timer.activeId() !== service.id || timer.close(actor, 'deleted') });

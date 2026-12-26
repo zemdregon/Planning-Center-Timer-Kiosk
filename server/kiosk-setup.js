@@ -72,6 +72,9 @@ function createSetup({ now = Date.now, randomToken, challenge, equal, storage, t
   let pending;
   let claiming;
   let oauthOperation;
+  // A refresh keeps the same connection. Replacing or disconnecting it
+  // invalidates service reads even if we reconnect to the same church.
+  let connectionVersion = 0;
   const members = new Map(); // state -> attempt, oldest first
 
   function setupQr(addresses, fingerprint, code) {
@@ -171,6 +174,7 @@ function createSetup({ now = Date.now, randomToken, challenge, equal, storage, t
     if (oauthOperation) throw new SetupError(409, 'A Planning Center operation is already running.');
     pending = undefined;
     oauthOperation = 'exchange';
+    connectionVersion++;
     try {
       const { result, person } = await redeem(code, attempt.verifier);
       const saved = record(result);
@@ -245,6 +249,7 @@ function createSetup({ now = Date.now, randomToken, challenge, equal, storage, t
         updated = record(await tokens.refresh({ client_id: CLIENT_ID, grant_type: 'refresh_token', refresh_token: saved.refreshToken }));
       } catch (error) {
         if (error.code !== 'invalid_grant') throw error;
+        connectionVersion++;
         await storage.clear();
         return null;
       }
@@ -261,6 +266,7 @@ function createSetup({ now = Date.now, randomToken, challenge, equal, storage, t
     requireAdmin(actor);
     if (oauthOperation) throw new SetupError(409, 'A Planning Center operation is already running.');
     oauthOperation = 'disconnect';
+    connectionVersion++;
     pending = undefined;
     try {
       const saved = await storage.load();
@@ -284,7 +290,8 @@ function createSetup({ now = Date.now, randomToken, challenge, equal, storage, t
     return { configured: connected, connected, oauthSupported: true, signInRequired: !connected };
   }
 
-  return { isCurrent, setupQr, createAdmin, createLocalAdmin, start, finish, memberStart, memberFinish, credential, disconnect, status };
+  return { isCurrent, setupQr, createAdmin, createLocalAdmin, start, finish, memberStart, memberFinish, credential, disconnect, status,
+    connectionVersion: () => connectionVersion };
 }
 
 module.exports = { createSetup, personRole, pairLocator, SetupError, validPassword, CLIENT_ID, CALLBACK, OAUTH_BASE };
