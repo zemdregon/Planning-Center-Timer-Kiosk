@@ -49,8 +49,10 @@ to `server/display-es.json`. Do not translate imported names, item titles or cue
 
 For known failures the host can return `localizedError` alongside `error` and
 `code`. Use it for display only. The settings window uses the host language and
-network requests use their own `Accept-Language`. Add new messages to
-`server/errors-es.json`. Timer events mark a local actor with `local: true` so
+network requests use their own `Accept-Language`. Localization leaves shared
+responses unchanged. Add new errors to `server/errors-es.json` and the
+[phone catalog](../mobile/README.md#phone-and-android-languages) for phones
+paired to earlier hosts. Timer events mark a local actor with `local: true` so
 apps can label it without guessing from the username. Check the catalogs and
 the bundled runtime with `node --test test/localization.test.js test/tv-host-runtime.test.js`.
 

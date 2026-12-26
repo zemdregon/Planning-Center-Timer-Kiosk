@@ -18,7 +18,10 @@ function translator(language) {
 // qr      'large' | 'small' | null, how to draw the snapshot's locator
 // overtime  replaces message once a running countdown passes zero
 function displayView(s, { localSignIn = false, language } = {}) {
-  const t = translator(language);
+  return renderView(s, localSignIn, translator(language));
+}
+
+function renderView(s, localSignIn, t) {
   const connected = s.pcoConnected
     ? [s.organization || 'Planning Center', t('Connected')].join(' · ')
     : '';
@@ -99,7 +102,7 @@ function displaySnapshot({ timer, setup, pairing, location, network = null, offl
   const snapshot = { ...timer.displaySnapshot(t('Service starts in')), setupRequired, pcoConnected, network, offline,
     organization: pcoConnected ? organization || null : null, locator,
     symbols: prompt.emojis || null, symbolsTtl: prompt.ttl || 0 };
-  return { ...snapshot, view: displayView(snapshot, { localSignIn, language }) };
+  return { ...snapshot, view: renderView(snapshot, localSignIn, t) };
 }
 
 module.exports = { displaySnapshot, displayView };

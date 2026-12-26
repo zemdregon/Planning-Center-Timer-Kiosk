@@ -25,6 +25,12 @@ test('Spanish covers every display label and known API refusal', () => {
   }
   const read = file => readFileSync(join(__dirname, '..', file), 'utf8');
   const view = read('server/display-view.js');
+  // A hard-coded label that bypasses t() never enters the key set.
+  const literal = view.replace(/^\s*\/\/.*$/gm, '').replace(/\bt\('[^']+'\)/g, '');
+  const names = new Set(['Service Timer', 'Planning Center']);
+  for (const [, text] of literal.matchAll(/['"`]([A-Z][^'"\n`]*)['"`]/g)) {
+    assert.ok(names.has(text), 'Use t() for ' + text);
+  }
   const modes = read('server/timer.js').match(/mode: view.schedule[^\n]+/)[0];
   check(require('../server/display-es.json'), [
     ...Array.from(view.matchAll(/\bt\('([^']+)'\)/g), m => m[1]),
@@ -73,4 +79,31 @@ test('native bundle uses the local language and keeps each remote request indepe
   assert.match(detail('Planning Center API error (HTTP 502)'), /Error.*502/);
   assert.equal(detail('Unexpected detail'), undefined);
   assert.equal(detail('constructor'), undefined);
+});
+
+test('a cached error response can be shared by English and Spanish callers', () => {
+  const body = Object.freeze({ error: 'The TV did not answer.', code: 'offline' });
+  const source = Object.freeze({ status: 502, body });
+  assert.deepEqual(localizeError(source, 'es'), {
+    status: 502, body: { ...body, localizedError: 'El televisor no respondió.' },
+  });
+  assert.equal(localizeError(source, 'en'), source);
+  assert.equal(source.body.localizedError, undefined);
+});
+
+test('each network setup path gives the operator a translated instruction', () => {
+  const states = [
+    [{ joining: true }, /conectando/],
+    [{ looking: true }, /red conocida/],
+    [{ waiting: true }, /Buscando una red/],
+    [{}, /cable Ethernet/],
+    [{}, /escanea/i, 'qr'],
+    [{ hotspot: {} }, /primer código.*segundo/, 'qr'],
+  ];
+  for (const [network, instruction, locator] of states) {
+    const view = displayView({ network: { ...network, offline: true }, locator }, { language: 'es' });
+    assert.equal(view.screen, 'setup');
+    assert.match(view.message, instruction);
+    assert.equal(view.qr, locator ? 'large' : null);
+  }
 });

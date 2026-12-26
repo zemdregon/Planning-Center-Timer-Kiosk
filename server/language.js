@@ -3,6 +3,7 @@
 // All native hosts can run this without Intl, including QuickJS. Match the
 // highest ranked supported language, preserving client order on ties.
 function languageOf(preferences) {
+  if (preferences === 'en' || preferences === 'es') return preferences;
   let best = 0, language = 'en';
   if (typeof preferences !== 'string') return language;
   for (const part of preferences.split(',')) {
@@ -22,14 +23,16 @@ const errors = require('./errors-es.json');
 function localizeError(result, language) {
   const error = result.body?.error;
   if (typeof error !== 'string' || languageOf(language) !== 'es') return result;
-  if (Object.prototype.hasOwnProperty.call(errors, error)) result.body.localizedError = errors[error];
+  let localizedError;
+  if (Object.prototype.hasOwnProperty.call(errors, error)) localizedError = errors[error];
   else if (error.startsWith('Planning Center API unreachable: ')) {
-    result.body.localizedError = 'No se pudo conectar con la API de Planning Center.';
+    localizedError = 'No se pudo conectar con la API de Planning Center.';
   } else {
     const http = /^Planning Center API error \(HTTP (\d{3})\)$/.exec(error);
-    if (http) result.body.localizedError = `Error de la API de Planning Center (HTTP ${http[1]})`;
+    if (http) localizedError = `Error de la API de Planning Center (HTTP ${http[1]})`;
   }
-  return result;
+  // A platform may reuse a status response across clients.
+  return localizedError ? { ...result, body: { ...result.body, localizedError } } : result;
 }
 
 module.exports = { languageOf, localizeError };
