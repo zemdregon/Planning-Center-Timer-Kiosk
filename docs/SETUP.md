@@ -45,10 +45,13 @@ sudo apt install ./service-timer_*.deb
 | --- | --- |
 | `KIOSK_PANEL_PORT=443` | Also answer on this port. The kiosk always answers on 8443. An update from an older kiosk keeps its port by itself |
 | `KIOSK_SETUP=hotspot` | How a phone gives the kiosk its Wi-Fi: `auto`, `bluetooth`, `hotspot` or `off`. See [below](#give-the-kiosk-a-network) |
-| `KIOSK_VERSION=2026.8.5` | Install this release and not the newest |
+| `KIOSK_VERSION=2026.12.2500` | Install this release if available |
 | `KIOSK_STAGE_IMAGE=1` | Prepare a disk image. See [below](#prepare-a-disk-image) |
 
 Put the option before `bash`, for example `sudo KIOSK_PANEL_PORT=443 bash install.sh`.
+Before it installs anything, the installer checks the download against the
+release's checksum and checks the package name, version and architecture.
+
 The choices are kept in `/etc/default/service-timer`:
 
 | Variable | Default | Purpose |
@@ -96,6 +99,8 @@ stops before it changes anything.
 
 - Accounts, saved services, the Planning Center sign-in, paired phones and TVs
   all stay. The certificate moves to the new app, so no phone has to pair again.
+  If the installer reports an incomplete certificate or key, restore the original
+  pair in the folder it names and run the installer again.
 - The kiosk still answers on its old port, and now also on 8443.
 - The web panel is gone. Use the kiosk's own **Settings**, a phone, or the
   remote control app for Windows or Mac.
@@ -167,6 +172,8 @@ journalctl -b -u service-timer-kiosk
 | No browser opens for sign-in | Install one, for example `sudo apt install chromium`, or sign in with a phone |
 | Planning Center asks for sign-in again | Someone disconnected it, or the kiosk was off for months. Sign in again |
 | An update stopped | `journalctl -u 'service-timer-update@*'`. The installed version keeps working |
+| The kiosk cannot load `config.json` or its administrator | Restore a valid settings file from a private backup, then restart the kiosk. A damaged file stays in place so you can repair it. |
+| The kiosk cannot load its identity | Restore the original certificate and key together in `/var/lib/kiosk/tls` as regular files owned by `kiosk`. Service Timer makes saved settings and key files private on startup. |
 
 To get the login screen back, and stop the kiosk:
 

@@ -247,6 +247,20 @@ pub mod tests {
         gtk::glib::MainContext::new().block_on(future)
     }
 
+    #[test]
+    fn broken_settings_do_not_reopen_setup() {
+        let dir = folder("settings-recovery");
+        let path = dir.join("config.json");
+        for damaged in ["{", r#"{"admin":{"username":"owner"}}"#] {
+            std::fs::write(&path, damaged).unwrap();
+            assert!(Host::start(&options(dir.clone())).is_err());
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), damaged);
+        }
+        std::fs::write(&path, r#"{"admin":{"username":"owner","passwordHash":"saved"}}"#).unwrap();
+        let host = Host::start(&options(dir)).unwrap();
+        assert_eq!(wait(host.local("GET", "auth/status", None)).unwrap()["setupRequired"], false);
+    }
+
     /// The real bundle in the real runtime: setup, sign-in, a service, the
     /// timer, a restart and an older kiosk's files.
     #[test]

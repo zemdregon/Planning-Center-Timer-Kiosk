@@ -21,12 +21,16 @@ function church(from) {
     ...(['viewer', 'none'].includes(from.newPeople) && { newPeople: from.newPeople }) };
 }
 
-// Reads a config file from any older kiosk. Anything malformed or retired is
-// dropped, so a hand-edited file can never stop the kiosk.
+// Older kiosks kept empty administrator fields until setup. If an account
+// was partly saved, require repair instead of offering first setup again.
 function normalize(data) {
   const from = data && typeof data === 'object' ? data : {};
   const admin = text(from.admin?.username) && text(from.admin.passwordHash)
     ? { username: from.admin.username, role: 'admin', passwordHash: from.admin.passwordHash } : null;
+  if (!admin && from.admin != null && (typeof from.admin !== 'object' || Array.isArray(from.admin) ||
+      from.admin.username != null || from.admin.passwordHash != null)) {
+    throw new Error('Restore the administrator in config.json before starting Service Timer.');
+  }
   const names = new Set([admin?.username]);
   const operators = [];
   for (const account of Array.isArray(from.operators) ? from.operators : []) {

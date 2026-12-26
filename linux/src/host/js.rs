@@ -14,7 +14,10 @@ use std::{
     time::{Duration, Instant},
 };
 
+#[cfg(not(any(test, debug_assertions, feature = "qa")))]
 const BUNDLE: &str = include_str!(concat!(env!("OUT_DIR"), "/host.js"));
+#[cfg(any(test, debug_assertions, feature = "qa"))]
+const BUNDLE: &str = include_str!(concat!(env!("OUT_DIR"), "/host-qa.js"));
 const PRELUDE: &str = r#"(() => {
   const { call, start, reply } = globalThis.__app;
   delete globalThis.__app;
