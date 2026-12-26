@@ -213,13 +213,14 @@
 		D10000000000000000000011 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "Mac-Debug.entitlements";
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Kiosk-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "Service Timer";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
-				PRODUCT_BUNDLE_IDENTIFIER = com.paperboypaddy.servicetimer.mac;
+				PRODUCT_BUNDLE_IDENTIFIER = com.paperboypaddy.servicetimer.tv;
 				PRODUCT_NAME = "Service Timer";
 			};
 			name = Debug;
@@ -227,13 +228,14 @@
 		D10000000000000000000012 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Mac.entitlements;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Kiosk-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "Service Timer";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
-				PRODUCT_BUNDLE_IDENTIFIER = com.paperboypaddy.servicetimer.mac;
+				PRODUCT_BUNDLE_IDENTIFIER = com.paperboypaddy.servicetimer.tv;
 				PRODUCT_NAME = "Service Timer";
 			};
 			name = Release;
@@ -241,13 +243,14 @@
 		D1000000000000000000001A /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "Mac-Debug.entitlements";
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Remote-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "Service Timer Remote";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
-				PRODUCT_BUNDLE_IDENTIFIER = com.paperboypaddy.servicetimer.remote;
+				PRODUCT_BUNDLE_IDENTIFIER = com.paperboypaddy.servicetimer;
 				PRODUCT_NAME = "Service Timer Remote";
 			};
 			name = Debug;
@@ -255,13 +258,14 @@
 		D1000000000000000000001B /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Mac.entitlements;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Remote-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "Service Timer Remote";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
-				PRODUCT_BUNDLE_IDENTIFIER = com.paperboypaddy.servicetimer.remote;
+				PRODUCT_BUNDLE_IDENTIFIER = com.paperboypaddy.servicetimer;
 				PRODUCT_NAME = "Service Timer Remote";
 			};
 			name = Release;
