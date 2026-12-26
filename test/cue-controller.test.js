@@ -14,11 +14,12 @@ const flush = () => new Promise(resolve => setImmediate(resolve));
 
 async function setup(t, send, definitions = [intro, warning, over]) {
   let now = Date.parse('2026-08-09T13:59:59Z');
+  let ticks = 0;
   const items = [{ title: 'Welcome', length: 10 }, { title: 'Talk', length: 30 }];
   const mock = await startMockPco({ items });
   t.after(() => mock.close());
   const calls = [];
-  const kiosk = createKiosk({ now: () => now, pcoBase: 'http://127.0.0.1:' + mock.port + '/services/v2',
+  const kiosk = createKiosk({ now: () => now, elapsedMs: () => ticks, pcoBase: 'http://127.0.0.1:' + mock.port + '/services/v2',
     config: { services: [{ id: 'a', name: 'Morning', serviceTypeId: '10', serviceId: '90197325' }], pco: { apiKey: 'test' } },
     cueHttp(...args) { calls.push(args); return send?.(...args); } });
   let host = kiosk.boot();
@@ -41,7 +42,8 @@ async function setup(t, send, definitions = [intro, warning, over]) {
   const enable = async () => post('cues/enabled', { enabled: true, revision: (await get()).revision });
   await enable();
   return { get, post, command, enable, calls, saved, kiosk, local, items, phone: host.phone,
-    advance(ms) { now += ms; }, tick(ms = 0) { now += ms; host.cueTick(); },
+    advance(ms, correction = 0) { now += ms + correction; ticks += ms; },
+    tick(ms = 0) { now += ms; ticks += ms; host.cueTick(); },
     restart() { host = kiosk.boot(); } };
 }
 
@@ -272,7 +274,7 @@ test('automatic sends preserve order and check lateness again when a slow output
     await f.command('start');
     await f.command('pause');
     assert.deepEqual(f.calls.map(call => call[2]), ['PUT']);
-    f.advance(elapsed);
+    f.advance(elapsed, elapsed === 2000 ? 3600000 : -3600000);
     finish();
     await flush();
     assert.deepEqual(f.calls.map(call => call[2]), elapsed === 2000 ? ['PUT', 'DELETE'] : ['PUT']);
@@ -361,4 +363,20 @@ test('undo after a paused restart moves the next cue without replaying the item 
   assert.equal(timer.automation.next.at, restored.deadline);
   assert.equal(timer.automation.recent[0].at, restored.now + 2000);
   assert.equal((await f.get('timer/history')).active.actualMs, 5000);
+});
+
+test('a cue tick on its own uses elapsed playback across wall clock changes', async t => {
+  const f = await setup(t, undefined, [warning, over]);
+  await f.command('start');
+  f.advance(4000, 3600000);
+  f.tick();
+  assert.equal(f.calls.length, 0);
+  f.advance(1000, -7200000);
+  f.tick();
+  await flush();
+  assert.deepEqual(f.calls.map(call => call[2]), ['PUT']);
+  f.restart();
+  f.tick(5000);
+  await flush();
+  assert.deepEqual(f.calls.map(call => call[2]), ['PUT', 'DELETE']);
 });

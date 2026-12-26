@@ -222,6 +222,7 @@ function mountOperators(api, host) {
 
 function mountPlanningCenter(api, host) {
   const { setup, services, organization } = host;
+  let catalog;
 
   async function status() {
     const current = await setup.status();
@@ -236,11 +237,27 @@ function mountPlanningCenter(api, host) {
     return status();
   }
   async function plans(req, res) {
+    const signal = host.signal(req, res);
+    const version = setup.connectionVersion();
     const apiKey = await host.credential();
     if (!apiKey) throw new SetupError(400, 'Sign in to Planning Center first.', 'unauthorized');
-    return pco.listPlanGroups({ apiKey, signal: host.signal(req, res) });
+    // Only share a read while it is in flight. A later visit must see edits,
+    // and a new Planning Center connection needs a fresh catalog.
+    if (catalog?.apiKey !== apiKey || catalog.version !== version) {
+      catalog = { apiKey, version, read: pco.listPlanGroups({ apiKey, signal }) };
+    }
+    const current = catalog;
+    try {
+      const groups = await current.read;
+      if (version !== setup.connectionVersion()) throw new SetupError(409, 'Planning Center connection changed. Choose the service again.');
+      return groups;
+    } finally { if (catalog === current) catalog = undefined; }
   }
-  const flatten = groups => groups.flatMap(group => group.serviceTypes.flatMap(type => type.plans));
+  function* catalogPlans(groups) {
+    for (const group of groups) {
+      for (const type of group.serviceTypes) yield* type.plans;
+    }
+  }
 
   api.get('/api/pco/status', guard(async (req, res) => res.json(await status())));
   api.post('/api/pco/oauth/start', guard(async (req, res) => res.json(await setup.start(req.actor))));
@@ -260,7 +277,7 @@ function mountPlanningCenter(api, host) {
   api.get('/api/pco/plans', guard(async (req, res) => {
     const groups = await plans(req, res);
     const existing = new Set(services.list().map(service => service.serviceId));
-    for (const plan of flatten(groups)) plan.existing = existing.has(plan.id);
+    for (const plan of catalogPlans(groups)) plan.existing = existing.has(plan.id);
     res.json({ groups });
   }));
 
@@ -269,13 +286,21 @@ function mountPlanningCenter(api, host) {
     if (!ids.length || ids.length > 100 || ids.some(id => !/^\d+$/.test(id))) {
       return res.status(400).json({ error: 'Choose a service plan.' });
     }
-    const available = flatten(await plans(req, res));
+    // Keep just the first match per requested ID, even if a service type
+    // appears in more than one folder. Create services in the caller's order.
+    const wanted = new Set(ids);
+    const available = new Map();
+    for (const plan of catalogPlans(await plans(req, res))) {
+      if (wanted.delete(plan.id)) available.set(plan.id, plan);
+      if (!wanted.size) break;
+    }
     const saved = [...services.list()];
+    const existing = new Set(saved.map(service => service.serviceId));
     const created = [];
     const skipped = [];
     for (const id of ids) {
-      const plan = available.find(item => item.id === id);
-      if (saved.some(service => service.serviceId === id)) { skipped.push({ id, reason: 'already exists' }); continue; }
+      const plan = available.get(id);
+      if (existing.has(id)) { skipped.push({ id, reason: 'already exists' }); continue; }
       if (!plan) { skipped.push({ id, reason: 'not found' }); continue; }
       const service = { id: host.newId(), serviceId: id, serviceTypeId: plan.serviceTypeId || null,
         name: `${plan.serviceTypeName} · ${plan.shortDates || plan.sortDate || id}` };
@@ -289,14 +314,27 @@ function mountPlanningCenter(api, host) {
   return { status };
 }
 
-// unload(service, actor) takes the service off the screens first. It returns
-// false while an emergency hold protects the running timer.
-function mountServices(api, { services, unload }) {
+function mountServices(api, { services, timer, staleTimer }) {
   api.post('/api/services/remove', guard((req, res) => {
-    const service = services.list().find(item => item.id === req.body?.id);
+    const previous = services.list();
+    const service = previous.find(item => item.id === req.body?.id);
     if (!service) return res.status(404).json({ error: 'Service not found.' });
-    if (!unload(service, req.actor)) return res.status(409).json({ error: 'Release the emergency hold first.', code: 'held' });
-    services.save(services.list().filter(item => item !== service));
+    if (staleTimer(req, res)) return;
+    const active = timer.activeId() === service.id;
+    if (active && timer.holding()) return res.status(409).json({ error: 'Release the emergency hold first.', code: 'held' });
+
+    // Both writes are synchronous. Keep playback intact until the catalog
+    // accepts the deletion, then undo it if the timer cannot save history.
+    try { services.save(previous.filter(item => item !== service)); }
+    catch { throw new SetupError(500, 'Could not remove the saved service. Check kiosk storage and try again.'); }
+    if (active) {
+      try { timer.close(req.actor, 'deleted'); }
+      catch {
+        try { services.save(previous); }
+        catch { throw new SetupError(500, 'The timer is still loaded but the saved service was removed. Check kiosk storage before importing again.'); }
+        throw new SetupError(500, 'Could not save timer history. The service is still loaded. Check kiosk storage and try again.');
+      }
+    }
     res.json({ ok: true });
   }));
 }

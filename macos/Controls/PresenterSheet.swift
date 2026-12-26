@@ -15,40 +15,40 @@ struct PresenterSheet: View {
   var body: some View {
     VStack {
       HStack {
-        Text("ProPresenter cues").font(.title2)
+        Text(kioskText("ProPresenter cues")).font(.title2)
         Spacer()
-        Button("Refresh") { request() }.disabled(waiting)
-        Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
+        Button(kioskText("Refresh")) { request() }.disabled(waiting)
+        Button(kioskText("Done")) { dismiss() }.keyboardShortcut(.cancelAction)
       }.padding([.top, .horizontal])
       if let message { Text(message).foregroundStyle(.secondary) }
       if let settings {
         let stale = session.timer?.automation?.revision != settings.revision
-        if stale { Text("The service or cues changed. Refresh to edit.").foregroundStyle(.orange) }
+        if stale { Text(kioskText("The service or cues changed. Refresh to edit.")).foregroundStyle(.orange) }
         Form {
           if session.isAdmin { connection(settings).disabled(stale || waiting) }
-          Section("Service items") {
-            if settings.items.isEmpty { Text("Reload the service to get item IDs.") }
-            if settings.cues.isEmpty { Text("No cues saved.") }
+          Section(kioskText("Service items")) {
+            if settings.items.isEmpty { Text(kioskText("Reload the service to get item IDs.")) }
+            if settings.cues.isEmpty { Text(kioskText("No cues saved.")) }
             ForEach(settings.cues) { cue in
               HStack {
                 VStack(alignment: .leading) {
-                  Text(settings.items.first { $0.id == cue.itemId }?.title ?? "Unmatched item \(cue.itemId)")
+                  Text(settings.items.first { $0.id == cue.itemId }?.title ?? kioskText("Unmatched item %@", cue.itemId))
                   Text(cue.summary).foregroundStyle(.secondary)
                 }
                 Spacer()
                 if session.isAdmin {
-                  Button("Edit…") { editing = cue }
-                  Button("Send now…") { testing = cue }
+                  Button(kioskText("Edit…")) { editing = cue }
+                  Button(kioskText("Send now…")) { testing = cue }
                     .disabled(!session.canControl || settings.connection == nil || session.timer?.held != false)
                 }
               }
             }
             if session.isAdmin, let first = settings.items.first, settings.cues.count < 50 {
-              Button("Add cue…") { editing = PresenterCue(itemId: first.id) }
+              Button(kioskText("Add cue…")) { editing = PresenterCue(itemId: first.id) }
             }
           }.disabled(stale || waiting)
           if let log = session.timer?.automation?.recent, !log.isEmpty {
-            Section("Recent cues") {
+            Section(kioskText("Recent cues")) {
               ForEach(log.indices, id: \.self) { index in Text(log[index]) }
             }
           }
@@ -59,10 +59,10 @@ struct PresenterSheet: View {
             request("cues", settings.updated(updated, remove: remove))
           }
         }
-        .confirmationDialog("Send this cue to ProPresenter now?", isPresented: Binding(
+        .confirmationDialog(kioskText("Send this cue to ProPresenter now?"), isPresented: Binding(
           get: { testing != nil }, set: { if !$0 { testing = nil } }
         ), presenting: testing) { cue in
-          Button("Send now") {
+          Button(kioskText("Send now")) {
             request("cues/test", ["id": cue.id ?? "", "serviceId": settings.serviceId ?? "", "revision": settings.revision])
           }
         } message: { cue in Text(cue.summary) }
@@ -75,22 +75,22 @@ struct PresenterSheet: View {
   }
 
   private func connection(_ settings: CueSettings) -> some View {
-    Section("Connection") {
-      TextField("Private IPv4 address", text: $address)
-      TextField("Port", text: $port)
-      Text("Use a trusted network. Commands are unencrypted. Saving changes turns automatic cues off.")
+    Section(kioskText("Connection")) {
+      TextField(kioskText("Private IPv4 address"), text: $address)
+      TextField(kioskText("Port"), text: $port)
+      Text(kioskText("Use a trusted network. Commands are unencrypted. Saving changes turns automatic cues off."))
         .foregroundStyle(.secondary)
       HStack {
-        Button("Save connection") {
+        Button(kioskText("Save connection")) {
           guard let number = Int(port), (1...65535).contains(number) else {
-            error = "Enter a port from 1 to 65535."
+            error = kioskText("Enter a port from 1 to 65535.")
             return
           }
           let target: JSON = ["address": address.trimmingCharacters(in: .whitespaces), "port": number]
           request("cues/connections", ["revision": settings.revision, "connection": target])
         }
         if settings.connection != nil {
-          Button("Disconnect", role: .destructive) {
+          Button(kioskText("Disconnect"), role: .destructive) {
             request("cues/connections", ["revision": settings.revision, "connection": NSNull()])
           }
         }
@@ -111,7 +111,7 @@ struct PresenterSheet: View {
         address = next.connection?.address ?? ""
         port = next.connection?.port.description ?? ""
         if body != nil {
-          message = route == "cues/test" ? "Cue sent." : "Saved. Automatic cues are off."
+          message = route == "cues/test" ? kioskText("Cue sent.") : kioskText("Saved. Automatic cues are off.")
           await session.refresh()
         }
       } catch { self.error = error.localizedDescription }
@@ -128,36 +128,36 @@ private struct CueEditor: View {
 
   var body: some View {
     Form {
-      Picker("Service item", selection: $cue.itemId) {
-        if !items.contains(where: { $0.id == cue.itemId }) { Text("Unmatched item").tag(cue.itemId) }
+      Picker(kioskText("Service item"), selection: $cue.itemId) {
+        if !items.contains(where: { $0.id == cue.itemId }) { Text(kioskText("Unmatched item")).tag(cue.itemId) }
         ForEach(items) { item in Text(item.title).tag(item.id) }
       }
-      Picker("When", selection: $cue.when) {
+      Picker(kioskText("When"), selection: $cue.when) {
         ForEach(PresenterCue.Trigger.allCases, id: \.self) { Text($0.title).tag($0) }
       }
       if cue.when == .remaining {
-        TextField("Seconds left (1–86400)", text: Binding(get: { cue.seconds?.description ?? "" }, set: { cue.seconds = Int($0) }))
+        TextField(kioskText("Seconds left (1–86400)"), text: Binding(get: { cue.seconds?.description ?? "" }, set: { cue.seconds = Int($0) }))
       }
-      Picker("Action", selection: $cue.action) {
+      Picker(kioskText("Action"), selection: $cue.action) {
         ForEach(PresenterCue.Action.allCases, id: \.self) { Text($0.title).tag($0) }
       }.onChange(of: cue.action) { old, new in
         if !old.usesTimerID || !new.usesTimerID { cue.value = nil }
       }
       if cue.action != .clear {
-        let label = cue.action == .stage ? "Stage message (180 characters)" : cue.action == .macro ? "Macro ID" : "Timer ID"
+        let label = cue.action == .stage ? kioskText("Stage message (180 characters)") : cue.action == .macro ? kioskText("Macro ID") : kioskText("Timer ID")
         TextField(label,
           text: Binding(get: { cue.value ?? "" }, set: { cue.value = $0 }))
       }
       HStack {
         if cue.id != nil {
-          Button("Remove…", role: .destructive) { removing = true }
-            .confirmationDialog("Remove this cue?", isPresented: $removing) {
-              Button("Remove", role: .destructive) { save(cue, true); dismiss() }
+          Button(kioskText("Remove…"), role: .destructive) { removing = true }
+            .confirmationDialog(kioskText("Remove this cue?"), isPresented: $removing) {
+              Button(kioskText("Remove"), role: .destructive) { save(cue, true); dismiss() }
             }
         }
         Spacer()
-        Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-        Button("Save") { save(cue, false); dismiss() }.keyboardShortcut(.defaultAction)
+        Button(kioskText("Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
+        Button(kioskText("Save")) { save(cue, false); dismiss() }.keyboardShortcut(.defaultAction)
           .disabled(!cue.valid || !items.contains(where: { $0.id == cue.itemId }))
       }
     }.padding(24).frame(width: 440)

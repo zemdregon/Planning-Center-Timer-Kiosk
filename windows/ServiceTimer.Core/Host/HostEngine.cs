@@ -27,7 +27,8 @@ internal sealed class HostEngine : IDisposable
         host.thread.Start();
         try
         {
-            await host.RunAsync(() => host.Load(platform));
+            var language = Strings.Language;
+            await host.RunAsync(() => host.Load(platform, language));
             return host;
         }
         catch
@@ -54,13 +55,14 @@ internal sealed class HostEngine : IDisposable
         engine?.Dispose();
     }
 
-    private bool Load(HostPlatform platform)
+    private bool Load(HostPlatform platform, string language)
     {
         engine = new V8ScriptEngine();
         // The script sees only the bridge functions, never the HTTP client.
         var prepare = (ScriptObject)engine.Evaluate(
             """
-            (function (bridge, send) {
+            (function (bridge, language, send) {
+              globalThis.TVNativeLanguage = language;
               globalThis.TVNativeDesktop = true;
               globalThis.TVNative = Object.freeze({
                 call: (method, raw) => bridge(method, raw),
@@ -68,7 +70,7 @@ internal sealed class HostEngine : IDisposable
               });
             })
             """);
-        prepare.InvokeAsFunction(new Func<string, string, string>(platform.Call),
+        prepare.InvokeAsFunction(new Func<string, string, string>(platform.Call), language,
             new Action<string, ScriptObject>((raw, done) => _ = SendCueAsync(raw, done)));
         engine.Execute("service-timer-host.js", Source());
         checkCues = (ScriptObject)engine.Global["serviceTimerCueTick"];
@@ -113,7 +115,7 @@ internal sealed class HostEngine : IDisposable
         }
         catch (InvalidOperationException)
         {
-            result.SetException(new KioskException(503, "The kiosk is closing."));
+            result.SetException(new KioskException(503, Strings.KioskClosing));
         }
         return result.Task;
     }
@@ -124,7 +126,7 @@ internal sealed class HostEngine : IDisposable
         var result = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
         await RunAsync(() => invoke.InvokeAsFunction(function, argument,
             new Action<string>(value => result.TrySetResult(value)),
-            new Action(() => result.TrySetException(new KioskException(502, "Could not complete the kiosk request.")))));
+            new Action(() => result.TrySetException(new KioskException(502, Strings.KioskRequestFailed)))));
         return await result.Task;
     }
 

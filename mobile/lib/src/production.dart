@@ -246,6 +246,7 @@ Json displaySnapshot(
     'kioskName': kioskName,
     'service': timer.name,
     'title': timer.title,
+    if (timer.hasTitleLabel) 'titleLabel': true,
     'next': timer.nextTitle,
     'running': timer.running,
     'held': timer.held,

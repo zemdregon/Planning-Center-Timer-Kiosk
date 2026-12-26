@@ -55,6 +55,7 @@ final class TVHostRuntime: @unchecked Sendable {
         context.setObject(demo, forKeyedSubscript: "TVNativeDemo" as NSString)
         #if os(macOS)
           context.setObject(!demo, forKeyedSubscript: "TVNativeDesktop" as NSString)
+          context.setObject(KioskStrings.language, forKeyedSubscript: "TVNativeLanguage" as NSString)
         #endif
         context.evaluateScript(source)
         guard context.exception == nil,

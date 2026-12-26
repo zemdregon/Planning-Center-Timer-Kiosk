@@ -10,6 +10,7 @@ mod network;
 mod server;
 mod storage;
 
+use crate::i18n::tr;
 use crate::options::{Options, VERSION};
 use js::{Bridge, Message, Reply};
 use serde_json::{Map, Value, json};
@@ -188,10 +189,11 @@ impl Host {
         match reply.as_deref().and_then(reply_parts) {
             Some((status, body, _)) if status < 400 => Ok(body),
             Some((status, body, _)) => {
-                let message = body["error"].as_str().unwrap_or("The kiosk could not complete this request.").into();
+                let reason = body["localizedError"].as_str().or_else(|| body["error"].as_str());
+                let message = tr(reason.unwrap_or("The kiosk could not complete this request.")).into();
                 Err(Refusal { status, message })
             }
-            None => Err(Refusal { status: 503, message: STARTING.into() }),
+            None => Err(Refusal { status: 503, message: tr(STARTING).into() }),
         }
     }
 
@@ -240,7 +242,7 @@ pub mod tests {
         dir
     }
 
-    fn options(data: PathBuf) -> Options {
+    pub fn options(data: PathBuf) -> Options {
         Options {
             data, headless: false, windowed: false, dedicated: false, setup: "auto", ports: vec![], update_repo: "example/kiosk".into(),
             legacy_key: None, qa: Qa { loopback: true, planning_center: true, ..Default::default() },
@@ -262,6 +264,46 @@ pub mod tests {
         std::fs::write(&path, r#"{"admin":{"username":"owner","passwordHash":"saved"}}"#).unwrap();
         let host = Host::start(&options(dir)).unwrap();
         assert_eq!(wait(host.local("GET", "auth/status", None)).unwrap()["setupRequired"], false);
+    }
+
+    // Exercise the Linux elapsedMs bridge and the TV routes together. A headless
+    // kiosk only counts a display once it asks for a picture.
+    #[test]
+    fn headless_kiosk_tracks_the_following_tv_until_revoked() {
+        let mut config = options(folder("headless-display"));
+        config.headless = true;
+        let host = Host::start(&config).unwrap();
+        let connected =
+            || wait(host.local("GET", "health", None)).unwrap()["kiosk"]["connected"].clone();
+        let post = |path: &str, body: Value| wait(host.local("POST", path, Some(body))).unwrap();
+        let dispatch = |request| host.dispatch(&request, Duration::from_secs(10));
+
+        let invitation = post("displays/enroll", json!({ "name": "Lobby" }));
+        let (status, tv, _) = dispatch(json!({
+            "method": "POST", "path": "/api/tv-display/enroll",
+            "headers": { "content-type": "application/json" },
+            "body": { "code": invitation["code"] }, "peer": "192.0.2.5"
+        }));
+        assert_eq!(status, 200);
+        assert_eq!(connected(), false);
+        let snapshot = |language: &str| {
+            dispatch(json!({
+                "method": "GET", "path": "/api/tv-display/snapshot", "peer": "192.0.2.5",
+                "headers": {
+                    "authorization": format!("Bearer {}", tv["token"].as_str().unwrap()),
+                    "accept-language": language
+                }
+            }))
+        };
+        let (status, picture, _) = snapshot("es-MX");
+        assert_eq!(status, 200);
+        assert_eq!(picture["display"], "Lobby");
+        assert_eq!(picture["view"]["title"], "Conéctate a tu red");
+        assert_eq!(connected(), true);
+        assert_eq!(snapshot("en").1["view"]["title"], "Connect to your network");
+        post("displays/revoke", json!({ "id": tv["id"] }));
+        assert_eq!(connected(), false);
+        assert_eq!(snapshot("es").0, 401);
     }
 
     /// Exercise the real clock, QuickJS and worker queue without any client
@@ -310,8 +352,11 @@ pub mod tests {
         let screen = |host: &Host| wait(host.display()).unwrap();
 
         assert_eq!(screen(&host)["view"]["screen"], "setup");
+        assert_eq!(screen(&host)["view"]["title"], tr("Set up Service Timer"));
         assert_eq!(get(&host, "auth/status")["setupRequired"], true);
-        assert_eq!(post(&host, "auth/setup", json!({ "username": "owner", "password": "short" })).unwrap_err().status, 400);
+        let refusal = post(&host, "auth/setup", json!({ "username": "owner", "password": "short" })).unwrap_err();
+        assert_eq!(refusal.status, 400);
+        assert!(refusal.message.contains(if crate::i18n::language() == "es" { "contraseña" } else { "password" }));
         post(&host, "auth/setup", json!({ "username": "owner", "password": "synthetic-password" })).unwrap();
         assert_eq!(screen(&host)["view"]["screen"], "signin");
         let url = post(&host, "pco/oauth/start", json!({})).unwrap()["url"].as_str().unwrap().to_owned();

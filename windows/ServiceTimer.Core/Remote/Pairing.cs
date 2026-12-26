@@ -34,7 +34,7 @@ public static class Pairing
         var data = await connection.PostAsync("pairing/start", new JsonObject { ["commit"] = own.Commit }, cancel);
         var request = data.Text("id");
         var theirs = data.Text("nonce");
-        if (request == null || theirs == null) throw new KioskException(502, "The kiosk returned an invalid pairing response.");
+        if (request == null || theirs == null) throw new KioskException(502, Strings.InvalidPairing);
         // Sent only now that the kiosk has committed to its own number.
         await connection.PostAsync("pairing/reveal", new JsonObject { ["id"] = request, ["nonce"] = own.Nonce }, cancel);
         var lifetime = TimeSpan.FromMilliseconds(Math.Clamp(data.Number("ttl") ?? 0, 0, 30000)) - Stopwatch.GetElapsedTime(started);
@@ -59,7 +59,7 @@ public static class Pairing
             }
             catch (KioskException) { }
         }
-        throw new KioskException(400, "Could not verify the kiosk in this link. Check that both devices use the same network.");
+        throw new KioskException(400, Strings.VerifyLink);
     }
 }
 

@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:local_auth/local_auth.dart';
 
+import '../ui/localization.dart';
 import 'models.dart';
 import 'production.dart';
 
@@ -338,8 +340,14 @@ class OperatorSettings extends ChangeNotifier {
     }
   }
 
+  String get language =>
+      locale ??
+      ServiceTimerStrings.preferred(
+        PlatformDispatcher.instance.locales.map((value) => value.languageCode),
+      );
+
   String get _reason =>
-      locale == 'ko' ? '서비스 타이머 잠금 해제' : 'Unlock Service Timer';
+      ServiceTimerStrings(language).tr('Unlock Service Timer');
   Future<bool> _authenticate({required bool biometricOnly}) async {
     if (authenticating) return false;
     authenticating = true;
@@ -412,6 +420,7 @@ class OperatorSettings extends ChangeNotifier {
       payload = {
         'service': timer.name,
         'title': timer.title,
+        if (timer.hasTitleLabel) 'titleLabel': true,
         'next': timer.nextTitle,
         'kioskName': kioskName,
         'running': timer.running,
@@ -441,6 +450,7 @@ class OperatorSettings extends ChangeNotifier {
       const keys = [
         'service',
         'title',
+        'titleLabel',
         'next',
         'kioskName',
         'running',

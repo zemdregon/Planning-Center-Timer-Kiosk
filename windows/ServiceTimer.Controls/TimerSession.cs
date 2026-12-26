@@ -28,9 +28,9 @@ public sealed class TimerSession(IKioskConnection kiosk)
     /// Sends one command at a time. It carries the revision on screen, so the
     /// kiosk refuses it when somebody else was faster.
     /// </summary>
-    public async Task SendAsync(string action, JsonObject? arguments = null)
+    public async Task SendAsync(string action, JsonObject? arguments = null, TimerState? confirmed = null)
     {
-        if (playback != null || Timer is not { } timer) return;
+        if (playback != null || (confirmed ?? Timer) is not { } timer) return;
         var pending = playback = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         applied = ++requested;
         try { Apply(new TimerState(await kiosk.PostAsync("timer", timer.Command(action, arguments)))); }
@@ -49,6 +49,28 @@ public sealed class TimerSession(IKioskConnection kiosk)
 
     public Task ToggleAsync() => SendAsync(Timer?.Running == true ? "pause" : "start");
 
+    public Task ChangeControlAsync(TimerControl control, string action) =>
+        PostAndRefreshAsync("timer/control", control.Command(action));
+
+    // Control and cue changes are independent of the playback revision. Send
+    // them immediately, then refresh after any older playback reply has landed.
+    private async Task PostAndRefreshAsync(string path, JsonObject body)
+    {
+        try { await kiosk.PostAsync(path, body); }
+        catch (KioskException error) when (error.Status == 409)
+        {
+            await RefreshAfterPlaybackAsync();
+            throw;
+        }
+        await RefreshAfterPlaybackAsync();
+    }
+
+    private async Task RefreshAfterPlaybackAsync()
+    {
+        while (playback is { } command) await command.Task;
+        await RefreshAsync();
+    }
+
     // Both window sizes share this request. Keep playback and emergency
     // controls responsive while waiting for the kiosk's next snapshot.
     public async Task SwitchCuesAsync()
@@ -58,11 +80,7 @@ public sealed class TimerSession(IKioskConnection kiosk)
         try
         {
             Changed?.Invoke();
-            await kiosk.PostAsync("cues/enabled", cues.Toggle());
-            // A playback reply already in flight may still show the old cue
-            // state. Send the switch immediately, then refresh after that reply.
-            while (playback is { } command) await command.Task;
-            await RefreshAsync();
+            await PostAndRefreshAsync("cues/enabled", cues.Toggle());
         }
         finally
         {

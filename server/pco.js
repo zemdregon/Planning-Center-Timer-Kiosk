@@ -54,13 +54,21 @@ function authHeaders(apiKey) {
 }
 
 async function pcoFetch(path, { apiKey, signal } = {}) {
+  // Embedded hosts may finish an in-flight request after the operator's
+  // deadline. Neither use its result nor start another page in that case.
+  function checkDeadline() {
+    if (signal?.aborted) throw new PcoError('Planning Center took too long to answer. Try again.', { code: 'timeout' });
+  }
+  checkDeadline();
   let res;
   try {
     res = await fetch(`${PCO_API_BASE()}${path}`, { headers: authHeaders(apiKey), signal });
   } catch (err) {
     if (err.name === 'AbortError') throw err;
+    checkDeadline();
     throw new PcoError(`Planning Center API unreachable: ${err.message}`, { code: 'unreachable' });
   }
+  checkDeadline();
   if (res.status === 401 || res.status === 403) {
     throw new PcoError('Planning Center rejected the API key (401/403)', { status: res.status, code: 'unauthorized' });
   }
@@ -134,10 +142,11 @@ async function listPlanGroups({ apiKey, signal } = {}) {
   };
   const typeName = (t) => (t.attributes && t.attributes.name) || 'Service';
 
-  // Fetch upcoming plans for every active service type, in parallel.
+  // Linux starts a native thread per request. Limit concurrent lookups and
+  // stop taking more service types as soon as the catalogue fails.
   const activeTypes = types.filter(isActive);
   const plansByType = new Map();
-  await Promise.all(activeTypes.map(async (type) => {
+  async function readType(type) {
     const typePlans = await pagingGet(`/service_types/${type.id}/plans?filter=future&order=sort_date`, {
       apiKey,
       signal,
@@ -154,7 +163,17 @@ async function listPlanGroups({ apiKey, signal } = {}) {
         title: attrs.title || '',
       };
     }));
-  }));
+  }
+  let next = 0;
+  async function worker() {
+    try {
+      while (next < activeTypes.length) await readType(activeTypes[next++]);
+    } catch (error) {
+      next = activeTypes.length;
+      throw error;
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(4, activeTypes.length) }, worker));
 
   const assigned = new Set();
   const groups = [];
@@ -225,7 +244,17 @@ async function listItems(plan, type, opts) {
   let offset = 0;
   for (let pageNumber = 1; ; pageNumber++) {
     const page = await pcoFetch(`/service_types/${type}/plans/${plan}/items?include=item_times&per_page=100&offset=${offset}`, opts);
-    rows.push(...page.data);
+    // A service order can span 100 pages. Let the rest of each response
+    // (notes, descriptions, relationships, etc.) go before the next fetch.
+    for (const row of page.data) {
+      const a = row.attributes || {};
+      if (a.item_type === 'header') continue;
+      const item = { title: a.title || 'Untitled', seconds: Math.max(0, Number(a.length) || 0) };
+      if (row.id != null) item.id = String(row.id);
+      if (a.service_position === 'pre') item.pre = true;
+      if (a.service_position === 'post') item.post = true;
+      rows.push({ id: row.id, sequence: a.sequence, item });
+    }
     for (const time of page.included || []) {
       if (time.type !== 'ItemTime' || !time.attributes.exclude) continue;
       const id = time.relationships.item.data.id;
@@ -238,16 +267,12 @@ async function listItems(plan, type, opts) {
   }
   // The plan fingerprint should be stable if only the included records move.
   for (const ids of exclusions.values()) ids.sort();
-  return rows.map(row => ({ ...row.attributes, id: row.id, excluded: exclusions.get(row.id) }))
-    .filter(a => a.item_type !== 'header')
-    .sort((a,b) => a.sequence - b.sequence)
-    .map(a => ({
-      ...(a.id != null && { id: String(a.id) }),
-      title: a.title || 'Untitled', seconds: Math.max(0, Number(a.length) || 0),
-      ...(a.service_position === 'pre' && { pre: true }),
-      ...(a.service_position === 'post' && { post: true }),
-      ...(a.excluded && { excluded: a.excluded })
-    }));
+  // Included times can refer to items from other pages.
+  return rows.sort((a, b) => a.sequence - b.sequence).map(({ id, item }) => {
+    const excluded = exclusions.get(id);
+    if (excluded) item.excluded = excluded;
+    return item;
+  });
 }
 
 module.exports = { listItems, PcoError, listPlans, listPlanGroups, listPlanTimes, resolveServiceTypeId };

@@ -74,7 +74,7 @@ struct DisplayView: View {
   @State private var demoMode = false
   @State private var demoPairing = false
   @State private var snapshot: DisplaySnapshot?
-  @State private var received = ProcessInfo.processInfo.systemUptime
+  @State private var received = SnapshotTime()
   @State private var address = ""
   @State private var fingerprint = ""
   @State private var code = ""
@@ -171,8 +171,7 @@ struct DisplayView: View {
   private var monitor: some View {
     // An external kiosk that stops answering must not leave an old countdown up.
     TimelineView(.periodic(from: .now, by: 1)) { _ in
-      let age = ProcessInfo.processInfo.systemUptime - received
-      let lost = !demoMode && connection != nil && age > 10
+      let lost = !demoMode && connection != nil && !received.isFresh()
       let data = lost ? nil : snapshot
       VStack(spacing: 12) {
         KioskScreen(snapshot: data, received: received,
@@ -323,22 +322,25 @@ struct DisplayView: View {
     while !Task.isCancelled && demoMode == demo && (demo || (connection == nil && !externalSetup)) {
       if let result = await host.display() {
         guard !Task.isCancelled, demoMode == demo, demo || (connection == nil && !externalSetup) else { return }
-        received = ProcessInfo.processInfo.systemUptime
+        received = SnapshotTime()
         snapshot = result
       }
       try? await Task.sleep(for: .milliseconds(750))
     }
   }
   @MainActor private func poll(_ current: DisplayConnection) async {
-    if snapshot == nil { received = ProcessInfo.processInfo.systemUptime }
+    if snapshot == nil { received = SnapshotTime() }
     while !Task.isCancelled && connection == current {
       do {
-        let sent = ProcessInfo.processInfo.systemUptime
+        let sent = ContinuousClock().now
         let result: DisplaySnapshot = try await current.request("snapshot")
         guard !Task.isCancelled, connection == current else { return }
-        received = (sent + ProcessInfo.processInfo.systemUptime) / 2
-        snapshot = result
-        UIApplication.shared.isIdleTimerDisabled = result.active
+        let arrival = SnapshotTime(sent: sent)
+        if arrival.isFresh() {
+          received = arrival
+          snapshot = result
+          UIApplication.shared.isIdleTimerDisabled = result.active
+        }
       } catch DisplayError.unauthorized {
         guard !Task.isCancelled, connection == current else { return }
         disconnect("Display access expired or was revoked.")

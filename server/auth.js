@@ -4,7 +4,6 @@
 // a random token. The kiosk's own settings window needs no session, because its
 // requests never cross the network.
 
-const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 
 const SESSION_COOKIE = 'kiosk_session';
@@ -136,12 +135,14 @@ function requireRole(req, res, next) {
 }
 
 
+// Restoring a timer or signing in with Planning Center needs no password
+// tables. The bundled CommonJS loader initializes them once on first use.
 function hashPassword(plain) {
-  return bcrypt.hash(plain, 10);
+  return require('bcryptjs').hash(plain, 10);
 }
 
 function verifyPassword(plain, hash) {
-  return bcrypt.compare(plain, hash);
+  return require('bcryptjs').compare(plain, hash);
 }
 
 module.exports = {

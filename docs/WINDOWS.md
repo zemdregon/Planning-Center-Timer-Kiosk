@@ -9,6 +9,14 @@ Two native apps, written in C# with WinUI 3 (Microsoft's Fluent 2 controls):
 Both need Windows 10 version 2004 or later, or Windows 11. They bring their own
 .NET and Windows App SDK files, so nothing else has to be installed.
 
+The kiosk, remote and browser sign-in page use Spanish when the Windows
+display language is Spanish, and English otherwise. Controller names, cue
+messages and ProPresenter IDs stay as entered. Dates and times use Windows
+regional formats. Restart the app after changing the display language.
+Both apps share `windows/ServiceTimer.Core/Strings.cs` and `Strings.es.json`.
+Run `node --test test/windows-localization.test.js` from the repository root
+to check labels, accessibility text and formatting arguments.
+
 ## Install
 
 | File | Installs | Needs an administrator |
@@ -31,16 +39,32 @@ The installers are not signed yet, so Windows SmartScreen shows a warning.
 
 ## Use the kiosk
 
-On the first start, choose **Sign in on this computer**, or scan the code with the
-Service Timer phone app. Both create the kiosk's administrator and then sign in to
-Planning Center in a browser.
+Start **Service Timer** as the Windows user who will run it. Use that same
+Windows account after setup so the kiosk can open its saved data.
+
+- **At the computer**, choose **Sign in on this computer**. Enter the new
+  kiosk username and password, confirm the password and choose **Continue**.
+  Select **Sign in with Planning Center** and finish in the browser.
+  Choosing an upcoming plan loads it on the TV immediately. If you chose
+  **Not now**, open **All settings › Planning Center** to finish later.
+- **From a phone**, follow [first setup](../README.md#start). Only one
+  person needs to create the kiosk administrator.
+
+Check the first item and **Paused** before [starting the service](OPERATIONS.md).
+
+Move the mouse or press **Esc** for playback controls, **Show phone QR**,
+**All settings** and **Close kiosk screen**. To add a later plan use
+**All settings › Services › Browse plans**.
 
 If another operator changes the timer while you import a plan during setup,
 the plan stays saved and their timer keeps running. Select the plan again
 when you are ready to load it.
 
-Move the mouse or press **Esc** to show the menu: start, pause, next item, hold,
-choose a service, show the phone code, **All settings** and **Close kiosk screen**.
+If the screen receives no update for more than 2.5 seconds, **Local update
+delayed** shows the age of the last update. The clock keeps counting from that
+update. A paused item or hold stays frozen. The next update restores the usual
+connection status.
+
 Closing the screen keeps the kiosk running for other devices. Its icon in the
 notification area brings the screen back, opens the settings or quits.
 
@@ -48,34 +72,41 @@ notification area brings the screen back, opens the settings or quits.
 
 ## Use the remote
 
-On the first start, choose how you sign in:
+Choose how to sign in when you first open Service Timer Remote.
 
-- **Sign in with Planning Center** opens your browser. You can then use every kiosk
-  that is connected to your church. The person who connected the kiosk is an
-  administrator, everyone else can run the timer.
+- **Sign in with Planning Center** opens your browser. Each kiosk checks your
+  church and your [access on that kiosk](ACCOUNTS.md#what-each-person-can-do).
+  An administrator can give you control, allow viewing only or deny access.
 - **Continue local only** uses the username and password of each kiosk.
 
 The kiosk list shows your choice. **Sign out** or **Sign in…** there changes it.
-The sign-in page of a kiosk always offers **Use a kiosk account** too, for a kiosk
-that is not connected to Planning Center. The rules are in [ACCOUNTS.md](ACCOUNTS.md).
+To switch from Planning Center to a kiosk login, choose **Use a kiosk account**.
+A kiosk without a Planning Center connection requires a kiosk account.
 
-Kiosks on the same network appear by themselves. If yours does not, enter its
-address, or copy the pairing link on the kiosk under **Settings, Phones and
-displays**. Compare the five symbols with the kiosk screen, then sign in.
+Find the kiosk under **On this network**. If missing, use **Enter address…**
+with the actual HTTPS port, or **All settings › Phones and displays › Copy
+pairing link** on the kiosk and **Paste link…** in the remote. Compare all
+five symbols with the kiosk screen before signing in. See
+[troubleshooting](TROUBLESHOOTING.md#the-phone-cannot-find-the-kiosk) if
+the address is unreachable.
 
 On the timer page, **Space** starts and pauses and the **left** and **right**
 arrow keys change the item. These keys do nothing while you type. The button in
 the title bar keeps a small timer above other windows.
 
 The compact timer and the full page share one countdown. Late responses cannot
-replace a newer reading. If another operator changes the timer first, wait for
-the updated item to appear before trying your command again.
+replace a newer reading.
+
+If another operator changes the timer during a confirmation, the kiosk can
+refuse the pending replacement, removal or hold release. Review the current
+timer before trying again. **Clear** also checks the timer shown in Services.
 
 On **Timer**, administrators can turn on **One controller at a time**. Choose
 **Take control** before loading a service or running the timer. Choose **Release
 control** to hand over. Administrators can also release another controller.
-The compact window shows who has control. Return to the full timer to change
-it. On the kiosk itself open **All settings › Timer** to take control before
+If a playback command is still in progress, both windows refresh who has
+control when that command finishes. Use the full timer to change control.
+On the kiosk itself open **All settings › Timer** to take control before
 using the playback menu. **Send now** also needs control. Any operator can
 still start an emergency hold or turn cues off. See
 [Accounts](ACCOUNTS.md) for how control expires.
@@ -97,8 +128,8 @@ after confirmation, even with automatic cues off. Saving changes turns cues off,
 so turn them on again when ready.
 
 The timer page says **On schedule** when the estimated finish matches the
-planned finish. While paused, the item countdown stays still and the
-estimated finish moves later.
+planned finish. Between updates, the predicted finish moves forward while a full-length
+countdown is paused. A published deadline or recorded finish stays fixed.
 
 ## Network
 

@@ -16,9 +16,9 @@ struct TimerControl {
 
   var allowsPlayback: Bool { !enabled || mine }
   var status: String {
-    if !enabled { return "Shared control" }
-    if mine { return "You have control" }
-    return holder.map { "\($0) has control" } ?? "No one has control"
+    if !enabled { return kioskText("Shared control") }
+    if mine { return kioskText("You have control") }
+    return holder.map { kioskText("%@ has control", $0) } ?? kioskText("No one has control")
   }
 
   func handoff(role: String) -> String? {

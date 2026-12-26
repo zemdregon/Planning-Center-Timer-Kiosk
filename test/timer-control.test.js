@@ -14,10 +14,10 @@ async function change(client, action, status = 200, state) {
 }
 
 async function fixture(t) {
-  let time = Date.now();
+  let time = Date.now(), ticks = 0;
   const pco = await startMockPco();
   t.after(() => pco.close());
-  const kiosk = createKiosk({ now: () => time, pcoBase: 'http://127.0.0.1:' + pco.port + '/services/v2',
+  const kiosk = createKiosk({ now: () => time, elapsedMs: () => ticks, pcoBase: 'http://127.0.0.1:' + pco.port + '/services/v2',
     cueHttp() {}, config: { pco: { apiKey: 'synthetic' },
       services: [{ id: 'a', name: 'Morning', serviceTypeId: '10', serviceId: '90197325' }] } });
   const { local, phone } = kiosk.boot();
@@ -38,7 +38,7 @@ async function fixture(t) {
     assert.equal(result.status, status, JSON.stringify(result.data));
     return result.data;
   }
-  return { local, first, second, viewer, phone, kiosk, pco, command, advance(ms) { time += ms; } };
+  return { local, first, second, viewer, phone, kiosk, pco, command, advance(ms, correction = 0) { time += ms + correction; ticks += ms; } };
 }
 
 test('only an administrator chooses the policy and the default still permits shared control', async t => {
@@ -115,9 +115,9 @@ test('only holder reads renew control and logout, revocation and restart free it
   const { local, first, second, advance, kiosk, phone } = await fixture(t);
   await change(local, 'enable');
   await change(first, 'take');
-  advance(29999);
+  advance(29999, 3600000);
   assert.equal((await control(first)).mine, true);
-  advance(29999);
+  advance(29999, -3600000);
   assert.equal((await control(second)).holder, 'operator');
   advance(1);
   assert.equal((await control(second)).holder, null);

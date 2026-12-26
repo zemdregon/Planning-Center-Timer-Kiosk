@@ -49,7 +49,8 @@ else take it. Changing hands never stops the countdown.
 - Every operator and administrator can start an emergency hold or turn off
   automatic cues. Releasing a hold, turning cues on, sending a test, going idle
   or removing the loaded service requires control as well as the normal role.
-- Control lasts while that device reads the timer. After 30 seconds without a
+- Control lasts while that device reads the timer. The timeout includes
+  time asleep and ignores changes to the system clock. After 30 seconds without a
   timer update the next device can take over. Ending the session or restarting
   the kiosk also clears the holder. The setting survives restarts.
 - The kiosk returns `control` with `enabled`, `holder` (a name or null), `mine`
@@ -101,6 +102,9 @@ stores that church's id. From then on:
 - Connecting again with an account from another church is refused.
 - **Disconnect** clears the church, forgets its people, cancels pending sign-ins
   and ends every Planning Center session. Kiosk accounts stay signed in.
+- Disconnecting or signing the kiosk in again cancels pending plan selections,
+  imports, previews and loads. The current timer keeps running. Open **Choose
+  service** again to use the new connection.
 
 A kiosk that was connected before this existed must be connected once more
 before people can use their Planning Center accounts.
@@ -153,8 +157,10 @@ An administrator does this from a phone or remote, or on the kiosk itself.
   screens prompt for sign-in. A loaded timer keeps running and its screen
   stops showing **Connected**. Sign in again to check for plan changes.
 - **Disconnect** (`DELETE /api/pco/oauth`) revokes the tokens and deletes them.
-- An API key from an older setup works until someone signs in. The kiosk can
-  read both a single token and an `app_id:secret` pair.
+- The kiosk accepts both a single token and an `app_id:secret` pair from
+  older installations. Connecting clears an older API key saved in the kiosk configuration.
+  For a key supplied by the Linux environment, [remove the setting](SETUP.md#installer-options)
+  after checking the new connection.
 
 ## First launch of a remote
 

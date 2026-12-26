@@ -13,6 +13,7 @@ import 'src/api.dart';
 import 'src/controller.dart' as app;
 import 'src/models.dart';
 import 'src/platform.dart';
+import 'ui/localization.dart';
 
 part 'ui/design.dart';
 part 'ui/connect.dart';
@@ -20,10 +21,18 @@ part 'ui/console.dart';
 part 'ui/cues.dart';
 part 'ui/sheets.dart';
 part 'ui/preferences.dart';
-part 'ui/localization.dart';
 part 'ui/network.dart';
 part 'ui/plans.dart';
 part 'ui/production.dart';
+
+extension _Strings on BuildContext {
+  ServiceTimerStrings get strings =>
+      ServiceTimerStrings(Localizations.localeOf(this).languageCode);
+
+  String tr(String text) => strings.tr(text);
+  String phrase(String key, Map<String, Object?> values) =>
+      strings.phrase(key, values);
+}
 
 void main() => runApp(
   ServiceTimerApp(
@@ -135,6 +144,7 @@ class _ServiceTimerAppState extends State<ServiceTimerApp>
           supportedLocales: const [
             Locale('en'),
             Locale('ko'),
+            Locale('es'),
             Locale('en', 'GB'),
             Locale('en', 'US'),
             Locale('en', 'AU'),

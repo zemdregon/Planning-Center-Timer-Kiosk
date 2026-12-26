@@ -6,13 +6,13 @@ const { idToken } = require('../../tv-host/qa-pco');
 const { bundle, nativeCalls } = require('./kiosk');
 
 // An Apple TV, Android TV, Mac or Windows kiosk with one synthetic person.
-function tvFixture(identity = 'synthetic') {
+function tvFixture(identity = 'synthetic', elapsedMs) {
   const storage = new Map();
   const calls = [];
   const person = {}; // Claims for the next Planning Center sign-in.
   const startTime = new Date().toISOString();
   const response = (data) => ({ status: 200, body: JSON.stringify(data), headers: {} });
-  const call = nativeCalls({ storage, identity, other(method, args) {
+  const call = nativeCalls({ storage, identity, elapsedMs, other(method, args) {
     let value;
     switch (method) {
       case 'http': {

@@ -6,10 +6,9 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const http = require('node:http');
 const https = require('node:https');
-const os = require('node:os');
 const path = require('node:path');
 const vm = require('node:vm');
-const { execFileSync } = require('node:child_process');
+const { buildHost } = require('../../tv-host/build');
 const { once } = require('node:events');
 const bcrypt = require('bcryptjs');
 const { idToken } = require('../../tv-host/qa-pco');
@@ -30,22 +29,18 @@ function symbols(der, nonce) {
 const bundles = {};
 function bundle(platform = '') {
   if (!bundles[platform]) {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'timer-bundle-'));
-    const file = path.join(dir, 'host.js');
-    try {
-      execFileSync(process.execPath, [path.join(__dirname, '../../tv-host/build.js'), file, ...(platform ? [platform] : [])]);
-      bundles[platform] = new vm.Script(fs.readFileSync(file, 'utf8'), { filename: 'host.js' });
-    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+    bundles[platform] = new vm.Script(buildHost(platform), { filename: 'host.js' });
   }
   return bundles[platform];
 }
 
 // What the app answers at once. `other` handles anything platform specific.
-function nativeCalls({ storage, identity, other }) {
+function nativeCalls({ storage, identity, other, elapsedMs = Date.now }) {
   return (method, raw) => {
     const args = JSON.parse(raw);
     let value;
     switch (method) {
+      case 'elapsedMs': value = elapsedMs(); break;
       case 'qaPco': value = false; break;
       case 'read': value = storage.get(args.name); break;
       case 'save': storage.set(args.name, args.value); break;
@@ -75,6 +70,7 @@ function nativeCalls({ storage, identity, other }) {
 //   device    what the computer has: cec, wifi, setup, headless, canReboot...
 //   commands  { [name]: args => ({ ok, out, error }) } for the app's commands
 //   pcoBase   a mock Planning Center Services API; releases(url) mocks GitHub
+//   services  optional in-memory Services API, returns [status, json] for a URL
 //   people    { [code]: identity claims }. Without it every code signs in.
 //   refreshReply()  optional [status, body] for a synthetic OAuth refresh
 //   now       the clock
@@ -82,7 +78,7 @@ function nativeCalls({ storage, identity, other }) {
 //               addresses  [{ device, address, prefix }], up now
 //               bluetooth  whether the adapter works; `running` and `phone` follow
 //               uptime     milliseconds; a kiosk that sleeps moves it on
-function createKiosk({ config, cueHttp, device, commands = {}, pcoBase, releases, people, refreshReply, accessToken = 'synthetic-access', now = Date.now, radio } = {}) {
+function createKiosk({ config, cueHttp, device, commands = {}, pcoBase, services, releases, people, refreshReply, accessToken = 'synthetic-access', now = Date.now, elapsedMs = now, radio } = {}) {
   const storage = new Map(config ? [['host.config', config]] : []);
   const identity = certificate();
   const ran = [], tokenRequests = [];
@@ -119,6 +115,7 @@ function createKiosk({ config, cueHttp, device, commands = {}, pcoBase, releases
       return reply(200, { ...result, id_token: idToken(form.code_verifier, text => sha256(text).digest('base64url'), timedClaims) });
     }
     if (releases && url.startsWith('https://api.github.com/')) return reply(...releases(url));
+    if (services && url.startsWith(PCO + '/services/v2/')) return reply(...await services(new URL(url)));
     if (!pcoBase || !url.startsWith(PCO + '/services/v2')) throw new Error('Unexpected request to ' + url);
     const response = await fetch(pcoBase + url.slice((PCO + '/services/v2').length), { method, headers });
     return { status: response.status, body: await response.text(), headers: { 'retry-after': response.headers.get('retry-after') } };
@@ -140,7 +137,7 @@ function createKiosk({ config, cueHttp, device, commands = {}, pcoBase, releases
 
   function boot() {
     const context = vm.createContext({ setTimeout, clearTimeout, TVNativeDemo: false, TVNativeDesktop: true,
-      TVNative: { run, cueHttp, call: nativeCalls({ storage, identity, other: method => {
+      TVNative: { run, cueHttp, call: nativeCalls({ storage, identity, elapsedMs, other: method => {
         if (method === 'device') return info;
         if (method === 'uptime') return cards.uptime;
         if (method === 'addresses') return addresses();

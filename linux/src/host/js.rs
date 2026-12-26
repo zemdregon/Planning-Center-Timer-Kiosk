@@ -96,6 +96,7 @@ impl Bridge {
     fn call(&self, method: &str, args: &Value) -> Result<Value> {
         let text = |name: &str| args[name].as_str().ok_or("missing text");
         Ok(match method {
+            "elapsedMs" => json!(crate::clock::elapsed_ms()?),
             "qaPco" => json!(self.synthetic),
             "device" => self.device.clone(),
             "read" => self.storage.read(text("name")?)?.unwrap_or(Value::Null),
@@ -222,6 +223,7 @@ fn install<'js>(ctx: &Ctx<'js>, bridge: &Arc<Bridge>, replies: &Replies, queue: 
     globals.set("__app", app)?;
     globals.set("TVNativeDemo", false)?;
     globals.set("TVNativeDesktop", true)?;
+    globals.set("TVNativeLanguage", crate::i18n::language())?;
     ctx.eval::<(), _>(PRELUDE)?;
     let mut options = rquickjs::context::EvalOptions::default();
     options.strict = false;

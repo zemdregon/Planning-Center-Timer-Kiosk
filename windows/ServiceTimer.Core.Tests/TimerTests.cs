@@ -63,6 +63,7 @@ public class TimerTests
     [Fact]
     public void A_different_controller_blocks_playback_and_shortcuts_but_keeps_emergency_actions()
     {
+        using var locale = new TestLanguage("en-US");
         const string other = """
             ,"control":{"revision":"c","enabled":true,"holder":"Pat","mine":false},
              "capabilities":{"cues":1},"automation":{"revision":"r","enabled":true},"canUndo":true
@@ -84,6 +85,7 @@ public class TimerTests
     [Fact]
     public void An_operator_can_release_their_own_control_and_enable_cues()
     {
+        using var locale = new TestLanguage("en-US");
         const string status = """
             ,"control":{"revision":"c","enabled":true,"holder":"Pat","mine":true},
              "capabilities":{"cues":1},"automation":{"revision":"r","enabled":false,"configured":true}
@@ -102,8 +104,43 @@ public class TimerTests
         var timer = Timer();
         Assert.Equal(3, timer.Modes.Count);
         Assert.Equal("duration", timer.Mode.Mode);
-        Assert.Single(Timer().Modes, mode => mode.Label.StartsWith("Follow the clock"));
+        Assert.Single(Timer().Modes, mode => mode.Label.StartsWith(Strings.FollowClock("")));
         Assert.Equal("schedule", Timer(""","schedule":"t1" """).Mode.Action);
+    }
+
+    [Fact]
+    public void Paused_time_only_moves_a_full_length_estimate()
+    {
+        var estimated = Timer(""","variance":{"predictedFinishAt":100000,"varianceMs":20000,"estimated":true}""");
+        var finished = Timer(""","variance":{"predictedFinishAt":100000,"varianceMs":20000,"estimated":false}""");
+        var anchored = new TimerState(Json.ParseObject("""
+            {"timingMode":"schedule","variance":{"predictedFinishAt":100000,"varianceMs":20000,"estimated":true}}
+            """)!);
+        Assert.NotEqual(estimated.VarianceText(0), estimated.VarianceText(60_000));
+        Assert.Equal(finished.VarianceText(0), finished.VarianceText(60_000));
+        Assert.Equal(anchored.VarianceText(0), anchored.VarianceText(60_000));
+    }
+
+    [Fact]
+    public void Repeated_local_hours_and_weekly_starts_have_distinct_labels()
+    {
+        var zone = TimeZoneInfo.FindSystemTimeZoneById("Eastern Standard Time");
+        var first = new DateTimeOffset(2026, 11, 1, 5, 30, 0, TimeSpan.Zero);
+        var later = first.AddHours(1);
+        Assert.EndsWith("UTC-04:00", TimerState.ServiceTime(first, zone));
+        Assert.EndsWith("UTC-05:00", TimerState.ServiceTime(later, zone));
+        Assert.NotEqual(TimerState.ServiceTime(later, zone), TimerState.ServiceTime(later.AddDays(7), zone));
+    }
+
+    [Fact]
+    public void Only_selectable_times_appear_in_the_picker()
+    {
+        var timer = new TimerState(Json.ParseObject("""
+            {"canSchedule":true,"times":[{"id":"bad","startsAt":"unknown"},{"startsAt":"2026-11-01T05:30:00Z"},
+              {"id":"valid","startsAt":"2026-11-01T06:30:00Z"}]}
+            """)!);
+        Assert.Equal(3, timer.Modes.Count);
+        Assert.All(timer.Modes.Skip(1), mode => Assert.Equal("valid", mode.TimeId));
     }
 
     [Fact]
@@ -118,6 +155,7 @@ public class TimerTests
     [Fact]
     public void A_paused_countdown_stays_fixed_while_its_estimated_finish_slips()
     {
+        using var locale = new TestLanguage("en-US");
         var timer = Timer(""","variance":{"varianceMs":-2000,"predictedFinishAt":1730000000000}""");
         Assert.Equal(60000, timer.Left(3000));
         Assert.Equal("Paused", timer.PhaseFor(timer.Left(3000)));
@@ -129,6 +167,7 @@ public class TimerTests
     [Fact]
     public void Following_the_clock_before_the_first_item_uses_the_pre_service_deadline()
     {
+        using var locale = new TestLanguage("en-US");
         var timer = new TimerState(Json.ParseObject("""
             {"revision":"r1","items":[{"title":"Doors","pre":true,"seconds":30}],"index":-1,
              "now":50000,"deadline":51000,"warning":0,"showNext":false,
@@ -165,13 +204,34 @@ public class TimerTests
     [Fact]
     public void The_screen_counts_between_snapshots()
     {
+        using var locale = new TestLanguage("en-US");
         var display = DisplaySnapshot.Parse(
             """{"now":1000,"active":true,"title":"Welcome","deadline":62000,"warning":30,"symbols":"🍎 🍌","symbolsTtl":5000,"view":{"screen":"timer","message":"Full item length","overtime":"Overtime"}}""");
-        Assert.Equal(new DisplayFrame("01:01", Tone.Normal, "Full item length", "🍎 🍌"), display.Frame(0));
-        Assert.Equal(new DisplayFrame("00:30", Tone.Warning, "Full item length", null), display.Frame(31000));
-        Assert.Equal(new DisplayFrame("+00:01", Tone.Danger, "Overtime", null), display.Frame(62000));
+        Assert.Equal(new DisplayFrame("01:01", Tone.Normal, "Full item length", "🍎 🍌", ""), display.Frame(0));
+        Assert.Equal(new DisplayFrame("00:30", Tone.Warning, "Full item length", null, "Local update delayed · 31s ago"), display.Frame(31000));
+        Assert.Equal(new DisplayFrame("+00:01", Tone.Danger, "Overtime", null, "Local update delayed · 62s ago"), display.Frame(62000));
         Assert.True(display.SameTimer(display with { Now = 2000 }));
         Assert.False(display.SameTimer(display with { Deadline = null }));
+    }
+
+    [Fact]
+    public void A_delayed_screen_keeps_its_hold_and_recovers_the_network_detail()
+    {
+        using var locale = new TestLanguage("en-US");
+        var held = new DisplaySnapshot
+        {
+            Hold = true, Remaining = 16500, Symbols = "🍎 🍌", SymbolsTtl = 5000,
+            View = new DisplayView { Screen = "timer", Message = "Emergency hold", Detail = "No network" },
+        };
+        Assert.Equal("No network", held.Frame(2500).Detail);
+        Assert.Equal(new DisplayFrame("00:17", Tone.Danger, "Emergency hold", null, "Local update delayed · 3600s ago"),
+            held.Frame(3600000));
+        Assert.Equal("No network", held.Frame(0).Detail);
+        using (new TestLanguage("es-ES"))
+        {
+            Assert.Equal("Actualización local retrasada · hace 3 s", held.Frame(3999).Detail);
+            Assert.Equal("No network", held.Frame(2500).Detail);
+        }
     }
 
     [Fact]

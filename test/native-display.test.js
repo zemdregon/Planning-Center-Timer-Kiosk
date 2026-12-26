@@ -6,6 +6,35 @@ const crypto = require('node:crypto');
 const { once } = require('node:events');
 const { certificate, createKiosk, setupToken } = require('./helpers/kiosk');
 const { startMockPco } = require('./helpers/mock-pco');
+const { tvFixture } = require('./helpers/tv-fixture');
+
+test('each snapshot checks the current display list with a single native digest', async () => {
+  const fixture = tvFixture();
+  const token = 'a'.repeat(64);
+  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+  const nativeDisplays = Array.from({ length: 20 }, (_, i) => ({
+    id: String(i), name: 'Room ' + i, tokenHash: i === 19 ? tokenHash : 'b'.repeat(64),
+  }));
+  fixture.storage.set('host.config', { nativeDisplays });
+  const ctx = fixture.boot({ desktop: true });
+  const native = ctx.TVNative.call;
+  let hashes = 0;
+  ctx.TVNative.call = (method, args) => {
+    if (method === 'sha256Hex') hashes++;
+    return native(method, args);
+  };
+  const poll = async () => JSON.parse(await ctx.serviceTimerDispatch(JSON.stringify({
+    method: 'GET', path: '/api/tv-display/snapshot', headers: { authorization: 'Bearer ' + token },
+  })));
+  assert.equal((await poll()).body.display, 'Room 19');
+  assert.equal(hashes, 1);
+  const revoke = await ctx.serviceTimerDispatchLocal(JSON.stringify({
+    method: 'POST', path: '/api/displays/revoke', body: { id: '19' },
+  }));
+  assert.equal(JSON.parse(revoke).status, 200);
+  assert.equal((await poll()).status, 401);
+  assert.equal(hashes, 2);
+});
 
 // All credentials, plans and certificates used in this fixture are synthetic.
 test('native display enrollment, scope, timer synchronization, pairing, restart and revocation', async t => {
@@ -166,4 +195,31 @@ test('a returning TV and remote follow the current scheduled item across a resta
   assert.equal((await phone('deselect', { revision: cue.revision })).status, 200);
   const { events } = (await phone('timer/events')).data;
   assert.deepEqual(events.slice(0, 2).map(e => [e.action, e.itemIndex]), [['deselect', 2], ['cue', 2]]);
+});
+
+test('wall clock changes do not expire or extend TV connections and setup codes', async () => {
+  let wall = Date.UTC(2030, 4, 1), ticks = 0;
+  const kiosk = createKiosk({ now: () => wall, elapsedMs: () => ticks, device: { headless: true } }).boot();
+  const tv = kiosk.phone();
+  const enroll = async () => (await kiosk.local('displays/enroll', { name: 'Side room' })).data.code;
+  const code = await enroll();
+  wall += 3600000;
+  const device = await tv('tv-display/enroll', { code });
+  assert.equal(device.status, 200);
+  const read = () => tv('tv-display/snapshot', undefined, { headers: { authorization: 'Bearer ' + device.data.token } });
+  const connected = async () => (await kiosk.local('health')).data.kiosk.connected;
+  assert.equal((await read()).status, 200);
+  wall += 3600000;
+  ticks += 9999;
+  assert.equal(await connected(), true);
+  wall -= 7200000;
+  ticks++;
+  assert.equal(await connected(), false);
+  assert.equal((await read()).status, 200);
+  assert.equal(await connected(), true);
+
+  const unused = await enroll();
+  ticks += 300000; // No polling while asleep.
+  assert.equal((await tv('tv-display/enroll', { code: unused })).status, 401);
+  assert.equal(await connected(), false);
 });

@@ -23,6 +23,7 @@ import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.Wearable
 import com.paperboypaddy.servicetimer.CountdownFormat
 import org.json.JSONObject
+import java.util.Locale
 
 class WatchActivity : Activity(), DataClient.OnDataChangedListener, MessageClient.OnMessageReceivedListener {
     private val handler = Handler(Looper.getMainLooper())
@@ -31,7 +32,7 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener, MessageClien
     private val commands = WatchCommands()
     private var updates = 0L
     private var listening = false
-    private var status = "Open Service Timer on your phone"
+    private var status = R.string.open_phone
     private lateinit var header: TextView
     private lateinit var item: TextView
     private lateinit var clock: TextView
@@ -58,13 +59,17 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener, MessageClien
         next=label(12f); detail=label(11f,Color.rgb(165,172,198))
         val row = LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER }
         navigation = row
-        fun control(label: String, action: String, parent: LinearLayout): Button = Button(this).apply {
-            text=label; textSize=12f; isAllCaps=false; setTextColor(paper); minHeight=dp(42); minimumHeight=dp(42); minimumWidth=dp(46)
+        fun control(label: Int, action: String, parent: LinearLayout): Button = Button(this).apply {
+            setText(label); textSize=12f; isAllCaps=false; setTextColor(paper); minHeight=dp(42); minimumHeight=dp(42); minimumWidth=dp(46)
+            // Let translated navigation labels fit side by side on a round watch.
+            maxLines = 1
+            setPadding(dp(2), 0, dp(2), 0)
+            setAutoSizeTextTypeUniformWithConfiguration(8, 12, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
             background=GradientDrawable().apply { cornerRadius=dp(18).toFloat(); setColor(Color.rgb(40,46,68)) }
             setOnClickListener { send(if (action=="play") if (snapshot?.optBoolean("running")==true) "pause" else "start" else action) }
             parent.addView(this,LinearLayout.LayoutParams(if (parent===row) 0 else -1,dp(42),if(parent===row) 1f else 0f).apply{setMargins(dp(2),dp(3),dp(2),dp(3))})
         }
-        play=control("Start","play",content); previous=control("Back","previous",row); forward=control("Next","next",row); content.addView(row,LinearLayout.LayoutParams(-1,-2))
+        play=control(R.string.start,"play",content); previous=control(R.string.back,"previous",row); forward=control(R.string.next,"next",row); content.addView(row,LinearLayout.LayoutParams(-1,-2))
         setContentView(ScrollView(this).apply { isFillViewport=true; setBackgroundColor(Color.rgb(12,14,23)); addView(content) })
         render()
     }
@@ -118,7 +123,7 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener, MessageClien
             catch (_: Exception) { null }
         commands.update(source, snapshot?.optString("identity"), snapshot?.optBoolean("commandIds") == true)
         if (!commands.pending()) {
-            status = if (snapshot == null) "Open Service Timer on your phone" else "Synced from phone"
+            status = if (snapshot == null) R.string.open_phone else R.string.synced
         }
         render()
     }
@@ -127,10 +132,10 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener, MessageClien
         if (event.path != "/servicetimer/reply") return
         val reply = try { JSONObject(String(event.data, Charsets.UTF_8)) } catch (_: Exception) { return }
         finishCommand(event.sourceNodeId, reply.optString("commandId"),
-            if (reply.optBoolean("ok")) "Command confirmed" else "Refresh on phone")
+            if (reply.optBoolean("ok")) R.string.confirmed else R.string.refresh)
     }
 
-    private fun finishCommand(phone: String, id: String, text: String) {
+    private fun finishCommand(phone: String, id: String, text: Int) {
         if (!commands.finish(phone, id)) return
         status = text
         render()
@@ -147,36 +152,63 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener, MessageClien
         val phone = node ?: return
         if (!enabled()) return
         val id = commands.begin()
-        status = "Sending…"
+        status = R.string.sending
         render()
         val payload = JSONObject().put("identity", value.optString("identity"))
             .put("revision", value.optString("revision")).put("index", value.optInt("index"))
             .put("action", action).put("commandId", id)
         Wearable.getMessageClient(this).sendMessage(phone, "/servicetimer/command",
             payload.toString().toByteArray()).addOnFailureListener {
-                finishCommand(phone, id, "Phone unavailable")
+                finishCommand(phone, id, R.string.unavailable)
             }
-        handler.postDelayed({ finishCommand(phone, id, "Refresh on phone") }, 5000)
+        handler.postDelayed({ finishCommand(phone, id, R.string.refresh) }, 5000)
     }
-    private fun render(){val value=snapshot;header.text=value?.optString("kioskName")?:"SERVICE TIMER";item.text=value?.let { listOfNotNull(it.optString("title"), it.optString("timingMode").takeIf { mode -> mode.isNotBlank() }).joinToString("\n") }?:"No shared countdown";val running=value?.optBoolean("running")==true;val held=value?.optBoolean("held")==true
+
+    // Phone snapshots use the English timing labels regardless of watch language.
+    private fun modeLabel(mode: String): String = when (mode) {
+        "Automatic schedule" -> getString(R.string.mode_automatic)
+        "End item on time" -> getString(R.string.mode_on_time)
+        "Full item length" -> getString(R.string.mode_full)
+        else -> mode
+    }
+
+    private fun render() {
+        val value = snapshot
+        header.text = value?.optString("kioskName") ?: getString(R.string.app_name).uppercase(Locale.ROOT)
+        item.text = value?.let {
+            val mode = modeLabel(it.optString("timingMode")).takeIf { text -> text.isNotBlank() }
+            val title = it.optString("title")
+            val label = if (!it.optBoolean("titleLabel")) title else when (title) {
+                "Pre-service starts in" -> getString(R.string.timer_pre)
+                "Service starts in" -> getString(R.string.timer_start)
+                "Service complete" -> getString(R.string.timer_complete)
+                "Untitled item" -> getString(R.string.timer_untitled)
+                else -> title
+            }
+            listOfNotNull(label, mode).joinToString("\n")
+        } ?: getString(R.string.empty)
+        val running = value?.optBoolean("running") == true
+        val held = value?.optBoolean("held") == true
         val remaining = if (running) value.optLong("deadlineMs") - System.currentTimeMillis()
             else value?.optLong("remainingMs") ?: 0L
         clock.text = if (value == null) "--:--" else CountdownFormat.format(remaining)
         clock.setTextColor(if(held||remaining<0)Color.rgb(255,145,156)else if(value!=null&&remaining<=value.optInt("warningSeconds",60)*1000L)Color.rgb(255,202,119)else paper)
-        next.text=value?.optString("next")?.takeUnless{it.isEmpty()||it=="null"}?.let{"Next: $it"}?:""
-        play.visibility = if(value == null) View.GONE else View.VISIBLE;navigation.visibility = play.visibility
+        next.text = value?.optString("next")?.takeUnless { it.isEmpty() || it == "null" }
+            ?.let { getString(R.string.up_next, it) } ?: ""
+        play.visibility = if (value == null) View.GONE else View.VISIBLE
+        navigation.visibility = play.visibility
+        play.setText(if (running) R.string.pause else R.string.start)
         val controls = enabled()
-        play.text = if (running) "Pause" else "Start"
         play.isEnabled = controls
         previous.isEnabled = controls && (value?.optInt("index", 0) ?: 0) > 0
         forward.isEnabled = controls && value != null && value.optInt("index") + 1 < value.optInt("itemCount")
-        detail.text = when {
+        detail.setText(when {
             value == null -> status
-            held -> "Emergency hold"
-            !WatchCommands.fresh(value.optLong("synchronizedAtMs"), System.currentTimeMillis()) -> "Last synced · Open phone"
-            !value.optBoolean("controlsEnabled") -> "Open phone to control"
+            held -> R.string.hold
+            !WatchCommands.fresh(value.optLong("synchronizedAtMs"), System.currentTimeMillis()) -> R.string.stale
+            !value.optBoolean("controlsEnabled") -> R.string.controls_disabled
             else -> status
-        }
+        })
     }
     private fun dp(value:Int):Int=(value*resources.displayMetrics.density).toInt()
 }

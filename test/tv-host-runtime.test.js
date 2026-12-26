@@ -32,6 +32,29 @@ test('desktop and Apple TV outputs use the serial host callback and stay disable
   assert.equal(calls.length, 2);
 });
 
+test('one native status read per poll updates both the control and the idle screen', async () => {
+  const { boot, storage } = tvFixture();
+  const ctx = boot({ desktop: true });
+  const native = ctx.TVNative.call;
+  let reads = 0;
+  ctx.TVNative.call = (method, raw) => {
+    if (method === 'read' && JSON.parse(raw).name === 'host.oauth') reads++;
+    return native(method, raw);
+  };
+  const status = async () => JSON.parse(await ctx.serviceTimerDispatchLocal(JSON.stringify({
+    method: 'GET', path: '/api/pco/status',
+  }))).body;
+  const display = () => JSON.parse(ctx.serviceTimerDisplay('[]'));
+  storage.set('host.oauth', { refreshedAt: Date.now() });
+  assert.equal((await status()).connected, true);
+  assert.equal(display().pcoConnected, true);
+  assert.equal(reads, 1);
+  storage.delete('host.oauth');
+  assert.equal((await status()).connected, false);
+  assert.equal(display().pcoConnected, false);
+  assert.equal(reads, 2);
+});
+
 // Exercise the exact bundled JavaScript evaluated by the TV runtime. The
 // bridge below simulates OS-backed storage and HTTPS with fixture data only.
 test('portable TV runtime: QR, admin, OAuth, plan, timer and restart', async () => {
@@ -141,7 +164,8 @@ test('desktop runtime: its own window needs no session, the network still does',
   assert.equal((await local('POST', 'pco/oauth/finish', { code: 'synthetic-code', state })).body.connected, true);
   const service = (await local('POST', 'pco/import', { planIds: ['12'] })).body.created[0];
   const { revision } = (await local('GET', 'timer')).body;
-  assert.equal((await local('POST', 'timer', { action: 'load', id: service.id, revision })).body.lastAction.actor.username, 'This kiosk');
+  assert.deepEqual((await local('POST', 'timer', { action: 'load', id: service.id, revision })).body.lastAction.actor,
+    { username: 'This kiosk', role: 'admin', local: true });
   assert.equal((await local('GET', 'state')).body.activeServiceId, service.id);
 
   // Another TV can follow this kiosk with a token that only reads the screen.
@@ -152,6 +176,11 @@ test('desktop runtime: its own window needs no session, the network still does',
   const followed = (await network('GET', 'tv-display/snapshot', undefined, bearer)).body;
   assert.equal(followed.view.screen, 'timer');
   assert.equal(followed.locator, undefined);
+  const spanish = (await network('GET', 'tv-display/snapshot', undefined, { ...bearer, 'accept-language': 'es-MX' })).body;
+  assert.equal(spanish.view.message, 'En pausa');
+  assert.equal(spanish.title, followed.title);
+  assert.equal(spanish.mode, followed.mode);
+  assert.equal(display().view.message, 'Paused');
   const nonce = Buffer.alloc(32, 3).toString('base64');
   const commit = require('node:crypto').createHash('sha256').update(nonce).digest('base64url');
   const pairing = await network('POST', 'pairing/start', { commit });

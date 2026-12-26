@@ -13,11 +13,20 @@ public class TimerSessionTests
         public readonly List<TaskCompletionSource<JsonObject>> Polls = [];
         public readonly List<JsonObject> Commands = [];
         public readonly List<JsonObject> CueChanges = [];
+        public readonly List<JsonObject> Handoffs = [];
+        public bool RejectHandoff;
         public JsonObject? NextPoll;
         public TaskCompletionSource<JsonObject> Reply = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public Task<JsonObject> SendAsync(HttpMethod method, string path, JsonObject? body, CancellationToken cancel)
         {
+            if (path == "timer/control")
+            {
+                Assert.Equal(HttpMethod.Post, method);
+                Handoffs.Add(Assert.IsType<JsonObject>(body));
+                if (RejectHandoff) throw new KioskException(409, "Timer control changed.");
+                return Task.FromResult(new JsonObject());
+            }
             if (path == "cues/enabled")
             {
                 Assert.Equal(HttpMethod.Post, method);
@@ -42,6 +51,43 @@ public class TimerSessionTests
     {
         ["revision"] = revision, ["index"] = index, ["items"] = new JsonArray(),
     };
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_handoff_refreshes_after_an_older_playback_reply_even_on_conflict(bool conflict)
+    {
+        static JsonObject WithControl(string revision, bool mine)
+        {
+            var data = Snapshot(revision);
+            data["control"] = new JsonObject
+            {
+                ["revision"] = mine ? "held" : "released", ["enabled"] = true, ["mine"] = mine,
+                ["holder"] = mine ? "Pat" : null,
+            };
+            return data;
+        }
+
+        var kiosk = new Kiosk { NextPoll = WithControl("initial", true), RejectHandoff = conflict };
+        var session = new TimerSession(kiosk);
+        await session.RefreshAsync();
+        var playback = session.ToggleAsync();
+        var handoff = session.ChangeControlAsync(session.Timer!.Control!, "release");
+        var sent = Assert.Single(kiosk.Handoffs);
+        Assert.Equal("release", sent.Text("action"));
+        Assert.Equal("held", sent.Text("revision"));
+        Assert.False(handoff.IsCompleted);
+
+        // The later handoff changed control without changing the timer revision.
+        kiosk.NextPoll = WithControl("playing", false);
+        kiosk.Reply.SetResult(WithControl("playing", true));
+        await playback;
+        if (conflict) Assert.Equal(409, (await Assert.ThrowsAsync<KioskException>(() => handoff)).Status);
+        else await handoff;
+        Assert.Equal(2, kiosk.Polls.Count);
+        Assert.Equal("released", session.Timer.Control!.Revision);
+        Assert.False(session.Timer.Rules(false).Play);
+    }
 
     [Fact]
     public async Task Stopping_cues_during_playback_waits_for_a_fresh_snapshot_before_unlocking_both_windows()
@@ -131,6 +177,29 @@ public class TimerSessionTests
         kiosk.Reply.SetResult(Snapshot("running"));
         await retry;
         Assert.Equal("running", session.Timer.Revision);
+    }
+
+    [Theory]
+    [InlineData("load")]
+    [InlineData("releaseHold")]
+    public async Task A_poll_during_confirmation_cannot_change_which_timer_the_operator_approved(string action)
+    {
+        var kiosk = new Kiosk { NextPoll = Snapshot("shown", 1) };
+        var session = new TimerSession(kiosk);
+        await session.RefreshAsync();
+        var confirmed = session.Timer;
+        kiosk.NextPoll = Snapshot("newer", 2);
+        await session.RefreshAsync();
+
+        kiosk.Reply.SetException(new KioskException(409, "Timer changed."));
+        var args = action == "load" ? new JsonObject { ["id"] = "sunday" } : null;
+        var error = await Assert.ThrowsAsync<KioskException>(() => session.SendAsync(action, args, confirmed));
+        Assert.Equal(409, error.Status);
+        var sent = Assert.Single(kiosk.Commands);
+        Assert.Equal("shown", sent.Text("revision"));
+        Assert.Equal(1, sent.Number("indexAtClick"));
+        Assert.Equal("newer", session.Timer!.Revision);
+        Assert.Equal(2, session.Timer.Index);
     }
 
     [Fact]

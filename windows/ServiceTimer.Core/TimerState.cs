@@ -9,8 +9,8 @@ public sealed record TimerItem(string Title, int Seconds, bool PreService, DateT
 /// two remotes are signed in under the same name.</summary>
 public sealed record TimerControl(string Revision, bool Enabled, string? Holder, bool Mine)
 {
-    public string Status => !Enabled ? "Off · Operators share control" : Mine ? "You have control"
-        : Holder == null ? "No one has control" : Holder + " has control";
+    public string Status => !Enabled ? Strings.SharedControl : Mine ? Strings.InControl
+        : Holder == null ? Strings.NoController : Strings.ControllerName(Holder);
 
     public string? Handoff(bool readOnly, bool admin)
     {
@@ -56,7 +56,7 @@ public sealed class TimerState
 
         var starts = data["starts"] as JsonArray;
         Items = [.. data.List("items").Select((item, at) => new TimerItem(
-            item.Text("title") ?? "Untitled item", (int)(item.Number("seconds") ?? 0), item.Flag("pre"),
+            item.Text("title") ?? Strings.Untitled, (int)(item.Number("seconds") ?? 0), item.Flag("pre"),
             starts != null && at < starts.Count && starts[at] is JsonValue start ? TimeText.Local(start.GetValue<double>()) : null))];
         Modes = [.. ListModes()];
         Mode = Modes.FirstOrDefault(IsCurrent) ?? Modes[0];
@@ -82,7 +82,7 @@ public sealed class TimerState
     public CountdownMode Mode { get; }
 
     public string Title => !Loaded ? "" : Index >= 0 && Index < Items.Count ? Items[Index].Title
-        : Items.FirstOrDefault()?.PreService == true ? "Pre-service starts in" : "Service starts in";
+        : Items.FirstOrDefault()?.PreService == true ? Strings.PreServiceStarts : Strings.ServiceStarts;
 
     private double Age => Stopwatch.GetElapsedTime(received).TotalMilliseconds;
 
@@ -91,23 +91,26 @@ public sealed class TimerState
 
     public Tone ToneFor(double left) => !Loaded ? Tone.Normal : Held || left < 0 ? Tone.Danger : left <= Warning * 1000 ? Tone.Warning : Tone.Normal;
 
-    public string PhaseFor(double left) => !Loaded ? "" : Held ? "Emergency hold · stand by"
-        : string.Join(" · ", new[] { Running ? "" : "Paused", left < 0 ? "Overtime" : "" }.Where(text => text != ""));
+    public string PhaseFor(double left) => !Loaded ? "" : Held ? Strings.Held
+        : string.Join(" · ", new[] { Running ? "" : Strings.Paused, left < 0 ? Strings.Overtime : "" }.Where(text => text != ""));
 
     public string VarianceText() => VarianceText(Age);
     public string VarianceText(double age)
     {
-        if (data.Child("variance") is not { } variance) return "How the time for each item is worked out.";
-        // While paused, every second that passes makes the service end later.
-        var drift = Running ? 0 : age;
+        if (data.Child("variance") is not { } variance) return Strings.TimingHelp;
+        // Only a paused full-length estimate slides with the clock. A
+        // published deadline or recorded service finish stays fixed.
+        var recorded = variance["estimated"]?.GetValueKind() == System.Text.Json.JsonValueKind.False;
+        var drift = Running || Anchored || recorded ? 0 : age;
         var off = (variance.Number("varianceMs") ?? 0) + drift;
         var finish = TimeText.Local((variance.Number("predictedFinishAt") ?? 0) + drift);
-        var position = off == 0 ? "On schedule" : $"{TimeText.Clock(Math.Abs(off))} {(off > 0 ? "behind" : "ahead")}";
-        return $"{position} · finishes about {finish:t}";
+        if (off == 0) return Strings.OnSchedule(finish);
+        var duration = TimeText.Clock(Math.Abs(off));
+        return off > 0 ? Strings.Behind(duration, finish) : Strings.Ahead(duration, finish);
     }
 
     public string LastChange => data.Child("lastAction") is { } last && last.Child("actor").Text("username") is { } who
-        ? $"Last change: {who}, {TimeText.Local(last.Number("at") ?? 0):T}" : "";
+        ? Strings.LastChange(last.Child("actor").Flag("local") ? Strings.ThisKiosk : who, TimeText.Local(last.Number("at") ?? 0)) : "";
 
     /// <summary>
     /// A command for POST /api/timer. The revision makes the kiosk refuse it when
@@ -126,16 +129,23 @@ public sealed class TimerState
 
     private IEnumerable<CountdownMode> ListModes()
     {
-        yield return new("Full item length", "timingMode", "duration", null);
+        yield return new(Strings.FullLength, "timingMode", "duration", null);
         if (!data.Flag("canSchedule")) yield break;
         foreach (var time in data.List("times"))
         {
             var id = time.Text("id");
-            var when = DateTimeOffset.TryParse(time.Text("startsAt"), System.Globalization.CultureInfo.InvariantCulture,
-                System.Globalization.DateTimeStyles.None, out var start) ? $"{start.LocalDateTime:ddd} {start.LocalDateTime:t}" : "";
-            yield return new("End items on time · " + when, "timingMode", "schedule", id);
-            yield return new("Follow the clock · " + when, "schedule", null, id);
+            if (string.IsNullOrEmpty(id) || !DateTimeOffset.TryParse(time.Text("startsAt"), System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var start)) continue;
+            var when = ServiceTime(start, TimeZoneInfo.Local);
+            yield return new(Strings.EndOnTime(when), "timingMode", "schedule", id);
+            yield return new(Strings.FollowClock(when), "schedule", null, id);
         }
+    }
+
+    internal static string ServiceTime(DateTimeOffset start, TimeZoneInfo zone)
+    {
+        var local = TimeZoneInfo.ConvertTime(start, zone);
+        return $"{local:ddd MMM d} {local:t} UTC{local:zzz}";
     }
 
     private bool IsCurrent(CountdownMode mode) => data.Text("schedule") is { } followed

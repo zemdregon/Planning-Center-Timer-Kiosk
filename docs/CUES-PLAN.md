@@ -39,6 +39,10 @@ service deletes its cues. A new load starts a fresh run.
 | Overtime | Reach zero. In automatic playback only the final timed item goes into overtime. |
 | Hold starts or ends | The active item's hold or release cue. Hold suppresses normal cues and test sends. Release leaves playback paused. |
 
+In **Full item length**, cues follow the countdown through sleep and clock
+corrections. Changing the computer clock cannot shorten or extend the two
+seconds allowed for a queued send.
+
 A saved cue runs at most once per item per run, including after undo, reset, going back
 or restarting the kiosk. A backward jump or undo never triggers the destination's
 start cue. Joining a schedule considers only the current timed item. Automatic

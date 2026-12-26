@@ -51,7 +51,7 @@ class BluetoothBridge(private val activity: Activity, messenger: BinaryMessenger
     private var limit = 20
     private var pendingPermission: MethodChannel.Result? = null
     private val connecting = BluetoothConnect<MethodChannel.Result>()
-    private var writing: MethodChannel.Result? = null
+    private val writing = BluetoothWrites<MethodChannel.Result>(::lost)
     private val timeout = Runnable { lost() }
 
     // From Android 12 the search never tells where the phone is. Before that Android itself asks for the location.
@@ -153,6 +153,7 @@ class BluetoothBridge(private val activity: Activity, messenger: BinaryMessenger
             if (connecting.isPending() && !source.discoverServices()) lost()
         }
         override fun onServicesDiscovered(source: BluetoothGatt, status: Int) = on(source) {
+            if (status != BluetoothGatt.GATT_SUCCESS) return@on lost()
             val output = source.getService(SERVICE)?.getCharacteristic(TO_PHONE)
             val switch = output?.getDescriptor(NOTIFICATIONS)
             if (switch == null || !source.setCharacteristicNotification(output, true) || !enable(source, switch)) lost()
@@ -165,9 +166,7 @@ class BluetoothBridge(private val activity: Activity, messenger: BinaryMessenger
             }
         }
         override fun onCharacteristicWrite(source: BluetoothGatt, characteristic: BluetoothGattCharacteristic, status: Int) = on(source) {
-            val result = writing
-            writing = null
-            if (status == BluetoothGatt.GATT_SUCCESS) result?.success(null) else result?.error("lost", null, null)
+            writing.complete(status == BluetoothGatt.GATT_SUCCESS) { it.success(null) }
         }
         override fun onCharacteristicChanged(source: BluetoothGatt, characteristic: BluetoothGattCharacteristic, value: ByteArray) = on(source) {
             sink?.success(mapOf("data" to value))
@@ -189,17 +188,17 @@ class BluetoothBridge(private val activity: Activity, messenger: BinaryMessenger
 
     @Suppress("DEPRECATION")
     private fun write(value: ByteArray, result: MethodChannel.Result) {
-        val input = gatt?.getService(SERVICE)?.getCharacteristic(TO_KIOSK)
-        if (input == null || writing != null) throw Problem("lost")
-        val type = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
-        val started = if (Build.VERSION.SDK_INT >= 33) gatt!!.writeCharacteristic(input, value, type) == BluetoothStatusCodes.SUCCESS
+        writing.start(result) {
+            val current = gatt ?: return@start false
+            val input = current.getService(SERVICE)?.getCharacteristic(TO_KIOSK) ?: return@start false
+            val type = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+            if (Build.VERSION.SDK_INT >= 33) current.writeCharacteristic(input, value, type) == BluetoothStatusCodes.SUCCESS
             else {
                 input.writeType = type
                 input.value = value
-                gatt!!.writeCharacteristic(input)
+                current.writeCharacteristic(input)
             }
-        if (!started) throw Problem("lost")
-        writing = result
+        }
     }
 
     private fun lost() {
@@ -211,9 +210,10 @@ class BluetoothBridge(private val activity: Activity, messenger: BinaryMessenger
     private fun drop() {
         handler.removeCallbacks(timeout)
         val old = gatt
-        val waiting = listOfNotNull(connecting.takeResult(), writing)
-        gatt = null; writing = null
-        try { old?.disconnect(); old?.close() } catch (_: Exception) {}
+        val waiting = listOfNotNull(connecting.takeResult(), writing.take())
+        gatt = null
+        try { old?.disconnect() } catch (_: Exception) {}
+        try { old?.close() } catch (_: Exception) {}
         waiting.forEach { it.error("lost", null, null) }
     }
 
