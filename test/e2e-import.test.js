@@ -23,11 +23,7 @@ async function fixture(t, services = []) {
       return true;
     },
   });
-  t.after(() => {
-    const closed = mock.close();
-    mock.server.closeAllConnections();
-    return closed;
-  });
+  t.after(() => mock.close());
   let now = Date.now();
   const kiosk = createKiosk({ config: { services }, now: () => now, pcoBase: `http://127.0.0.1:${mock.port}/services/v2` });
   const host = kiosk.boot();

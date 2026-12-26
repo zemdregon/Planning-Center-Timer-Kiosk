@@ -103,7 +103,17 @@ unsigned archive for a device, run `mobile/tool/build-release.sh apple`.
 
 `node tools/fixture-kiosk.js 18457 18456` runs a whole kiosk with synthetic plans on
 this computer only. TVs and apps connect to port 18456 with HTTPS, and 18457 is for
-the local operator.
+the local operator. All four plans include items and service times. In the
+first Weekend plan, the rehearsal starts 30 seconds before the fixture starts,
+and the service starts two minutes after. The second plan includes a pre-service
+countdown and a walk-out item. The Midweek plan has an untimed note.
+
+Run the operator journeys on their own in a shell that expands wildcards with
+`node --test test/e2e-*.test.js test/fixture-kiosk.test.js`. These tests build
+the bundles and use synthetic clients, local sockets and simulated devices.
+The HTTPS rehearsal uses the fixture certificate and a loopback listener.
+Other tests dispatch directly into the bundle to control time, interrupt saves
+and pause responses between two operators' commands.
 
 Test builds of the apps read these variables. Release builds do not have them.
 
