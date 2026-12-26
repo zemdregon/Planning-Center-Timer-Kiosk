@@ -165,6 +165,8 @@ try:
     keys("Escape")
     look("Settings", BUTTONS)
     picture("06-kiosk-buttons")
+    # Encoding the picture can use up the six seconds the buttons stay visible.
+    keys("Escape")
     press("Settings")
     look("Emergency Hold", BUTTONS)
     picture("07-timer")

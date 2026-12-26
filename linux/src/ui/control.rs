@@ -129,7 +129,7 @@ mod tests {
         ] {
             assert!(!other.permits(action), "{action}");
         }
-        assert_eq!(other.banner().1, "Release control…");
+        assert_eq!(other.banner().1, tr("Release control…"));
         assert_eq!(
             other.request(false),
             Some(json!({ "action": "release", "revision": "d" }))
