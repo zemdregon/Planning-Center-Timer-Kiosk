@@ -12,10 +12,18 @@ public class TimerSessionTests
         public bool IsLocal => false;
         public readonly List<TaskCompletionSource<JsonObject>> Polls = [];
         public readonly List<JsonObject> Commands = [];
+        public readonly List<JsonObject> CueChanges = [];
+        public JsonObject? NextPoll;
         public TaskCompletionSource<JsonObject> Reply = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public Task<JsonObject> SendAsync(HttpMethod method, string path, JsonObject? body, CancellationToken cancel)
         {
+            if (path == "cues/enabled")
+            {
+                Assert.Equal(HttpMethod.Post, method);
+                CueChanges.Add(Assert.IsType<JsonObject>(body));
+                return Task.FromResult(new JsonObject());
+            }
             Assert.Equal("timer", path);
             if (method == HttpMethod.Post)
             {
@@ -25,6 +33,7 @@ public class TimerSessionTests
             Assert.Equal(HttpMethod.Get, method);
             var poll = new TaskCompletionSource<JsonObject>(TaskCreationOptions.RunContinuationsAsynchronously);
             Polls.Add(poll);
+            if (NextPoll != null) poll.SetResult(NextPoll);
             return poll.Task;
         }
     }
@@ -33,6 +42,39 @@ public class TimerSessionTests
     {
         ["revision"] = revision, ["index"] = index, ["items"] = new JsonArray(),
     };
+
+    [Fact]
+    public async Task Stopping_cues_during_playback_waits_for_a_fresh_snapshot_before_unlocking_both_windows()
+    {
+        static JsonObject WithCues(string revision, bool enabled)
+        {
+            var data = Snapshot(revision);
+            data["capabilities"] = new JsonObject { ["cues"] = 1 };
+            data["automation"] = new JsonObject { ["revision"] = "run:settings", ["enabled"] = enabled };
+            return data;
+        }
+
+        var kiosk = new Kiosk { NextPoll = WithCues("initial", true) };
+        var session = new TimerSession(kiosk);
+        await session.RefreshAsync();
+        var playback = session.ToggleAsync();
+        var stop = session.SwitchCuesAsync();
+        // The cue request goes out immediately. The other window cannot repeat it.
+        var change = Assert.Single(kiosk.CueChanges);
+        Assert.False(change.Flag("enabled"));
+        Assert.Equal("run:settings", change.Text("revision"));
+        Assert.True(session.SwitchingCues);
+        await session.SwitchCuesAsync();
+        Assert.Single(kiosk.CueChanges);
+
+        // Playback was accepted before the cue change, but its response arrived later.
+        kiosk.NextPoll = WithCues("playing", false);
+        kiosk.Reply.SetResult(WithCues("playing", true));
+        await Task.WhenAll(stop, playback).WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.False(session.SwitchingCues);
+        Assert.False(session.Timer!.Automation!.Enabled);
+        Assert.Equal("playing", session.Timer.Revision);
+    }
 
     [Theory]
     [InlineData(true)]

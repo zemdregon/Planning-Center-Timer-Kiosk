@@ -5,7 +5,7 @@ namespace ServiceTimer.Controls;
 /// <summary>The live timer behind the timer page, the compact view and the kiosk menu.</summary>
 public sealed class TimerSession(IKioskConnection kiosk)
 {
-    private bool busy;
+    private TaskCompletionSource? playback;
     private long requested, applied;
 
     public TimerState? Timer { get; private set; }
@@ -14,7 +14,7 @@ public sealed class TimerSession(IKioskConnection kiosk)
 
     public async Task RefreshAsync()
     {
-        if (busy) return;
+        if (playback != null) return;
         var asked = ++requested;
         var answer = new TimerState(await kiosk.GetAsync("timer"));
         // A slow poll can still update the clock while a newer one is pending,
@@ -30,8 +30,8 @@ public sealed class TimerSession(IKioskConnection kiosk)
     /// </summary>
     public async Task SendAsync(string action, JsonObject? arguments = null)
     {
-        if (busy || Timer is not { } timer) return;
-        busy = true;
+        if (playback != null || Timer is not { } timer) return;
+        var pending = playback = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         applied = ++requested;
         try { Apply(new TimerState(await kiosk.PostAsync("timer", timer.Command(action, arguments)))); }
         catch (KioskException error) when (error.Status == 409)
@@ -40,7 +40,11 @@ public sealed class TimerSession(IKioskConnection kiosk)
             Apply(new TimerState(await kiosk.GetAsync("timer")));
             throw;
         }
-        finally { busy = false; }
+        finally
+        {
+            playback = null;
+            pending.SetResult();
+        }
     }
 
     public Task ToggleAsync() => SendAsync(Timer?.Running == true ? "pause" : "start");
@@ -55,6 +59,9 @@ public sealed class TimerSession(IKioskConnection kiosk)
         {
             Changed?.Invoke();
             await kiosk.PostAsync("cues/enabled", cues.Toggle());
+            // A playback reply already in flight may still show the old cue
+            // state. Send the switch immediately, then refresh after that reply.
+            while (playback is { } command) await command.Task;
             await RefreshAsync();
         }
         finally
@@ -63,6 +70,7 @@ public sealed class TimerSession(IKioskConnection kiosk)
             Changed?.Invoke();
         }
     }
+
     public Task MoveAsync(int step) => JumpAsync((Timer?.Index ?? 0) + step);
     public Task JumpAsync(int index) => SendAsync("jump", new JsonObject { ["index"] = index });
 
