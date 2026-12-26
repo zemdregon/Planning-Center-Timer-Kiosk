@@ -3,6 +3,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { createScheduler } = require('../tv-host/linux/scheduler');
+const { parseCron } = require('../tv-host/linux/cron');
 
 const minute = 60000;
 const start = new Date(2026, 7, 9, 9, 0).getTime();
@@ -88,13 +89,57 @@ test('a failed TV command can retry until the end of the late minute, then stops
   assert.equal(attempts, 4);
 });
 
-test('a removed plan cannot turn on the TV when its last lookup finishes', async () => {
-  const { config, tick, power } = clock({ Sunday: () => {
-    config.services = [];
+test('a plan replaced during a lookup cannot turn on the TV when the old lookup finishes', async () => {
+  const plans = { Sunday: () => {
+    config.services = [plan('Evening')];
     return [at(0)];
-  } });
+  } };
+  const { config, tick, power } = clock(plans);
+  plans.Evening = [at(1)];
   await tick(0);
   assert.deepEqual(power, []);
+  await tick(1);
+  assert.deepEqual(power, [start + minute]);
+});
+
+test('backfilling a legacy plan type respects removals while Planning Center is answering', async () => {
+  const resolved = [], lookups = [];
+  const { config, tick, power } = clock({}, { pco: {
+    async resolveServiceTypeId(id) {
+      resolved.push(id);
+      if (id === 'missing') return null;
+      if (id === 'removed') config.services = config.services.filter(plan => plan.serviceId !== id);
+      return '42';
+    },
+    async listPlanTimes(id, type) {
+      lookups.push([id, type]);
+      return [at(0)];
+    },
+  } });
+  config.services = ['missing', 'removed', 'kept'].map(id => ({ id, serviceId: id }));
+  for (const minutes of [-1, 0, 4]) await tick(minutes);
+  assert.deepEqual(config.services, [
+    { id: 'missing', serviceId: 'missing' },
+    { id: 'kept', serviceId: 'kept', serviceTypeId: '42' },
+  ]);
+  assert.deepEqual(resolved, ['missing', 'removed', 'kept', 'missing']);
+  assert.deepEqual(lookups, [['kept', '42'], ['kept', '42']]);
+  assert.deepEqual(power, [start]);
+});
+
+test('disabled and disconnected kiosks leave plans alone, then pick up a restored connection', async () => {
+  let checks = 0;
+  const { config, reads, tick, power } = clock({ Sunday: [at(0)] }, {
+    credential: async () => ++checks === 1 ? null : 'synthetic',
+  });
+  config.tv.autoOn = false;
+  await tick(-1);
+  assert.equal(checks, 0);
+  config.tv.autoOn = true;
+  await tick(-0.5);
+  assert.deepEqual(reads, []);
+  await tick(0);
+  assert.deepEqual(power, [start]);
 });
 
 test('turning auto-on off or changing the lead while fetching a plan takes effect before power on', async () => {
@@ -106,5 +151,58 @@ test('turning auto-on off or changing the lead while fetching a plan takes effec
     config.tv.leadMinutes = 10;
     await tick(0);
     assert.deepEqual(power, []);
+  }
+});
+
+test('nearby starts can each wake the TV once, even inside the previous late minute', async () => {
+  const { tick, power } = clock({ Sunday: [at(0), at(0.5), at(0.5), at(1)] });
+  for (const minutes of [0, 0.5, 0.5, 1, 1, 1.5, 2]) await tick(minutes);
+  assert.deepEqual(power, [start, start + 30000, start + minute]);
+});
+
+test('a slow Planning Center request cannot delay a scheduled reboot or start another lookup', async () => {
+  let fetching, finish;
+  const started = new Promise(resolve => { fetching = resolve; });
+  const response = new Promise(resolve => { finish = resolve; });
+  let reboots = 0;
+  const { tick, reads, config, power } = clock({ Sunday: () => {
+    fetching();
+    return response;
+  } }, { reboot: async () => { reboots++; } });
+  config.reboot.cron = '0 9 * * SUN';
+  const first = tick(-0.5);
+  await started;
+  await tick(0);
+  await tick(0.5);
+  finish([at(0)]);
+  await first;
+  assert.equal(reboots, 1);
+  assert.deepEqual(reads, ['Sunday']);
+  assert.deepEqual(power, [start + 30000]);
+});
+
+test('a failed restart does not suppress TV power or a later restart', async () => {
+  let attempts = 0;
+  const { tick, config, power } = clock({ Sunday: [at(0)] }, {
+    reboot: async () => { attempts++; throw new Error('Restart unavailable'); },
+  });
+  config.reboot.cron = '0,1 9 * * SUN';
+  for (const minutes of [0, 0.5, 1, 1.5, 2]) await tick(minutes);
+  assert.equal(attempts, 2);
+  assert.deepEqual(power, [start]);
+});
+
+test('a wildcard step must still match the other day field in a Linux restart schedule', () => {
+  // August 9 and 16, 2026 are Sundays.
+  const dates = [9, 10, 11, 12, 13, 14, 15, 16, 17];
+  for (const [days, expected] of [
+    ['*/1 * MON', [10, 17]],
+    ['*/2 * MON', [17]],
+    ['13 * */1', [13]],
+    ['13-15 AUG */2', [13, 15]],
+    ['13-15 AUG MON', [10, 13, 14, 15, 17]],
+  ]) {
+    const matches = parseCron(`0 6 ${days}`);
+    assert.deepEqual(dates.filter(date => matches(new Date(2026, 7, date, 6))), expected, days);
   }
 });

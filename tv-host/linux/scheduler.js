@@ -9,7 +9,7 @@ const HORIZON = 7 * 24 * 3600 * 1000;
 // next service or rehearsal and restarts the computer on schedule. A failure
 // never stops the timer.
 function createScheduler({ config, saveServices, pco, powerOn, credential, reboot, now = Date.now, cache = CACHE }) {
-  let poweredFor = null; // Start time we last turned the TV on for.
+  const poweredFor = new Set(); // Successful starts still inside their wake window.
   let rebootedAt = null; // The minute we last restarted in.
   // The host replaces a service object when the plan changes. Removed plans
   // can be collected, and a new import gets a fresh lookup on its first tick.
@@ -56,23 +56,26 @@ function createScheduler({ config, saveServices, pco, powerOn, credential, reboo
     const { tv, services } = config();
     if (!tv.autoOn) return;
     const time = now();
+    for (const done of poweredFor) if (done < time - 60000) poweredFor.delete(done);
     let start = Infinity;
     for (const service of services) {
       for (const candidate of schedules.get(service)?.starts || []) {
+        if (candidate < time && poweredFor.has(candidate)) continue;
         if (candidate >= time - 60000 && candidate < start) start = candidate;
       }
     }
-    if (start === Infinity || start === poweredFor || time < start - tv.leadMinutes * 60000) return;
-    if ((await powerOn()).ok) poweredFor = start;
+    if (start === Infinity || poweredFor.has(start) || time < start - tv.leadMinutes * 60000) return;
+    if ((await powerOn()).ok) poweredFor.add(start);
   }
 
-  let running = false;
+  let checkingPower = false;
   return { async tick() {
-    if (running) return;
-    running = true;
-    try {
-      for (const check of [checkReboot, checkPower]) try { await check(); } catch { /* Tried again next time. */ }
-    } finally { running = false; }
+    // A slow plan lookup must not block the next minute's local schedule.
+    try { await checkReboot(); } catch { /* TV power is independent. */ }
+    if (checkingPower) return;
+    checkingPower = true;
+    try { await checkPower(); } catch { /* Tried again next time. */ }
+    finally { checkingPower = false; }
   } };
 }
 
