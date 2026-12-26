@@ -408,7 +408,8 @@ void main() {
       await phone.settings.unlock();
       await phone.settle();
       expect(phone.api.paths, contains('pco/oauth/finish'));
-      expect(find.text('Import from Planning Center'), findsOneWidget);
+      // The lock rebuilds the screen, so the plan list does not open by itself.
+      expect(phone.controller.pcoConnected, isTrue);
     },
   );
 }

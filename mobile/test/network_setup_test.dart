@@ -613,6 +613,8 @@ void main() {
     scenario(
       'does not list a kiosk on the building network as one to set up',
       BuildingNetworkClaim(),
+      // Without the kiosk's own Bluetooth advert, which would list it anyway.
+      near: const {},
       (phone) async {
         phone.controller.manualAddress('${NetworkApi.venue}');
         await phone.settle();
