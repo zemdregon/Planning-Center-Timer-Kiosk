@@ -71,6 +71,17 @@ The compact timer and the full page share one countdown. Late responses cannot
 replace a newer reading. If another operator changes the timer first, wait for
 the updated item to appear before trying your command again.
 
+When a kiosk supports [ProPresenter cues](CUES-PLAN.md), **Timer** shows the next
+timed cue and any recent failures or misses. Operators and administrators can
+turn cues on or off there, including during a hold.
+
+Administrators can open **ProPresenter cues** in the sidebar. Save the private
+IPv4 address and port from ProPresenter’s network settings. Load a service on
+**Timer**, then add cues for its items. A missing item stays marked as unmatched
+until you edit or remove its cue. **Send now** runs the saved action immediately
+after confirmation, even with automatic cues off. Saving changes turns cues off,
+so turn them on again when ready.
+
 ## Network
 
 The kiosk listens on port 443 with HTTPS. If another program uses that port it

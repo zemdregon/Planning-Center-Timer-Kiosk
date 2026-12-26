@@ -86,6 +86,9 @@ impl Timer {
     pub fn cue(&self) -> Option<&str> {
         self.json["cue"]["text"].as_str()
     }
+    pub fn automation(&self) -> &Value {
+        &self.json["automation"]
+    }
     pub fn title(&self) -> String {
         let items = self.items_json();
         let current = usize::try_from(self.index()).ok().and_then(|at| items.get(at));

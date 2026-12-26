@@ -30,6 +30,7 @@ public sealed class TimerState
         CanUndo = data.Flag("canUndo");
         Anchored = data.Text("timingMode") == "schedule";
         Cue = data.Child("cue").Text("text") ?? "";
+        Automation = CueStatus.FromTimer(data);
         Warning = (int)(data.Number("warning") ?? 60);
         ShowNext = data["showNext"] == null || data.Flag("showNext");
 
@@ -53,6 +54,7 @@ public sealed class TimerState
     /// <summary>Items end at their planned time, so the countdown cannot be edited.</summary>
     public bool Anchored { get; }
     public string Cue { get; }
+    public CueStatus? Automation { get; }
     public int Warning { get; }
     public bool ShowNext { get; }
     public IReadOnlyList<CountdownMode> Modes { get; }
@@ -135,6 +137,7 @@ public sealed class TimerRules(TimerState timer, bool readOnly)
     public bool Jump => Ready;
     public bool Hold => timer.Loaded && !readOnly;
     public bool Cue => timer.Loaded && !readOnly;
+    public bool SwitchCues => timer.Loaded && !readOnly && timer.Automation is { Configured: true } or { Enabled: true };
     public bool Display => timer.Loaded && !readOnly;
     public bool Undo => timer.Loaded && timer.CanUndo && !readOnly;
 }

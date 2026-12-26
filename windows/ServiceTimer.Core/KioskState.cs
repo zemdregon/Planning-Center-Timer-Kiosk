@@ -14,6 +14,7 @@ public sealed record KioskState(IReadOnlyList<SavedService> Services, string? Ac
     bool NativeHost, bool PlanningCenterSignIn, bool Demo)
 {
     public static readonly KioskState Empty = new([], null, false, true, true, false);
+    public bool SupportsCues { get; init; }
 
     public static async Task<KioskState> LoadAsync(IKioskConnection kiosk, CancellationToken cancel = default)
     {
@@ -22,7 +23,8 @@ public sealed record KioskState(IReadOnlyList<SavedService> Services, string? Ac
         return new KioskState(
             [.. data.List("services").Select(item => new SavedService(item.Text("id") ?? "", item.Text("name") ?? "", item.Text("serviceId") ?? ""))],
             data.Text("activeServiceId"), data.Flag("adminConfigured"),
-            able.Number("nativeHost") == 1, able.Number("pcoOAuth") == 1, able.Number("demoHost") == 1);
+            able.Number("nativeHost") == 1, able.Number("pcoOAuth") == 1, able.Number("demoHost") == 1)
+            { SupportsCues = able.Number("cues") == 1 };
     }
 
     public bool SameAs(KioskState other) => 

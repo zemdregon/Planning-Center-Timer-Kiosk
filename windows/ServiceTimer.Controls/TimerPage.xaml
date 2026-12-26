@@ -119,6 +119,10 @@
                     </Border>
 
                     <StackPanel x:Name="Details" Spacing="4" Visibility="Collapsed">
+                        <toolkit:SettingsCard x:Name="AutomationCard" Header="ProPresenter cues" Visibility="Collapsed">
+                            <Button x:Name="AutomationButton" />
+                        </toolkit:SettingsCard>
+                        <InfoBar x:Name="CueProblems" Severity="Warning" IsClosable="False" Title="Recent cue problems" />
                         <toolkit:SettingsCard x:Name="AdjustCard" HorizontalContentAlignment="Left" ContentAlignment="Vertical" Description="Changes only the current countdown." Header="Adjust this item">
                             <Grid ColumnSpacing="8">
                                 <Grid.ColumnDefinitions>

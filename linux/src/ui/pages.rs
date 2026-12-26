@@ -201,6 +201,7 @@ fn controls(session: &Rc<Session>) -> gtk::Widget {
     undo.connect_clicked(clone!(#[strong] session, move |button| session.command(button, "undo", json!({}))));
 
     let settings = group("");
+    settings.add(&super::cues::control(session));
     let adjust = row("Adjust this item", "");
     let command = |label: &str, action: &'static str, arguments: Value| {
         let button = button(label, "");
