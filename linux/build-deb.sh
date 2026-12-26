@@ -13,6 +13,10 @@ trap 'rm -rf "$root"' EXIT
 chmod 0755 "$root"
 
 install -Dm 0755 target/release/service-timer "$root/usr/bin/service-timer"
+if LC_ALL=C grep -aqE 'SERVICE_TIMER_QA_|fixture-code|Sam Example' "$root/usr/bin/service-timer"; then
+  echo "Build Service Timer in release mode without the qa feature before packaging." >&2
+  exit 1
+fi
 install -Dm 0755 data/session "$root/usr/lib/service-timer/session"
 install -Dm 0755 ../kiosk/install.sh "$root/usr/lib/service-timer/install"
 install -Dm 0644 data/kiosk.rules "$root/usr/share/service-timer/kiosk.rules"

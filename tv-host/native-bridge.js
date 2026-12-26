@@ -15,7 +15,7 @@ async function run(method, args = {}) {
 }
 function http(args) {
   if (globalThis.TVNativeDemo === true) return require('./demo-pco').fixture(args);
-  if (call('qaPco', {}) === true) return require('./qa-pco').fixture(args);
+  if (!process.env.TV_HOST_RELEASE && call('qaPco', {}) === true) return require('./qa-pco').fixture(args);
   return typeof globalThis.TVNative.run === 'function' ? run('http', args) : call('http', args);
 }
 async function fetchJson(method, url, headers, body) {
