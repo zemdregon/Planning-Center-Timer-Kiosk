@@ -35,7 +35,8 @@ or removes the current plan, choose **Load sample** on the TV to start again.
 3. Tap **Sign in to Planning Center** on the phone. The TV keeps the
    sign-in. The phone only passes on a one-time code. See
    [ACCOUNTS.md](ACCOUNTS.md).
-4. Choose a plan on the phone and load it.
+4. [Import and review the plan](OPERATIONS.md#before-people-arrive) on the
+   phone. Choose **Load on TV** and check the first item on the screen.
 
 More phones pair by matching five symbols with the TV. The timer, holds, cues,
 history and accounts work as on every other kiosk.
@@ -57,15 +58,23 @@ history and accounts work as on every other kiosk.
 
 ## Follow another kiosk
 
-1. On the kiosk, or in a remote control app, open **Phones and displays** as an
-   administrator. Enter a name and create a setup code. The page shows the
-   kiosk's address, its certificate fingerprint and a code that works once,
-   within five minutes.
-2. On the TV, open **Settings** and choose **Connect external kiosk**.
-3. Enter the address and the fingerprint, or choose **Find servers** to find the
-   address. Then enter the code and choose **Connect**. The TV checks the
-   certificate before it sends the code.
-4. After setup, the TV also shows the code and five symbols for pairing phones.
+Set this up **between services**. Choosing an external kiosk stops the TV's
+own host. To control the service, connect your phone to the computer that
+will run it.
+
+1. On that computer, or as an administrator in a Mac or Windows remote,
+   open **Phones and displays**. Under **TV displays** choose **Add…**.
+   Name this screen by location and create the code. Keep the **Address**,
+   **Fingerprint** and **Setup code** visible. The code works once within
+   five minutes.
+2. On the TV choose **Settings › Connect external kiosk**. Enter the whole
+   HTTPS address including its port. **Find servers** can fill in the
+   address. Confirm it is the intended kiosk.
+3. Enter the 64-character fingerprint shown by that kiosk and the one-time
+   code. Select **Connect**. The TV checks the certificate before sending
+   the code. Use a separate code for each TV.
+4. Check that this display appears **Online** and shows the host's current
+   item. After setup, the TV also shows the code and five symbols for pairing phones.
    Only the kiosk's own screen shows the code for creating the first administrator
    or setting up its network.
 
@@ -101,5 +110,7 @@ A TV that follows a kiosk can only show the timer. It cannot control it, and it
 cannot read accounts, history or the Planning Center sign-in. The kiosk stores
 only a hash of the TV's credential. One kiosk can have 20 such TVs.
 
-To retire a TV, revoke it under **Phones and displays** on the kiosk. Forgetting the
-kiosk on the TV is not enough.
+To retire a TV, choose **Remove** for that display under **Phones and displays**
+on the host. On the TV choose **Settings › Forget display**. To run the TV
+independently again, select **Use TV as kiosk** on the connection screen.
+For connection errors, see [TV troubleshooting](TROUBLESHOOTING.md#a-second-tv-stops-following).

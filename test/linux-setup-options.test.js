@@ -160,3 +160,29 @@ test('installer help and argument errors never enter installation', linux, t => 
     assert.equal(result.calls, '');
   }
 });
+
+test('a downloaded installer ignores unrelated projects and reads the latest stable tag', linux, t => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'timer-version-'));
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(cwd, 'kiosk'));
+  const manifest = path.join(cwd, 'package.json');
+  const lookup = installer.match(/^# --- Which release[\s\S]+?(?=^# The updater of an older kiosk)/m)[0];
+  const script = [
+    'set -euo pipefail',
+    'fail() { echo "$1" >&2; exit 1; }',
+    'curl() { [[ "$*" == *"example/kiosk/releases/latest" && -n "$latest" ]] && echo "$latest"; }',
+    lookup,
+    'echo "$VERSION"',
+  ].join('\n');
+  const resolve = (latest, version = '') => spawnSync('bash', ['-c', script], {
+    cwd, encoding: 'utf8', env: { PATH: process.env.PATH, SOURCE: './kiosk', KIOSK_VERSION: version,
+      SERVICE_TIMER_UPDATE_REPO: 'example/kiosk', latest },
+  });
+  fs.writeFileSync(manifest, '{\n  "name": "other",\n  "version": "1.0.0",\n  "private": true\n}\n');
+  assert.equal(resolve('{\n  "tag_name": "v2026.12.2500",\n  "draft": false\n}').stdout.trim(), '2026.12.2500');
+  assert.equal(resolve('{"id":4,"tag_name":"2026.12.2600"}').stdout.trim(), '2026.12.2600');
+  for (const latest of ['', '{}', '{"tag_name":"next"}']) assert.equal(resolve(latest).status, 1);
+  fs.copyFileSync(path.join(__dirname, '../package.json'), manifest);
+  assert.equal(resolve('').stdout.trim(), require('../package.json').version);
+  assert.equal(resolve('', '2026.12.2501-beta').stdout.trim(), '2026.12.2501-beta');
+});

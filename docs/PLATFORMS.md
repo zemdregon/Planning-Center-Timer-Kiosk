@@ -18,8 +18,9 @@ Related: [SETUP.md](SETUP.md) · [DEPLOYMENT.md](DEPLOYMENT.md) · [README](../R
 | Android TV | Android app | |
 | iPhone, Android | | Flutter app with watch companions |
 
-A TV can also [follow another kiosk](TV.md#follow-another-kiosk) instead of hosting. Every
-kiosk also has its own **Settings**, so a remote is never required.
+A computer with a screen, keyboard and pointer can be set up and operated
+locally. To run a TV as a kiosk, have a phone ready for first setup and
+control. A TV can also [follow another kiosk](TV.md#follow-another-kiosk).
 
 On Windows and Android TV, switching between Wi-Fi and Ethernet can briefly
 leave the kiosk without an address. The local screen keeps showing the loaded
@@ -39,9 +40,9 @@ Paused items stay paused.
 | Planning Center sign-in on the kiosk itself | ✅ | ✅ | ✅ | |
 | Found automatically on the network | ✅ | ✅ | ✅ | ✅ |
 | [ProPresenter output](CUES-PLAN.md) | ✅ | ✅ | ✅ | Apple TV |
-| TV power (CEC) and daily reboot | ✅ | | | |
-| Network setup with a phone, over Bluetooth or a hotspot | ✅ | | | |
-| Update from the settings | Ubuntu, Debian | | | |
+| TV power (CEC) | With `cec-client` and compatible hardware | | | |
+| Restart schedule and phone-assisted network setup | Dedicated kiosks, including NixOS | | | |
+| Install an update from settings | Dedicated Debian package installation with updater | | | |
 
 ```mermaid
 flowchart TB
@@ -73,7 +74,13 @@ screen it runs `service-timer --headless`, and TVs can follow it. On a desktop,
 press Escape or move the mouse on the kiosk screen to show **Settings** and
 **Close Screen**. `service-timer --windowed` shows it in a normal window.
 
-The kiosk answers paired apps on port 8443 with TLS. It uses the post-quantum
+On a desktop, open **Settings › This computer** to enable **Open at login**.
+With multiple monitors in full screen, **Display** selects the TV. To keep
+hosting while the screen is hidden, choose **Kiosk screen › Hide** and
+leave Settings open. Closing the last window quits the app.
+
+The kiosk tries port 8443 by default. Use the [reported port](SETUP.md#when-something-is-wrong)
+if that port was busy. It uses the post-quantum
 key exchange X25519MLKEM768 when the other side offers it. It serves no web
 pages.
 
@@ -189,13 +196,21 @@ Translations are in `macos/Controls/es.lproj/Kiosk.strings`. Each app has its
 own `es.lproj/InfoPlist.strings` for the local network prompt. Check coverage
 with `node --test test/macos-localization.test.js`.
 
-Open `macos/ServiceTimerMac.xcodeproj` and build the `ServiceTimer` or
-`ServiceTimerRemote` scheme. Node and `npm ci` are needed for the shared host
-bundle. From the command line:
+Start **Service Timer** on the Mac hosting the timer. Use **Service Timer
+Remote** on a second computer. Allow local network access when prompted.
 
-```bash
-xcodebuild -project macos/ServiceTimerMac.xcodeproj -scheme ServiceTimer -configuration Release build
-```
+1. On the kiosk choose **Sign In on This Mac** or follow the [phone setup
+   steps](../README.md#start).
+2. On the Mac, enter the new kiosk administrator's username, password and
+   confirmation. Select **Continue**, then **Sign In with Planning Center**.
+   Finish in the browser. If you chose **Not Now**, return through
+   **Settings › Planning Center**.
+3. Select a plan when ready to put it on the screens. Check the title and
+   **Paused** before starting the [service](OPERATIONS.md).
+4. In full screen with multiple displays, use **Display** in the menu bar
+   item to select the TV. **Hide Kiosk Screen** leaves the host running.
+   Use **Show Kiosk Screen** to bring it back. **Quit Service Timer** stops
+   the host and disconnects controllers.
 
 **Service Timer** fills the screen, keeps the display awake and adds a menu bar
 item. Move the pointer to show **Settings**. **Settings › This Mac** has *Open
@@ -224,18 +239,32 @@ the timer and try again. Closing setup during an import may leave the service
 saved, but stops the picker from sending a later load command. A failed stage
 cue leaves the text in place to retry.
 
-macOS asks once whether each app may use the local network. Allow it, or phones
-and remotes cannot connect. The kiosk's certificate, accounts and Planning
-Center tokens are in the login keychain.
+The kiosk's certificate, accounts and Planning Center tokens are in the
+login keychain.
 
-The earlier macOS kiosk, which used Homebrew, Caddy and Chrome, is gone. Its
-settings are not imported. Set up the new app, then remove the old one:
+### Build from source
+
+Open `macos/ServiceTimerMac.xcodeproj` and build the `ServiceTimer` or
+`ServiceTimerRemote` scheme. Node and `npm ci` are needed for the shared host
+bundle. From the command line:
 
 ```bash
-launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/com.planningcenter.kiosk.plist
-rm ~/Library/LaunchAgents/com.planningcenter.kiosk.plist
+xcodebuild -project macos/ServiceTimerMac.xcodeproj -scheme ServiceTimer -configuration Release build
 ```
 
 > [!NOTE]
 > Builds are signed for local use only. Sharing them with other Macs needs a
 > Developer ID certificate and notarization.
+
+### Moving from the older Mac kiosk
+
+The earlier macOS kiosk used Homebrew, Caddy and Chrome. Its settings are
+not imported. Keep the old launch agent available until you verify the new
+setup. To stop the old agent and prevent it from starting at the next login,
+move its file out of `LaunchAgents`.
+
+```bash
+agent="$HOME/Library/LaunchAgents/com.planningcenter.kiosk.plist"
+launchctl bootout "gui/$(id -u)" "$agent"
+mv -n "$agent" "$HOME/com.planningcenter.kiosk.plist.disabled"
+```
