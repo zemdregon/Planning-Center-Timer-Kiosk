@@ -180,7 +180,16 @@ try:
     press("Add from Planning Center")
     look("Choose a service")
     picture("14-add-service")
+    click(look("Synthetic service", exact=False))
+    look("Replace the current timer?", exact=False)
+    picture("14b-confirm-replacement")
     keys("Escape")
+    # Wait for the alert to close before dismissing the picker beneath it.
+    time.sleep(0.6)
+    keys("Escape")
+    time.sleep(0.6)
+    page("Timer")
+    look("Pause", BUTTONS)
     page("Phones and displays")
     press("Add…")
     look("Create Code", BUTTONS)
@@ -222,7 +231,12 @@ try:
     # The network goes away while a service runs.
     page("Timer")
     press("Release Hold…")
-    press("Release Hold")
+    # Alert buttons move during the dialog animation. Activate the named
+    # response through accessibility instead of aiming at a moving target.
+    release = look("Release Hold", BUTTONS)
+    if not release.do_action(0):
+        click(release)
+    look("Emergency Hold", BUTTONS)
     press("Start")
     look("Pause", BUTTONS)
     settings("windowminimize")
