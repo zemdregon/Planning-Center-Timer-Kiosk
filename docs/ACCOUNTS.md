@@ -83,6 +83,8 @@ A Linux kiosk without a network adds [two more](NETWORK-SETUP.md#the-code-on-the
   kiosk. The person compares the symbols. They stay for 30
   seconds, for one phone at a time, and at most five times in two minutes.
 - Pairing only identifies the kiosk. The phone must still sign in.
+  A signed-in operator or administrator can show the QR code again from
+  the phone or Mac remote without pairing again.
 - A kiosk with a new certificate must be paired again. Two kiosks must never share
   a certificate.
 

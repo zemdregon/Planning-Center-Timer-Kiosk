@@ -57,14 +57,23 @@ void main() {
       'Test',
     );
     expect(requests, isEmpty);
-    final paired = await client.request(
+    for (final step in ['start', 'reveal', 'finish']) {
+      final paired = await client.request(
+        kiosk,
+        'pairing/$step',
+        body: {},
+        cookie: 'kiosk_session=secret',
+      );
+      expect(paired.cookie, isNull);
+      expect(cookies.last, isNull);
+    }
+    await client.request(
       kiosk,
-      'pairing/start',
+      'pairing/showqr',
       body: {},
-      cookie: 'kiosk_session=secret',
+      cookie: 'kiosk_session=synthetic',
     );
-    expect(paired.cookie, isNull);
-    expect(cookies.single, isNull);
+    expect(cookies.last, 'kiosk_session=synthetic');
     final result = await client.request(
       kiosk,
       'auth/status',
@@ -87,7 +96,13 @@ void main() {
       ),
       throwsA(isA<HandshakeException>()),
     );
-    expect(requests, ['/api/pairing/start', '/api/auth/status']);
+    expect(requests, [
+      '/api/pairing/start',
+      '/api/pairing/reveal',
+      '/api/pairing/finish',
+      '/api/pairing/showqr',
+      '/api/auth/status',
+    ]);
   });
   test('a kiosk redirect is refused with no second request', () async {
     final paths = <String>[];

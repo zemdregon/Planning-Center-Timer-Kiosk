@@ -12,6 +12,18 @@ final class ControlsTests: XCTestCase {
     XCTAssertEqual(pairingSeed(kiosk: "kiosk", phone: "phone").base64EncodedString(), "BKutokGAi4PQZr4vIpQVLQSKSIIMgtkhxltBuBqORsc=")
   }
 
+  func testShowingTheQRCodeRequiresTheSessionWhilePairingDoesNot() throws {
+    let kiosk = KioskAddress(id: Data(repeating: 1, count: 32).base64EncodedString(),
+      name: "Test", url: URL(string: "https://127.0.0.1:8443")!, cookie: "kiosk_session=synthetic")
+    let connection = try NetworkConnection(kiosk)
+    for path in ["pairing/start", "pairing/reveal", "pairing/finish"] {
+      let request = try connection.makeRequest("POST", path, [:])
+      XCTAssertNil(request.value(forHTTPHeaderField: "Cookie"), path)
+    }
+    let show = try connection.makeRequest("POST", "pairing/showqr", [:])
+    XCTAssertEqual(show.value(forHTTPHeaderField: "Cookie"), kiosk.cookie)
+  }
+
   func testPairingLinksAreStrict() {
     let id = Data(repeating: 1, count: 32).base64EncodedString().addingPercentEncoding(withAllowedCharacters: .alphanumerics)!
     let token = String(repeating: "a", count: 43)

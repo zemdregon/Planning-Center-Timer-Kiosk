@@ -94,16 +94,24 @@ final class NetworkConnection: KioskConnection {
   }
   deinit { session.invalidateAndCancel() }
 
-  func send(_ method: String, _ path: String, _ body: JSON?) async throws -> JSON {
+  func makeRequest(_ method: String, _ path: String, _ body: JSON?) throws -> URLRequest {
     var request = URLRequest(url: kiosk.url.appendingPathComponent("api/" + path), cachePolicy: .reloadIgnoringLocalCacheData)
     request.httpMethod = method
     // The kiosk may be waiting for Planning Center.
     request.timeoutInterval = method == "POST" || path.hasPrefix("pco/") ? 35 : 6
-    if let cookie, !path.hasPrefix("pairing/") { request.setValue(cookie, forHTTPHeaderField: "Cookie") }
+    // Showing the QR code is a signed-in operator action.
+    if let cookie, !["pairing/start", "pairing/reveal", "pairing/finish"].contains(path) {
+      request.setValue(cookie, forHTTPHeaderField: "Cookie")
+    }
     if let body {
       request.setValue("application/json", forHTTPHeaderField: "Content-Type")
       request.httpBody = try JSONSerialization.data(withJSONObject: body)
     }
+    return request
+  }
+
+  func send(_ method: String, _ path: String, _ body: JSON?) async throws -> JSON {
+    let request = try makeRequest(method, path, body)
     let (data, response): (Data, URLResponse)
     do { (data, response) = try await session.data(for: request) }
     catch let error as URLError where error.code != .cancelled {
