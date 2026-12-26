@@ -189,6 +189,8 @@ function undoPoint(state, next, action, now) {
   if (!state.schedule && state.deadline != null &&
       (next.deadline == null || next.schedule || slot(state) !== slot(next))) {
     point.interruptedAt = now;
+    // Automatic follow can keep playing this same item before advancing.
+    if (next.schedule) point.playedMs = next.run.items[slot(state)]?.actualMs;
   }
   return point;
 }
@@ -336,12 +338,14 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
           if (!state.undo) return res.status(400).json({ error: 'No timer action to undo.' });
           const prior = state.undo.action;
           const restored = { ...state.undo.fields, run, history: state.history, undo: null };
-          const { interruptedAt } = state.undo;
+          const { interruptedAt, playedMs } = state.undo;
           if (interruptedAt != null) {
-            restored.itemElapsedMs = elapsedItem(restored, interruptedAt);
+            const slot = restored.itemSlots?.[restored.index] ?? restored.index;
+            const played = playedMs == null ? 0 : run.items[slot].actualMs - playedMs;
+            restored.itemElapsedMs = elapsedItem(restored, interruptedAt) + played;
             restored.itemRunStartedAt = now;
             if (restored.timingMode !== 'schedule') {
-              restored.deadline = now + (restored.deadline - interruptedAt);
+              restored.deadline = now + (restored.deadline - interruptedAt) - played;
             }
           }
           commit(restored, 'undo', actor, now, { undone: prior });

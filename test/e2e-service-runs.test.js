@@ -139,6 +139,24 @@ test('undoing a manual takeover rejoins the current scheduled item even across a
   assert.deepEqual((await history()).active.items.map(item => item.actualMs), [55000, 4000]);
 });
 
+test('undoing automatic follow charges just the time it spent on the original item', async t => {
+  const { command, advance, rehearsal, restart, history } = await weekend(t);
+  await command('duration', { seconds: 75 });
+  await command('start');
+  advance(30000);
+  await command('schedule', { timeId: rehearsal.planTimeId });
+  advance(35000);
+  // A display update checkpoints playback without replacing the undo command.
+  const afterBoundary = await command('display');
+  assert.equal(afterBoundary.index, 1);
+  advance(5000);
+  await restart();
+  const restored = await command('undo');
+  assert.equal(restored.index, 0);
+  assert.equal(restored.remaining, 15000);
+  assert.deepEqual((await history()).active.items.map(item => item.actualMs), [60000, 10000]);
+});
+
 test('undoing reset while in overtime preserves the overrun without charging stopped time', async t => {
   const { command, advance, display, history } = await weekend(t);
   await command('start');

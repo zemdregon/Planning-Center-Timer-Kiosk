@@ -17,7 +17,8 @@ In Full item length, undoing a pause, reset or move to another item resumes
 the time left on the original item, including overtime. Undoing a cue or
 display setting leaves playback running. End item on time keeps the published
 deadline, and automatic playback rejoins the item scheduled for the current
-time. History counts only the time each item actually ran.
+time. If you undo switching to automatic playback, any time it spent on the
+original item still counts. History counts only the time each item actually ran.
 
 Showing the idle screen ends the run and clears its cues, custom durations
 and undo. The warning threshold and **Show the next item** setting stay with
