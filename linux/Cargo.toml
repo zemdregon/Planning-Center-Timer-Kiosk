@@ -1,6 +1,6 @@
 [package]
 name = "service-timer"
-version = "2026.12.2500"
+version = "2026.12.2600-beta"
 edition = "2024"
 rust-version = "1.92"
 license = "AGPL-3.0-only"

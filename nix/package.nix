@@ -10,7 +10,7 @@
 }:
 
 let
-  version = "2026.12.2500";
+  version = "2026.12.2600-beta";
 
   # The JavaScript host that every kiosk shares, as one file, and the icons.
   # Node.js is only used here, never on the kiosk.

@@ -1,6 +1,6 @@
 {
   "name": "planningcenter-timer-kiosk",
-  "version": "2026.12.2500",
+  "version": "2026.12.2600-beta",
   "private": true,
   "description": "Service Timer kiosk: Planning Center service countdowns on computers and TVs",
   "license": "AGPL-3.0",
