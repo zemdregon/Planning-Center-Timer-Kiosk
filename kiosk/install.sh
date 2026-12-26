@@ -5,6 +5,7 @@
 # to install an update.
 #
 #   curl -fsSLO https://github.com/Paperboypaddy/Planning-Center-Timer-Kiosk/releases/latest/download/install.sh
+#   bash install.sh --check
 #   sudo bash install.sh
 #
 # Needs Ubuntu 24.04, Debian 13 or Raspberry Pi OS based on Debian 13, or newer,
@@ -22,7 +23,41 @@ set -euo pipefail
 
 DATA=/var/lib/kiosk
 SETTINGS=/etc/default/service-timer
-STATE="${KIOSK_STATE:-}"
+usage() {
+  cat <<'HELP'
+Usage: bash install.sh [--check | --help]
+
+  --check    Check this computer without sudo, downloads or changes.
+  --help     Show this help.
+
+With no arguments, run with sudo on a dedicated kiosk only.
+Installation replaces the login screen and starts Service Timer.
+For a desktop, install just the service-timer .deb package.
+
+Optional settings for the first installation:
+  KIOSK_PANEL_PORT    extra HTTPS port besides 8443
+  KIOSK_SETUP         auto, bluetooth, hotspot or off
+Other options:
+  KIOSK_VERSION       specific release version
+  KIOSK_DEB           use a local .deb instead of downloading a release
+  KIOSK_STAGE_IMAGE   1 to prepare a fresh image without starting the kiosk
+HELP
+}
+
+# Only a real installation may write updater state.
+STATE=""
+check=false
+if (( $# == 0 )); then
+  STATE="${KIOSK_STATE:-}"
+elif (( $# == 1 )) && [[ "$1" == --check ]]; then
+  check=true
+elif (( $# == 1 )) && [[ "$1" == --help || "$1" == -h ]]; then
+  usage
+  exit 0
+else
+  usage >&2
+  exit 2
+fi
 SOURCE="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 
 report() { # state, progress, message
@@ -36,7 +71,9 @@ report() { # state, progress, message
 fail() { trap - ERR; report error 0 "$1" >&2; exit 1; }
 trap 'fail "The installation stopped. See: journalctl -u service-timer-update@*"' ERR
 
-[[ $EUID == 0 ]] || fail "Run this with sudo."
+[[ "$check" == true || $EUID == 0 ]] || fail "Run this with sudo."
+command -v dpkg >/dev/null && [[ -r /etc/os-release ]] ||
+  fail "Only Ubuntu, Debian and Raspberry Pi OS are supported."
 [[ "${KIOSK_SETUP:-auto}" =~ ^(auto|bluetooth|hotspot|off)$ ]] || fail "KIOSK_SETUP must be auto, bluetooth, hotspot or off."
 
 valid_port() {
@@ -58,6 +95,43 @@ dpkg --compare-versions "${VERSION_ID:-0}" ge "$minimum" ||
   fail "This release needs ${ID} $minimum or newer. The installed kiosk was not changed."
 ARCH="$(dpkg --print-architecture)"
 [[ "$ARCH" == amd64 || "$ARCH" == arm64 ]] || fail "Only 64-bit PCs and 64-bit ARM boards are supported."
+
+# Use the same local checks before an install and in the read-only preview.
+command -v apt-get >/dev/null || fail "Installing Service Timer requires apt-get."
+command -v systemctl >/dev/null || fail "Installing Service Timer requires systemd."
+if [[ "${KIOSK_STAGE_IMAGE:-0}" != 1 && ! -d /run/systemd/system ]]; then
+  fail "Start the computer with systemd before installing a dedicated kiosk."
+fi
+if [[ -n "${KIOSK_DEB:-}" ]]; then
+  [[ -f "$KIOSK_DEB" && -r "$KIOSK_DEB" ]] || fail "KIOSK_DEB must point to a readable package file."
+else
+  command -v curl >/dev/null || fail "Install curl and ca-certificates before downloading a release."
+fi
+if [[ -n "${KIOSK_VERSION:-}" && ! "$KIOSK_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z][0-9A-Za-z.]*)?$ ]]; then
+  fail "KIOSK_VERSION must be a release version without a leading v."
+fi
+managers=(gdm gdm3 lightdm sddm)
+if [[ "$check" == true ]]; then
+  case "${KIOSK_STAGE_IMAGE:-0}" in
+    0) ;;
+    1) [[ ! -e "$DATA" && ! -e /etc/caddy/kiosk-key.pem ]] || fail "An image needs a computer that was never a kiosk." ;;
+    *) fail "KIOSK_STAGE_IMAGE must be 0 or 1." ;;
+  esac
+  echo "Supported system: $ID $VERSION_ID ($ARCH)."
+  if [[ -e "$SETTINGS" ]]; then
+    echo "Installation keeps $SETTINGS. Change existing ports and network setup there."
+  fi
+  for manager in "${managers[@]}"; do
+    if systemctl is-enabled --quiet "$manager" 2>/dev/null; then
+      echo "Installation disables the login screen ($manager). Save your work first."
+    fi
+  done
+  if ! command -v nmcli >/dev/null; then
+    echo "No nmcli. Set up Wi-Fi in the system or use Ethernet."
+  fi
+  echo "Local checks passed. No changes made. Downloads, packages and hardware were not tested."
+  exit 0
+fi
 
 # --- Which release -------------------------------------------------------------
 REPO="${SERVICE_TIMER_UPDATE_REPO:-${KIOSK_UPDATE_REPO:-Paperboypaddy/Planning-Center-Timer-Kiosk}}"
@@ -220,7 +294,7 @@ chown -hR kiosk:kiosk "$DATA"
 chmod -R go= "$DATA"
 
 # --- Start ---------------------------------------------------------------------
-for manager in gdm gdm3 lightdm sddm; do
+for manager in "${managers[@]}"; do
   if systemctl is-enabled --quiet "$manager" 2> /dev/null; then
     echo "The kiosk replaces the login screen ($manager). To bring it back:"
     echo "  sudo systemctl disable --now service-timer-kiosk && sudo systemctl enable --now $manager"
