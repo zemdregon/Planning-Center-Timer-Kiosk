@@ -32,8 +32,9 @@ that file inside a native app:
 | macOS, Apple TV | Keychain |
 | Android TV | Encrypted with a key in Android Keystore |
 
-`node tv-host/build.js <file>` builds the bundle. Add `linux` for the Linux one.
-Every app's build does this by itself.
+`node tv-host/build.js <file>` builds the minified bundle. Add `linux` for the
+Linux one. Every app's build does this by itself. The file includes the QR
+generator's license and, where used, the bcryptjs license.
 
 Both Mac apps run in the App Sandbox, which TestFlight requires. `macos/Mac.entitlements`
 lets them use the network and nothing else. Debug builds can also use `/private/tmp`,
