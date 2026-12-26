@@ -90,6 +90,17 @@ On the phone, tap **Choose service**. On the kiosk, press Escape or move the
 mouse, then open **Settings › Services**. A loaded service keeps running without
 internet. Phones still need the local network.
 
+### Turn the TV on before a service
+
+With HDMI-CEC, open **Settings › This computer › TV over HDMI** and turn on
+**Turn the TV on before a service**. Choose 0 to 600 minutes before the next
+service or rehearsal. Zero means at the start.
+
+The kiosk checks saved plans in Planning Center every five minutes. Adding or
+removing a plan takes effect on the next check of the clock, usually within
+30 seconds. If the TV command fails, the kiosk tries again until one minute
+after the start.
+
 ## Move an older kiosk to this version
 
 Releases up to 2026.8.5-beta.2 used a web server and a Chromium window. To move, install
