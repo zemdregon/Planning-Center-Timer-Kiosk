@@ -8,13 +8,24 @@ A kiosk accepts two kinds of account.
 | Planning Center account | Anyone in the church that the kiosk belongs to | What [an administrator chose for them](#what-each-person-can-do) |
 
 Setup always creates one kiosk administrator. It keeps working when Planning
-Center or the internet does not.
+Center or the internet does not. An administrator can add up to 100 more kiosk
+accounts. Administrators cannot remove themselves or change their own role.
 
 | Role | Can do |
 | --- | --- |
 | Viewer | See the timer, its history and the loaded plan |
 | Operator | Also run the timer, load services from Planning Center and show the pairing code |
 | Administrator | Everything, including accounts, displays, Planning Center and the kiosk's settings |
+
+## Kiosk passwords and sessions
+
+New passwords need at least eight characters and can use up to 72 bytes in UTF-8.
+Every role can sign out on one device without signing out the others. Sessions
+end after 24 hours or when the kiosk restarts.
+
+Removing a kiosk account or changing its role or password ends its sessions.
+When the first administrator changes their own password, the kiosk signs that
+device back in. A Planning Center account with the same name stays separate.
 
 ## Pairing
 
@@ -69,7 +80,6 @@ Planning Center. An administrator gives each of them a role from the table above
   administrator finds them in the list and lets them in.
 - A change applies at once, also to people who are signed in. With **No access**
   they are signed out.
-- Administrators cannot change their own access, so they cannot lock themselves out.
 - The kiosk keeps the name and Planning Center id of up to 500 people, and nothing
   else about them.
 

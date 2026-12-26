@@ -116,7 +116,7 @@ function createHost({ store, credentials, tokens, randomToken, challenge, equal,
     res.json({ ok: true });
   });
 
-  const publicRoutes = new Set(['GET /api/auth/status', 'POST /api/auth/setup', 'POST /api/auth/login',
+  const publicRoutes = new Set(['GET /api/auth/status', 'POST /api/auth/setup', 'POST /api/auth/login', 'POST /api/auth/logout',
     'POST /api/auth/planning-center/start', 'POST /api/auth/planning-center/finish', 'POST /api/pairing/start', 'POST /api/pairing/finish',
     'POST /api/tv-display/enroll', 'GET /api/tv-display/snapshot']);
   const dispatch = request => handle(request, false);

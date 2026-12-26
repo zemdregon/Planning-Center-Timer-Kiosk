@@ -22,8 +22,10 @@ const REFRESH_WINDOW = 5 * 60 * 1000;
 const MAX_REFRESH_AGE = 90 * 24 * 60 * 60 * 1000;
 
 function validPassword(password) {
-  if (typeof password !== 'string' || password.length < 8) return false;
-  const utf8Length = Array.from(password).reduce((count, char) => {
+  if (typeof password !== 'string' || password.length > 72) return false;
+  const characters = Array.from(password);
+  if (characters.length < 8) return false;
+  const utf8Length = characters.reduce((count, char) => {
     const value = char.codePointAt(0);
     return count + (value < 0x80 ? 1 : value < 0x800 ? 2 : value < 0x10000 ? 3 : 4);
   }, 0);
