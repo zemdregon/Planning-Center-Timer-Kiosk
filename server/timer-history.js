@@ -54,9 +54,15 @@ function accrue(run, state, now, scheduled) {
 
 function report(run, state, now, reason = null) {
   if (!run) return null;
-  const excluded = new Set((state.planTimeId ? (state.order || []).map((item, i) =>
-    item.excluded?.includes(state.planTimeId) ? i : -1) : []).filter(i => i >= 0));
-  const items = run.items.map((item, index) => ({ ...item, plannedSeconds: excluded.has(index) ? 0 : item.plannedSeconds }));
+  // A newly loaded manual order includes every row. Its suggested time is
+  // only a reference until the operator chooses a filtered order. Automatic
+  // playback, on the other hand, derives its rows from the selected time.
+  const slots = !state.schedule && state.itemSlots ? new Set(state.itemSlots) : null;
+  const time = state.schedule || state.planTimeId;
+  const items = run.items.map((item, index) => {
+    const excluded = slots ? !slots.has(index) : time && state.order?.[index]?.excluded?.includes(time);
+    return { ...item, plannedSeconds: excluded ? 0 : item.plannedSeconds };
+  });
   const actualMs = items.reduce((sum, item) => sum + item.actualMs, 0);
   const plannedSeconds = items.reduce((sum, item) => sum + item.plannedSeconds, 0);
   return { id: run.id, serviceId: run.serviceId, name: run.name,

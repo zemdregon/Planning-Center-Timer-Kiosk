@@ -35,7 +35,8 @@ function rehearsal(now, { serviceSeconds = 600, excluded = [] } = {}) {
     return result.data;
   }
   const load = () => command('load', { id: 'service' });
-  return { load, read, command, display: () => kiosk.display().view, restart() { kiosk = fixture.boot(); } };
+  const history = async () => (await kiosk.local('timer/history')).data;
+  return { load, read, command, history, display: () => kiosk.display().view, restart() { kiosk = fixture.boot(); } };
 }
 
 test('choose a service in pre-roll over a nearer finished service across the repeated hour', async () => {
@@ -110,4 +111,30 @@ test('a paused deadline stays frozen on reselection but finish estimates track m
   now = anchor + 610_000;
   assert.equal((await f.read()).variance.varianceMs, 10_000);
   assert.equal((await f.command('start')).deadline, anchor + 600_000);
+});
+
+test('history uses the actual manual order until a specific service time filters it', async () => {
+  let now = anchor;
+  const f = rehearsal(() => now, { excluded: [[0, 'late']] });
+  const full = await f.load();
+  assert.equal(full.planTimeId, 'late');
+  assert.equal(full.items[0].title, 'Warmup');
+  await f.command('start');
+  now += 15_000;
+  const { active } = await f.history();
+  assert.equal(active.items[0].actualMs, 15_000);
+  assert.equal(active.items[0].plannedSeconds, 2400);
+  assert.equal(active.plannedSeconds, 4200);
+  await f.load();
+  f.restart();
+  assert.equal((await f.history()).runs[0].plannedSeconds, 4200);
+
+  await f.command('schedule', { timeId: 'late' });
+  assert.equal((await f.history()).active.plannedSeconds, 1800);
+  await f.command('timingMode', { mode: 'duration' });
+  f.restart();
+  assert.deepEqual((await f.history()).active.items.map(item => item.plannedSeconds), [0, 600, 1200]);
+  await f.command('undo');
+  await f.command('schedule', { timeId: 'early' });
+  assert.equal((await f.history()).active.plannedSeconds, 4200);
 });

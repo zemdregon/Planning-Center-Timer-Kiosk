@@ -31,9 +31,14 @@ the display frozen. The estimated finish uses the deadline you would get
 by resuming now. A pause before the deadline therefore does not add delay
 to the estimate. Time past the deadline counts as overtime.
 
-## How history measures an automatic service
+## How history measures a service
 
-The kiosk credits each timed item from the point you join playback,
+Planned lengths in history reflect the service order in use. A plan loaded
+in **Full item length** includes every row. The suggested time alone does
+not remove any of them. Choosing a service time applies its exclusions,
+which remain in effect if you switch back to **Full item length**.
+
+In automatic playback the kiosk credits each timed item from the point you join,
 including time that passes between commands. Untimed notes and excluded
 items receive no scheduled time. Overtime belongs to the last timed item
 even when the service order ends with notes.
