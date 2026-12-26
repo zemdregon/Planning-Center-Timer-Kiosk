@@ -68,6 +68,18 @@ is missing switches to Full item length and keeps its current countdown.
 If the file is incomplete or the selection cannot be recovered, the kiosk starts
 idle. Starting the app leaves the file in place. Load the plan again to replace it.
 
+## How history measures a service
+
+Planned lengths in history reflect the service order in use. A plan loaded
+in **Full item length** includes every row. The suggested time alone does
+not remove any of them. Choosing a service time applies its exclusions,
+which remain in effect if you switch back to **Full item length**.
+
+In automatic playback the kiosk credits each timed item from the point you join,
+including time that passes between commands. Untimed notes and excluded
+items receive no scheduled time. Overtime belongs to the last timed item
+even when the service order ends with notes.
+
 ## Remote protocol
 
 Send the timer revision you saw with each command, including `POST /api/deselect`.

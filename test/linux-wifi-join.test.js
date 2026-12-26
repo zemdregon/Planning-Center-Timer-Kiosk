@@ -38,3 +38,40 @@ test('a phone stays on the setup hotspot when its Wi-Fi details cannot be passed
   assert.equal((await kiosk.local('wifi/connect', { ssid: '📻'.repeat(8), password: 'é'.repeat(64) })).status, 200);
   assert.equal(count('wifi-connect'), 1);
 });
+
+test('a successful join preserves the old Wi-Fi profile if NetworkManager cannot verify its replacement', async () => {
+  for (const fault of ['missing', 'incomplete', 'mismatched', 'old lookup failed', 'replacement lookup failed']) {
+    let profile;
+    const { kiosk, count } = setupWifi({
+      'wifi-connect': details => { profile = details.profile; return { ok: true }; },
+      'wifi-saved': () => ({ ok: fault !== 'incomplete', out: 'old:802-11-wireless:Hall\n' +
+        (fault === 'missing' ? '' : 'replacement:802-11-wireless:' + profile + '\n') }),
+      'wifi-ssid': ({ id }) => ({ ok: fault !== id + ' lookup failed', out: id === 'replacement' && fault === 'mismatched' ? 'Other' : 'Hall' }),
+    });
+    await kiosk.watch();
+    assert.equal((await kiosk.local('wifi/connect', { ssid: 'Hall' })).status, 200);
+    assert.equal(count('wifi-forget'), 0, fault);
+  }
+});
+
+test('a large Wi-Fi profile list is checked in small groups, removing only confirmed duplicates', async () => {
+  let profile, running = 0, peak = 0;
+  const removed = [];
+  const saved = Array.from({ length: 400 }, (_, i) => 'known-' + i + ':802-11-wireless:Saved ' + i);
+  const { kiosk, count } = setupWifi({
+    'wifi-connect': details => { profile = details.profile; return { ok: true }; },
+    'wifi-saved': () => ({ ok: true, out: [...saved, 'replacement:802-11-wireless:' + profile].join('\n') }),
+    'wifi-ssid': async ({ id }) => {
+      peak = Math.max(peak, ++running);
+      await Promise.resolve();
+      running -= 1;
+      return { ok: true, out: ['known-50', 'known-399', 'replacement'].includes(id) ? 'Hall' : 'Other' };
+    },
+    'wifi-forget': ({ id }) => { removed.push(id); return { ok: true }; },
+  });
+  await kiosk.watch();
+  assert.equal((await kiosk.local('wifi/connect', { ssid: 'Hall' })).status, 200);
+  assert.equal(count('wifi-ssid'), 401);
+  assert.ok(peak > 1 && peak <= 4);
+  assert.deepEqual(removed, ['known-50', 'known-399']);
+});
