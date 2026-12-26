@@ -210,7 +210,14 @@ try:
     time.sleep(7)
     picture("16-kiosk-running")
     settings("windowactivate")
+    # Giving up control must leave Emergency Hold available.
+    page("Accounts")
+    press("Enable")
+    look("Disable…", BUTTONS)
     page("Timer")
+    press("Take control")
+    press("Release control")
+    look("Take control", BUTTONS)
     press("Emergency Hold")
     look("Release Hold…", BUTTONS)
     settings("windowminimize")
@@ -238,13 +245,16 @@ try:
     look("Restart at", exact=False)
     picture("18-dedicated-computer")
 
-    # The network goes away while a service runs.
+    # The rule survives a restart. Reclaim control before resuming playback.
     page("Timer")
+    press("Take control")
+    look("Release control", BUTTONS)
     press("Release Hold…")
     confirm("Release Hold")
     look("Emergency Hold", BUTTONS)
     press("Start")
     look("Pause", BUTTONS)
+    # The network goes away while a service runs.
     settings("windowminimize")
     network("bluetooth")
     look("No network", exact=False, seconds=90)

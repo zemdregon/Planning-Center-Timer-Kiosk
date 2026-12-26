@@ -264,6 +264,46 @@ pub mod tests {
         assert_eq!(wait(host.local("GET", "auth/status", None)).unwrap()["setupRequired"], false);
     }
 
+    // Exercise the Linux elapsedMs bridge and the TV routes together. A headless
+    // kiosk only counts a display once it asks for a picture.
+    #[test]
+    fn headless_kiosk_tracks_the_following_tv_until_revoked() {
+        let mut config = options(folder("headless-display"));
+        config.headless = true;
+        let host = Host::start(&config).unwrap();
+        let connected =
+            || wait(host.local("GET", "health", None)).unwrap()["kiosk"]["connected"].clone();
+        let post = |path: &str, body: Value| wait(host.local("POST", path, Some(body))).unwrap();
+        let dispatch = |request| host.dispatch(&request, Duration::from_secs(10));
+
+        let invitation = post("displays/enroll", json!({ "name": "Lobby" }));
+        let (status, tv, _) = dispatch(json!({
+            "method": "POST", "path": "/api/tv-display/enroll",
+            "headers": { "content-type": "application/json" },
+            "body": { "code": invitation["code"] }, "peer": "192.0.2.5"
+        }));
+        assert_eq!(status, 200);
+        assert_eq!(connected(), false);
+        let snapshot = |language: &str| {
+            dispatch(json!({
+                "method": "GET", "path": "/api/tv-display/snapshot", "peer": "192.0.2.5",
+                "headers": {
+                    "authorization": format!("Bearer {}", tv["token"].as_str().unwrap()),
+                    "accept-language": language
+                }
+            }))
+        };
+        let (status, picture, _) = snapshot("es-MX");
+        assert_eq!(status, 200);
+        assert_eq!(picture["display"], "Lobby");
+        assert_eq!(picture["view"]["title"], "Conéctate a tu red");
+        assert_eq!(connected(), true);
+        assert_eq!(snapshot("en").1["view"]["title"], "Connect to your network");
+        post("displays/revoke", json!({ "id": tv["id"] }));
+        assert_eq!(connected(), false);
+        assert_eq!(snapshot("es").0, 401);
+    }
+
     /// Exercise the real clock, QuickJS and worker queue without any client
     /// polling the timer or the display after the countdown starts.
     fn run_until_idle_cue(host: &Host, loaded: &Value) -> Value {

@@ -1,5 +1,8 @@
 //! The host and both Linux windows count time across suspend.
-use nix::{sys::time::TimeValLike, time::{ClockId, clock_gettime}};
+use nix::{
+    sys::time::TimeValLike,
+    time::{ClockId, clock_gettime},
+};
 use std::time::{Duration, Instant};
 
 pub fn elapsed_ms() -> nix::Result<i64> {
@@ -14,7 +17,10 @@ pub struct SnapshotTime {
 
 impl SnapshotTime {
     pub fn now() -> Self {
-        Self { boot_ms: elapsed_ms().ok(), awake: Instant::now() }
+        Self {
+            boot_ms: elapsed_ms().ok(),
+            awake: Instant::now(),
+        }
     }
 
     pub fn elapsed(self) -> Duration {
@@ -36,10 +42,19 @@ mod tests {
 
     #[test]
     fn snapshot_age_includes_sleep_even_when_the_ui_did_not_tick() {
-        let start = SnapshotTime { boot_ms: Some(5000), awake: Instant::now() };
-        let wake = SnapshotTime { boot_ms: Some(65010), awake: start.awake + Duration::from_millis(10) };
+        let start = SnapshotTime {
+            boot_ms: Some(5000),
+            awake: Instant::now(),
+        };
+        let wake = SnapshotTime {
+            boot_ms: Some(65010),
+            awake: start.awake + Duration::from_millis(10),
+        };
         assert_eq!(wake.since(start), Duration::from_millis(60010));
-        let unavailable = SnapshotTime { boot_ms: None, ..wake };
+        let unavailable = SnapshotTime {
+            boot_ms: None,
+            ..wake
+        };
         assert_eq!(unavailable.since(start), Duration::from_millis(10));
         assert_eq!(start.since(wake), Duration::ZERO);
     }
