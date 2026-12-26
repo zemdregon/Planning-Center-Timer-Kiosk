@@ -90,13 +90,7 @@ public sealed partial class TimerPage : UserControl, IControlPage
         {
             // Keep the revision shown before confirmation. Never release a
             // different person after a handoff while the dialog was open.
-            await session.Kiosk.PostAsync("timer/control", control.Command(action));
-            await live.RefreshAsync();
-        }
-        catch (KioskException error) when (error.Status == 409)
-        {
-            await live.RefreshAsync();
-            throw;
+            await live.ChangeControlAsync(control, action);
         }
         finally
         {

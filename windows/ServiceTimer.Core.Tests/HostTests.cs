@@ -167,13 +167,28 @@ public class HostTests
     }
 
     [Fact]
+    public void The_bridge_reads_and_updates_the_protected_kiosk_configuration()
+    {
+        using var folder = new TemporaryFolder();
+        var store = new ProtectedStore(folder.Path);
+        store.Save("host.config", """{"warning":60}"""u8.ToArray());
+        using var platform = new HostPlatform(store, [1, 2, 3], new FakePlanningCenter());
+
+        var read = Json.ParseObject(platform.Call("read", """{"name":"host.config"}"""));
+        Assert.Equal(60, read.Child("value").Number("warning"));
+        var save = platform.Call("save", """{"name":"host.config","value":{"warning":30}}""");
+        Assert.True(Json.ParseObject(save).Flag("ok"));
+        Assert.Equal(30, JsonNode.Parse(store.Read("host.config")!)!["warning"]!.GetValue<int>());
+    }
+
+    [Fact]
     public void The_bridge_refuses_everything_outside_its_list()
     {
         using var folder = new TemporaryFolder();
         using var platform = new HostPlatform(new ProtectedStore(folder.Path), [1, 2, 3], new FakePlanningCenter());
         bool Works(string method, JsonObject args) => Json.ParseObject(platform.Call(method, args.ToJsonString())).Flag("ok");
 
-        Assert.True(Works("save", new() { ["name"] = "host.config", ["value"] = new JsonObject { ["a"] = 1 } }));
+        Assert.True(Works("writeText", new() { ["name"] = HostPlatform.TimerFile, ["text"] = "{}" }));
         Assert.False(Works("read", new() { ["name"] = "host.identity" }));
         Assert.False(Works("writeText", new() { ["name"] = "..\\host.timer.json", ["text"] = "x" }));
         Assert.False(Works("readText", new() { ["name"] = "config.json" }));
