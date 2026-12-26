@@ -127,6 +127,9 @@ If the network does not work, the code comes back. If the old network returns,
 the kiosk uses it again and the code goes away. A timer keeps running all the
 time, with a small code below it.
 
+**Look for Networks** in the kiosk settings shares an ongoing scan with
+phones. If the kiosk is joining Wi-Fi, a new scan waits for the join to finish.
+
 Anyone who can read the screen can choose the network of a kiosk that has none.
 They cannot see or change anything else.
 
