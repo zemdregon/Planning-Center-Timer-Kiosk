@@ -172,7 +172,8 @@ right arrows change the item. **Timer › Compact Timer** stays above other apps
 When the kiosk supports [ProPresenter cues](CUES-PLAN.md), the Timer page
 shows **Automatic cues**, the next timed cue and any recent problem. Open
 **ProPresenter…** to inspect the service and its recent results. Administrators
-can also edit the connection, set up item cues and send a test.
+can also edit the connection, set up item cues and send a test. When cues
+are on, the compact timer has a lightning bolt button to turn them off.
 
 macOS asks once whether each app may use the local network. Allow it, or phones
 and remotes cannot connect. The kiosk's certificate, accounts and Planning

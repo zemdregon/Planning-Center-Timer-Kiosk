@@ -35,7 +35,13 @@ public class PresenterCueTests
         data["hold"] = new JsonObject();
         var held = new TimerState(data);
         Assert.True(held.Rules(false).SwitchCues);
+        Assert.True(held.Rules(false).StopCues);
         Assert.False(held.Rules(true).SwitchCues);
+        Assert.False(held.Rules(true).StopCues);
+        data["automation"]!["enabled"] = false;
+        Assert.True(new TimerState(data).Rules(false).SwitchCues);
+        Assert.False(new TimerState(data).Rules(false).StopCues);
+        data["automation"]!["enabled"] = true;
         data["automation"]!["configured"] = false;
         Assert.True(new TimerState(data).Rules(false).SwitchCues);
         data["automation"]!["enabled"] = false;

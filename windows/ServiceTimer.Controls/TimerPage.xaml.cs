@@ -20,7 +20,6 @@ public sealed partial class TimerPage : UserControl, IControlPage
     private readonly DispatcherTimer ticker = new() { Interval = TimeSpan.FromMilliseconds(100) };
     private string drawn = "";
     private Tone drawnTone;
-    private bool switchingCues;
 
     public TimerPage(ControlSession session, TimerSession live)
     {
@@ -80,22 +79,8 @@ public sealed partial class TimerPage : UserControl, IControlPage
 
     private Task SendCueAsync() => live.SendAsync("cue", new JsonObject { ["text"] = CueBox.Text });
 
-    private async Task SwitchCuesAsync()
-    {
-        if (switchingCues || live.Timer?.Automation is not { } cues || !live.Timer.Rules(session.ReadOnly).SwitchCues) return;
-        switchingCues = true;
-        AutomationButton.IsEnabled = false;
-        try
-        {
-            await session.Kiosk.PostAsync("cues/enabled", cues.Toggle());
-            await live.RefreshAsync();
-        }
-        finally
-        {
-            switchingCues = false;
-            Draw();
-        }
-    }
+    private Task SwitchCuesAsync() => live.Timer?.Rules(session.ReadOnly).SwitchCues == true
+        ? live.SwitchCuesAsync() : Task.CompletedTask;
 
     private void DrawCues(TimerState timer)
     {
@@ -107,7 +92,7 @@ public sealed partial class TimerPage : UserControl, IControlPage
         AutomationCard.Description = !cues.Configured ? "No connection or matching cue for this service."
             : !cues.Enabled ? "Off" : cues.Next == "" ? "On" : "On · Next · " + cues.Next;
         AutomationButton.Visibility = Ui.Visible(!session.ReadOnly);
-        AutomationButton.IsEnabled = !switchingCues && timer.Rules(session.ReadOnly).SwitchCues;
+        AutomationButton.IsEnabled = !live.SwitchingCues && timer.Rules(session.ReadOnly).SwitchCues;
         AutomationButton.Content = cues.Enabled ? "Turn cues off" : "Turn cues on";
     }
 

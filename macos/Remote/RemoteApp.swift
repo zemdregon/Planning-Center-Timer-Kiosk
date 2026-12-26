@@ -223,6 +223,11 @@ struct CompactTimer: View {
             Button(timer.running ? "Pause" : "Start", systemImage: timer.running ? "pause.fill" : "play.fill") { session.toggle() }
               .buttonStyle(.borderedProminent).disabled(locked)
             Button("Next", systemImage: "forward.fill") { session.step(1) }.disabled(locked || timer.index >= timer.items.count - 1)
+            if session.canOperate, let cues = timer.automation, cues.enabled {
+              Button("Turn cues off", systemImage: "bolt.slash", role: .destructive) {
+                session.setCues(false, revision: cues.revision)
+              }.help("Turn automatic cues off")
+            }
           }.labelStyle(.iconOnly).controlSize(.large)
         }
       } else {
