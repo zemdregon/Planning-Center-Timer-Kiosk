@@ -1,13 +1,13 @@
 //! The kiosk screen. Wording comes from the shared host, and the sizes match
 //! apple/Shared/KioskScreen.swift and the Android TV and Windows layouts.
-use crate::colors;
+use crate::{clock::SnapshotTime, colors};
 use gtk::{gdk, glib, graphene, gsk, pango, prelude::*, subclass::prelude::*};
 use qrcodegen::{QrCode, QrCodeEcc};
 use serde_json::Value;
 use std::{
     cell::{Cell, RefCell},
     collections::HashMap,
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 /// 01:05, 1:00:00, or +00:30 once time has run out.
@@ -37,19 +37,24 @@ struct Picture {
     status: String,
 }
 
+/// Both the screen and the controls count from the host's last sample.
+pub(super) fn remaining(snapshot: &Value, age: Duration) -> f64 {
+    match (snapshot["deadline"].as_f64(), snapshot["now"].as_f64()) {
+        (Some(deadline), Some(now)) => deadline - now - age.as_millis() as f64,
+        _ => snapshot["remaining"].as_f64().unwrap_or(0.0),
+    }
+}
+
 fn picture(snapshot: Option<&Value>, age: Duration, starting: &str) -> Picture {
     let Some(s) = snapshot else {
         return Picture { eyebrow: "Service Timer".into(), title: starting.into(), ..Default::default() };
     };
-    let age_ms = age.as_secs_f64() * 1000.0;
+    let age_ms = age.as_millis() as f64;
     let view = &s["view"];
     let text = |name: &str| view[name].as_str().unwrap_or_default().to_owned();
     let screen = view["screen"].as_str().unwrap_or("ready");
     let timing = screen == "timer";
-    let remaining = match (s["deadline"].as_f64(), s["now"].as_f64()) {
-        (Some(deadline), Some(now)) => deadline - now - age_ms,
-        _ => s["remaining"].as_f64().unwrap_or(0.0),
-    };
+    let remaining = remaining(s, age);
     let over = timing && remaining < 0.0;
     let held = s["hold"].as_bool().unwrap_or(false);
     let danger = over || held;
@@ -120,7 +125,7 @@ mod imp {
     #[derive(Default)]
     pub struct KioskScreen {
         pub snapshot: RefCell<Option<Value>>,
-        pub received: Cell<Option<Instant>>,
+        pub received: Cell<Option<SnapshotTime>>,
         pub starting: RefCell<String>,
         pub(super) shown: RefCell<Picture>,
         textures: RefCell<HashMap<String, Option<gdk::Texture>>>,
@@ -147,7 +152,7 @@ mod imp {
 
     impl KioskScreen {
         pub fn refresh(&self) {
-            let age = self.received.get().map_or(Duration::ZERO, |at| at.elapsed());
+            let age = self.received.get().map_or(Duration::ZERO, SnapshotTime::elapsed);
             let next = picture(self.snapshot.borrow().as_ref(), age, &self.starting.borrow());
             if *self.shown.borrow() != next {
                 self.obj().update_property(&[gtk::accessible::Property::Label(&next.spoken())]);
@@ -346,7 +351,7 @@ impl KioskScreen {
         self.imp().refresh();
     }
     pub fn update(&self, snapshot: Value) {
-        self.imp().received.set(Some(Instant::now()));
+        self.imp().received.set(Some(SnapshotTime::now()));
         self.imp().snapshot.replace(Some(snapshot));
         self.imp().refresh();
     }
@@ -382,6 +387,16 @@ mod tests {
         timer["hold"] = true.into();
         assert_eq!(at(&timer, 0).clock.unwrap().1, colors::DANGER);
         assert!(at(&timer, 0).spoken().contains("Countdown 01:05"));
+    }
+
+    #[test]
+    fn wake_expires_symbols_but_keeps_the_held_countdown_frozen() {
+        let held = json!({ "now": 1000, "deadline": null, "remaining": 16_500, "hold": true,
+            "symbols": "🦊 🎩", "symbolsTtl": 3000, "view": { "screen": "timer", "message": "Stand by" } });
+        let wake = picture(Some(&held), Duration::from_secs(3600), "");
+        assert_eq!(wake.clock, Some(("00:17".into(), colors::DANGER)));
+        assert_eq!(wake.message, "Stand by");
+        assert!(wake.symbols.is_empty());
     }
 
     #[test]

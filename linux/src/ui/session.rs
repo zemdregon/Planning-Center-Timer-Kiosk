@@ -1,7 +1,7 @@
 //! What the settings window and the setup dialog know about the kiosk, and the
 //! requests they make. The Linux twin of macos/Controls/KioskSession.swift.
 use super::{control::Control, signin::SignIn};
-use crate::{host::Host, options::Options};
+use crate::{clock::SnapshotTime, host::Host, options::Options};
 use adw::prelude::*;
 use gtk::glib;
 use serde_json::{Value, json};
@@ -9,7 +9,7 @@ use std::{
     cell::{Cell, RefCell},
     rc::Rc,
     sync::Arc,
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 pub type Outcome<T = ()> = Result<T, String>;
@@ -30,12 +30,12 @@ pub struct Item {
 
 pub struct Timer {
     json: Value,
-    read: Instant,
+    read: SnapshotTime,
 }
 
 impl Timer {
     fn new(json: Value) -> Self {
-        Self { json, read: Instant::now() }
+        Self { json, read: SnapshotTime::now() }
     }
     pub fn text(&self, name: &str) -> &str {
         self.json[name].as_str().unwrap_or_default()
@@ -103,10 +103,7 @@ impl Timer {
         }
     }
     pub fn remaining(&self) -> f64 {
-        match (self.json["deadline"].as_f64(), self.json["now"].as_f64()) {
-            (Some(deadline), Some(now)) => deadline - now - self.read.elapsed().as_secs_f64() * 1000.0,
-            _ => self.json["remaining"].as_f64().unwrap_or(0.0),
-        }
+        super::screen::remaining(&self.json, self.read.elapsed())
     }
     pub fn status(&self) -> String {
         if self.held() {

@@ -11,6 +11,12 @@ import java.util.function.BooleanSupplier;
 final class DisplayResponse {
     private DisplayResponse() {}
 
+    static long sampledAt(boolean local, long sent, long received) {
+        // Local requests may queue behind a plan load. The host reads its clock
+        // at the end of that wait. Only network requests have a return trip.
+        return local ? received : sent + (received - sent) / 2;
+    }
+
     static boolean expired(long sent, long now) {
         return now - sent >= 10_000;
     }

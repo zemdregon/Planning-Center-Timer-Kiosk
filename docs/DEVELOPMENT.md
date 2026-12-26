@@ -95,6 +95,9 @@ kiosk needs no Node.js.
 | `tv-host/linux/` | TV power, restart schedule, network setup and updates, only in the Linux bundle |
 | `linux/data/` | Desktop entry, systemd units, session script and polkit rules |
 
+- The host, kiosk screen and timer controls use `CLOCK_BOOTTIME`. After
+  suspend, the windows count the time asleep when they update a running
+  countdown or expire pairing symbols between snapshots.
 - `TVNative.run(name, json)` runs slow work on a separate thread and returns
   a promise. `linux/src/host/commands.rs` has the
   complete list of programs with their arguments. There is no shell, and a value

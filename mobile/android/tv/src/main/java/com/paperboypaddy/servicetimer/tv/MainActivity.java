@@ -482,7 +482,7 @@ public class MainActivity extends Activity {
                     getString(R.string.display_language), () -> attempt == generation && !DisplayResponse.expired(sent, SystemClock.elapsedRealtime()));
                 if (result.optJSONObject("view") == null)
                     result.put("view", legacyView(result));
-                long stamp = DisplayTime.midpoint(sent, SystemClock.elapsedRealtime());
+                long stamp = DisplayResponse.sampledAt(local, sent, SystemClock.elapsedRealtime());
                 runOnUiThread(() -> {
                     if (attempt != generation || !active)
                         return;

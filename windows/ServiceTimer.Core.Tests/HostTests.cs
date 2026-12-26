@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.NetworkInformation;
 using System.Text;
 using System.Text.Json.Nodes;
 using ServiceTimer.Host;
@@ -40,6 +41,26 @@ public class HostTests
         // A manual test exercises the promise callback all the way back to the caller.
         var saved = new PresenterCues(await local.GetAsync("cues"));
         await local.PostAsync("cues/test", saved.Test(Assert.Single(saved.Rules).Text("id")!)).WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
+    [Fact]
+    public async Task The_timer_survives_an_adapter_disappearing_during_a_scan()
+    {
+        using var folder = new TemporaryFolder();
+        await using var kiosk = await TestKiosk.StartAsync(folder.Path);
+        await kiosk.SetUpAsync();
+        var local = kiosk.Host.Local;
+        await Plans.LoadAsync(local, Assert.Single(await Plans.UpcomingAsync(local)));
+        var timer = new TimerState(await local.GetAsync("timer"));
+        await local.PostAsync("timer", timer.Command("start"));
+
+        var offline = await kiosk.Host.DisplayAsync(_ => throw new NetworkInformationException());
+        Assert.Equal("Welcome", offline.View.Title);
+        Assert.Equal("No network", offline.View.Detail);
+        Assert.NotNull(offline.Deadline);
+        var online = await kiosk.Host.DisplayAsync(port => new JsonArray($"https://192.0.2.4:{port}"));
+        Assert.Equal("Synthetic church · Connected", online.View.Detail);
+        Assert.True(online.Active);
     }
 
     [Fact]
