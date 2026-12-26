@@ -55,7 +55,14 @@ function createHost({ store, credentials, tokens, randomToken, challenge, equal,
     fingerprint: () => fingerprint,
     // A key saved by an older kiosk works until someone signs in.
     legacyKey: () => linux?.legacyKey || config.pco?.apiKey || '',
-    credential: demo ? async () => 'synthetic-demo' : async () => await setup.credential() || host.legacyKey() || null,
+    async credential() {
+      if (demo) return 'synthetic-demo';
+      const token = await setup.credential();
+      // Previews, loads and the Linux scheduler can discover a lost grant
+      // without a /pco request. Check storage before changing the screen.
+      if (!token && pcoConnected) await pcoStatus();
+      return token || host.legacyKey() || null;
+    },
     onConnected() { if (config.pco?.apiKey) save({ ...config, pco: { apiKey: null } }); },
     services: { list: () => config.services, save: services => save({ ...config, services }) },
     organization: { get: () => config.organization, set: organization => save({ ...config, organization }) },
