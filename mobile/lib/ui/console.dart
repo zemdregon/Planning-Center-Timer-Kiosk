@@ -23,7 +23,8 @@ class _Console extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 24),
-          if (context.restricted || c.reconnecting)
+          if (t.control?.enabled == true) _ControlStatus(c, t.control!),
+          if (context.readOnly || c.reconnecting)
             _Restriction(c)
           else if (c.supportsPcoSignIn && !c.pcoConnected && c.canAdminister)
             FilledButton.icon(
@@ -33,7 +34,7 @@ class _Console extends StatelessWidget {
               icon: const Icon(Icons.login_rounded),
               label: Text(context.tr('Sign in to Planning Center')),
             )
-          else
+          else if (!t.needsControl)
             FilledButton.icon(
               onPressed: c.busy ? null : () => _services(context, c),
               icon: const Icon(Icons.event_note_rounded),
@@ -105,10 +106,12 @@ class _Console extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 16),
-        if (context.restricted || c.reconnecting)
+        if (t.control?.enabled == true) _ControlStatus(c, t.control!),
+        if (context.readOnly || c.reconnecting)
           _Restriction(c)
-        else
+        else if (!t.needsControl)
           _Transport(c, t, essential: true),
+        if (t.control?.enabled == true && c.canOperate) _EmergencyHold(c, t),
         if (c.supportsCues) _CueControls(c),
         for (final panel in context.prefs.controlPanels)
           if (!context.prefs.hiddenPanels.contains(panel)) ...[
@@ -603,6 +606,55 @@ class _Order extends StatelessWidget {
   }
 }
 
+class _ControlStatus extends StatelessWidget {
+  const _ControlStatus(this.c, this.control);
+  final app.TimerController c;
+  final TimerControl control;
+
+  @override
+  Widget build(BuildContext context) {
+    final available = control.holder == null;
+    final status = control.mine
+        ? context.tr('You have control')
+        : available
+        ? context.tr('Control available')
+        : '${context.tr('In control')} · ${control.holder}';
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 8,
+      children: [
+        Text(status, style: _type(15, weight: FontWeight.w600)),
+        if (c.canOperate &&
+            !context.prefs.observerMode &&
+            (available || control.mine || c.canAdminister))
+          TextButton(
+            onPressed: !c.canUseOperatorControls
+                ? null
+                : () async {
+                    if (available ||
+                        control.mine ||
+                        await _confirm(
+                          context,
+                          'Release another controller?',
+                          status,
+                          action: 'Release control',
+                        )) {
+                      await c.changeControl(
+                        control,
+                        available ? 'take' : 'release',
+                      );
+                    }
+                  },
+            child: Text(
+              context.tr(available ? 'Take control' : 'Release control'),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 class _Restriction extends StatelessWidget {
   const _Restriction(this.c);
   final app.TimerController c;
@@ -676,9 +728,10 @@ class _Stage extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (c.message != null) _Notice(c),
-        if (c.reconnecting || context.restricted)
+        if (t.control?.enabled == true) _ControlStatus(c, t.control!),
+        if (c.reconnecting || context.readOnly)
           _Restriction(c)
-        else
+        else if (!t.needsControl)
           _Transport(
             c,
             t,
@@ -690,26 +743,7 @@ class _Stage extends StatelessWidget {
         if (c.supportsProduction) ...[
           if (t.stageCue case final cue?)
             Text(cue, style: _type(16, color: context.accent)),
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(foregroundColor: context.rose),
-            onPressed: c.canSendProductionCommand
-                ? () async {
-                    if (!t.held ||
-                        await _confirm(
-                          context,
-                          'Release emergency hold?',
-                          'Playback remains paused.',
-                          action: 'Release',
-                        )) {
-                      await c.command(t.held ? 'releaseHold' : 'hold');
-                    }
-                  }
-                : null,
-            icon: const Icon(Icons.pause_circle_outline),
-            label: Text(
-              context.tr(t.held ? 'Release emergency hold' : 'Emergency hold'),
-            ),
-          ),
+          if (c.canOperate) _EmergencyHold(c, t),
           if (!focused)
             TextButton(
               onPressed: () => _sheet<void>(

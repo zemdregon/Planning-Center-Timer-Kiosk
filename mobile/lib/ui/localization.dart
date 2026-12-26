@@ -231,6 +231,21 @@ const _korean = <String, String>{
   'Keyboard shortcuts': '키보드 단축키',
   'Watch and lock screen': '워치 및 잠금 화면',
   'Control layout': '조작 화면 구성',
+  'One controller at a time': '한 번에 한 기기만 조작',
+  'Operators must take control before running the timer.':
+      '진행자는 타이머를 실행하기 전에 제어권을 가져와야 합니다.',
+  'Control available': '제어권 가져오기 가능',
+  'In control': '제어 중',
+  'You have control': '이 기기에서 제어 중',
+  'Take control': '제어권 가져오기',
+  'Release control': '제어권 반납',
+  'Release another controller?': '다른 기기의 제어권을 해제할까요?',
+  'Timer control changed. Refresh and try again.':
+      '타이머 제어권이 변경되었습니다. 새로 고친 후 다시 시도하세요.',
+  'Take control of the timer before making this change.':
+      '이 변경을 하려면 먼저 타이머 제어권을 가져오세요.',
+  'Playback will remain paused until you start it.':
+      '직접 시작할 때까지 타이머는 일시 정지 상태로 유지됩니다.',
   'Service reminders': '예배 알림',
   'Show pairing QR': '페어링 QR 표시',
   'Operator accounts': '운영자 계정',
