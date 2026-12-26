@@ -74,11 +74,25 @@ public class TimerTests
     {
         var display = DisplaySnapshot.Parse(
             """{"now":1000,"active":true,"title":"Welcome","deadline":62000,"warning":30,"symbols":"🍎 🍌","symbolsTtl":5000,"view":{"screen":"timer","message":"Full item length","overtime":"Overtime"}}""");
-        Assert.Equal(new DisplayFrame("01:01", Tone.Normal, "Full item length", "🍎 🍌"), display.Frame(0));
-        Assert.Equal(new DisplayFrame("00:30", Tone.Warning, "Full item length", null), display.Frame(31000));
-        Assert.Equal(new DisplayFrame("+00:01", Tone.Danger, "Overtime", null), display.Frame(62000));
+        Assert.Equal(new DisplayFrame("01:01", Tone.Normal, "Full item length", "🍎 🍌", ""), display.Frame(0));
+        Assert.Equal(new DisplayFrame("00:30", Tone.Warning, "Full item length", null, "Local update delayed · 31s ago"), display.Frame(31000));
+        Assert.Equal(new DisplayFrame("+00:01", Tone.Danger, "Overtime", null, "Local update delayed · 62s ago"), display.Frame(62000));
         Assert.True(display.SameTimer(display with { Now = 2000 }));
         Assert.False(display.SameTimer(display with { Deadline = null }));
+    }
+
+    [Fact]
+    public void A_delayed_screen_keeps_its_hold_and_recovers_the_network_detail()
+    {
+        var held = new DisplaySnapshot
+        {
+            Hold = true, Remaining = 16500, Symbols = "🍎 🍌", SymbolsTtl = 5000,
+            View = new DisplayView { Screen = "timer", Message = "Emergency hold", Detail = "No network" },
+        };
+        Assert.Equal("No network", held.Frame(2500).Detail);
+        Assert.Equal(new DisplayFrame("00:17", Tone.Danger, "Emergency hold", null, "Local update delayed · 3600s ago"),
+            held.Frame(3600000));
+        Assert.Equal("No network", held.Frame(0).Detail);
     }
 
     [Fact]
