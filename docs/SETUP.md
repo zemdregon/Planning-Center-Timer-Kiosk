@@ -87,6 +87,18 @@ On the phone, tap **Choose service**. On the kiosk, press Escape or move the
 mouse, then open **Settings › Services**. A loaded service keeps running without
 internet. Phones still need the local network.
 
+## Optional single controller
+
+In **Settings › Accounts**, enable **One controller at a time**. **Timer**
+and **Services** show who has control even before a service is loaded.
+Choose **Take control** to load or run a service. Choose **Release control**
+to hand it over. If another device still holds control, the kiosk asks for
+confirmation before releasing it. Taking control is a separate step.
+
+Keep Settings open while controlling the timer from the kiosk. Closing
+Settings stops timer polling. See [One controller at a time](ACCOUNTS.md#one-controller-at-a-time)
+for the timeout and the emergency controls that remain available.
+
 ## Optional ProPresenter cues
 
 1. Open **Settings › ProPresenter** and choose **Set up…**. Enter the private

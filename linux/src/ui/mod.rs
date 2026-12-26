@@ -1,4 +1,5 @@
 //! The windows: the kiosk screen, and the settings that open from it.
+mod control;
 mod cues;
 mod pages;
 mod screen;
