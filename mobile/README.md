@@ -143,6 +143,11 @@ The [Mobile workflow](../.github/workflows/mobile.yml) runs the analyzer and tes
 
 Use **Production tools** for the grouped multi-kiosk dashboard, pre-service readiness checks, operator activity, service history, reminders, control layout, diagnostic export and companion preferences. Set each saved kiosk's custom name and group from the connection screen. The matching kiosk version adds administrator, operator and viewer accounts, schedule variance, exact countdowns, emergency hold, stage messages, revision-checked undo and plan-change detection. Review a plan before loading it or start an isolated rehearsal that leaves the live kiosk untouched. The idle kiosk screen shows a pairing QR code. On a kiosk that already has an administrator, a new phone still compares the five symbols after scanning it.
 
+Wear OS waits up to five seconds for a command reply. New countdown snapshots
+from the same kiosk keep the buttons disabled while a command is pending.
+Update both apps to match each reply to its command. If no reply arrives,
+check the phone before trying again.
+
 Android checks the saved reminder when an alarm arrives. Canceling a reminder
 silences a queued alarm. Moving the reminder to a later time keeps the new
 schedule even if the phone has already queued the earlier alarm.

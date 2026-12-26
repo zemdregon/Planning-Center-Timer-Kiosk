@@ -130,7 +130,7 @@ class ProductionBridge(private val activity: Activity, messenger: BinaryMessenge
     }
 
     private fun updateCompanion(data: Map<*, *>?) {
-        val payload = data?.let { JSONObject(it).toString() } ?: "null"
+        val payload = data?.let { JSONObject(it).put("commandIds", true).toString() } ?: "null"
         val request = PutDataMapRequest.create(SNAPSHOT_PATH).apply {
             dataMap.putString("payload", payload)
             dataMap.putLong("updatedAt", System.currentTimeMillis())
@@ -139,21 +139,26 @@ class ProductionBridge(private val activity: Activity, messenger: BinaryMessenge
     }
     override fun onMessageReceived(event: MessageEvent) {
         if (event.path != COMMAND_PATH || event.data.size > 2048) return
+        val parsed = try { JSONObject(String(event.data, Charsets.UTF_8)) } catch (_: Exception) { return }
+        val id = parsed.optString("commandId")
+        val node = event.sourceNodeId
         val data = try {
-            val parsed = JSONObject(String(event.data, Charsets.UTF_8))
             mapOf("identity" to parsed.getString("identity"), "revision" to parsed.getString("revision"),
                 "index" to parsed.getInt("index"), "action" to parsed.getString("action"))
         } catch (_: Exception) { return }
         handler.post {
             channel.invokeMethod("companionCommand", data, object : MethodChannel.Result {
-                override fun success(result: Any?) = reply(event.sourceNodeId, result as? Map<*, *> ?: mapOf("ok" to false))
-                override fun error(code: String, message: String?, details: Any?) = reply(event.sourceNodeId,mapOf("ok" to false,"message" to "Open Service Timer on the phone"))
-                override fun notImplemented() = reply(event.sourceNodeId,mapOf("ok" to false,"message" to "Open Service Timer on the phone"))
+                override fun success(result: Any?) = reply(node, id, result as? Map<*, *> ?: mapOf("ok" to false))
+                override fun error(code: String, message: String?, details: Any?) = reply(node, id,
+                    mapOf("ok" to false, "message" to "Open Service Timer on the phone"))
+                override fun notImplemented() = error("unavailable", null, null)
             })
         }
     }
-    private fun reply(node: String, value: Map<*, *>) {
-        Wearable.getMessageClient(activity).sendMessage(node,REPLY_PATH,JSONObject(value).toString().toByteArray(Charsets.UTF_8))
+    private fun reply(node: String, id: String, value: Map<*, *>) {
+        val payload = JSONObject(value)
+        if (id.isNotEmpty()) payload.put("commandId", id)
+        Wearable.getMessageClient(activity).sendMessage(node, REPLY_PATH, payload.toString().toByteArray(Charsets.UTF_8))
     }
     fun dispose() {
         channel.setMethodCallHandler(null)
