@@ -23,6 +23,17 @@ original item still counts. History counts only the time each item actually ran.
 Showing the idle screen ends the run and clears custom durations. See
 [Display settings](#display-settings) for what carries over.
 
+## After a restart
+
+The kiosk reads the last committed timer and ignores unfinished temporary writes.
+It can rebuild the selected items offline from the saved service order and item
+positions, or from the automatic schedule. A damaged undo record or history
+checkpoint does not prevent playback. A manual countdown whose published time
+is missing switches to Full item length and keeps its current countdown.
+
+If the file is incomplete or the selection cannot be recovered, the kiosk starts
+idle. Starting the app leaves the file in place. Load the plan again to replace it.
+
 ## Remote protocol
 
 Send the timer revision you saw with each command, including `POST /api/deselect`.

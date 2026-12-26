@@ -208,16 +208,18 @@ module.exports = function mountTimer(app, { configPath, findService, pcoApiKey, 
   const file = configPath && configPath + '.timer.json';
   let state = { revision: randomUUID(), events: [], history: [] };
   if (file && fs.existsSync(file)) {
-    state = { ...state, ...JSON.parse(fs.readFileSync(file, 'utf8')) };
+    const restoreTimer = require('./timer-restore');
+    state = { ...state, ...restoreTimer(fs.readFileSync(file, 'utf8'), planClock) };
     if (state.items) {
       const now = Date.now();
       if (!state.planTimeId) state.planTimeId = state.schedule || defaultTime(state.times || [], now, state.order || state.items);
+      const legacy = state.run === undefined && !state.itemSlots;
       Object.assign(state, journal.legacySelection(state));
       // A timer saved before history was introduced may keep running across
       // several restarts without a command to persist its first checkpoint.
       if (!state.run) {
         state.run = journal.makeRun(state, now, true);
-        try { persist(state); }
+        try { if (legacy) persist(state); }
         catch {
           // Keep displaying the old countdown if storage is temporarily
           // unavailable. The next command saves this run along with its changes.
