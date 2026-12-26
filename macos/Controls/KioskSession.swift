@@ -39,7 +39,7 @@ struct TimerState {
   let automation: CueStatus?
   let role: String
   private let remainingAtRead: Double
-  private let read = ProcessInfo.processInfo.systemUptime
+  private let read = SnapshotTime()
 
   init(_ json: JSON) {
     let starts = json["starts"] as? [Any] ?? []
@@ -91,7 +91,7 @@ struct TimerState {
     guard loaded else { return "" }
     return items.indices.contains(index) ? items[index].title : items[0].pre ? "Pre-service starts in" : "Service starts in"
   }
-  var remaining: Double { running ? remainingAtRead - (ProcessInfo.processInfo.systemUptime - read) * 1000 : remainingAtRead }
+  var remaining: Double { running ? remainingAtRead - read.age() * 1000 : remainingAtRead }
   var status: String {
     if !loaded { return "" }
     if held { return "Emergency hold · Stand by" }

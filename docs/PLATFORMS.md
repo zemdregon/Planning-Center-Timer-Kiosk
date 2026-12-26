@@ -27,6 +27,10 @@ timer with **No network** and checks for an address again automatically.
 Android TV also keeps the local countdown in sync if it has to wait for
 Planning Center before updating the screen.
 
+On Mac and Apple TV, a countdown keeps time through sleep. When the app wakes,
+it includes the time asleep in the countdown until the next update arrives.
+Paused items stay paused.
+
 ## Differences
 
 | Feature | Linux | Windows | macOS | TVs |
