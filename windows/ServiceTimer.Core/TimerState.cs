@@ -75,8 +75,10 @@ public sealed class TimerState
     public string VarianceText(double age)
     {
         if (data.Child("variance") is not { } variance) return "How the time for each item is worked out.";
-        // While paused, every second that passes makes the service end later.
-        var drift = Running ? 0 : age;
+        // Only a paused full-length estimate slides with the clock. A
+        // published deadline or recorded service finish stays fixed.
+        var recorded = variance["estimated"]?.GetValueKind() == System.Text.Json.JsonValueKind.False;
+        var drift = Running || Anchored || recorded ? 0 : age;
         var off = (variance.Number("varianceMs") ?? 0) + drift;
         var finish = TimeText.Local((variance.Number("predictedFinishAt") ?? 0) + drift);
         return $"{TimeText.Clock(Math.Abs(off))} {(off > 0 ? "behind" : "ahead")} · finishes about {finish:t}";

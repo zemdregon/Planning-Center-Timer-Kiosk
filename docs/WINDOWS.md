@@ -63,6 +63,9 @@ If another operator changes the timer during a confirmation, the kiosk can
 refuse the pending replacement, removal or hold release. Review the current
 timer before trying again. **Clear** also checks the timer shown in Services.
 
+Between updates, the predicted finish moves forward while a full-length
+countdown is paused. A published deadline or recorded finish stays fixed.
+
 ## Network
 
 The kiosk listens on port 443 with HTTPS. If another program uses that port it
