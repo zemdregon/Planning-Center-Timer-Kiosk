@@ -45,7 +45,9 @@ history and accounts work as on every other kiosk.
 
 The TV shows the current item and countdown, the next item, holds, overtime and
 stage cues. If it hears nothing from the kiosk for about ten seconds, it hides the
-countdown and says that the connection is lost.
+countdown and says that the connection is lost. On Android TV this also applies
+when the saved kiosk is offline at startup. The TV keeps trying and shows the
+service again when the kiosk responds.
 
 A TV that follows a kiosk can only show the timer. It cannot control it, and it
 cannot read accounts, history or the Planning Center sign-in. The kiosk stores
