@@ -42,6 +42,10 @@ cd planningcenter-timer-kiosk
 sudo ./kiosk/install.sh
 ```
 
+Reinstalls use the browser and control accounts configured in the existing
+systemd services. To change them, pass `KIOSK_BROWSER_USER` and
+`KIOSK_CONTROL_USER` to the installer.
+
 This installs to `/opt/kiosk`, creates `/var/lib/kiosk`, installs the X
 display stack with a lightdm autologin kiosk session, writes and starts the
 two systemd units (control server + kiosk browser), sets up Caddy (HTTPS on

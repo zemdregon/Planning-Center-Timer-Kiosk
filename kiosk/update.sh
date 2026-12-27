@@ -113,21 +113,6 @@ if [[ -n "$PKG_VERSION" && "$PKG_VERSION" != "$(echo "$TAG" | sed 's/^v//')" ]];
   fail "release tag is $TAG but the tarball reports version $PKG_VERSION; aborting update."
 fi
 
-# Re-run install.sh with the same user choices as the original install, so the
-# units/autologin keep matching the existing box.
-# The kiosk account can write this file and this script runs as root, so it is
-# read as data, never sourced.
-if [[ -f "$CONFIG_DIR/.install-env" ]]; then
-  while IFS='=' read -r key value || [[ -n "$key" ]]; do
-    case "$key" in
-      KIOSK_BROWSER_USER|KIOSK_CONTROL_USER)
-        if [[ "$value" =~ ^[a-z_][a-z0-9_-]{0,31}$ && "$value" != root ]]; then
-          export "$key=$value"
-        fi ;;
-    esac
-  done < "$CONFIG_DIR/.install-env"
-fi
-
 # This is the long phase (npm install + apt), so report it as indeterminate-ish
 # but growing; the server restarts mid-way and comes back to 'done'.
 update_state installing 75 "Reinstalling and restarting services (this takes a few minutes)"
