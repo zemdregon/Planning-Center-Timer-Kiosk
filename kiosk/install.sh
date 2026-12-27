@@ -24,18 +24,19 @@ set -euo pipefail
 SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DEST_DIR="${KIOSK_DEST_DIR:-/opt/kiosk}"
 CONFIG_DIR="${KIOSK_CONFIG_DIR:-/var/lib/kiosk}"
-BROWSER_USER="${KIOSK_BROWSER_USER:-kiosk}"
-CONTROL_USER="${KIOSK_CONTROL_USER:-kiosk}"
 PANEL_PORT="${KIOSK_PANEL_PORT:-443}"
 NODE_BIN=""
 
-# Preserve the original user choices when reinstalling from a fresh checkout.
-# update.sh already loads this file, but manual install.sh reruns need the same
-# behavior or the browser user can silently fall back to the control user.
-if [[ -f "$CONFIG_DIR/.install-env" ]]; then
-  # shellcheck disable=SC1091
-  set -a; . "$CONFIG_DIR/.install-env"; set +a
-fi
+# On a reinstall systemd already knows which accounts run the kiosk. Its
+# system units are managed by root. The kiosk's writable data directory is
+# not a source of installer settings.
+installed_user() {
+  systemctl show --property=User --value "$1" 2>/dev/null || true
+}
+BROWSER_USER="${KIOSK_BROWSER_USER:-$(installed_user kiosk-browser.service)}"
+CONTROL_USER="${KIOSK_CONTROL_USER:-$(installed_user kiosk-control.service)}"
+BROWSER_USER="${BROWSER_USER:-kiosk}"
+CONTROL_USER="${CONTROL_USER:-kiosk}"
 
 # --- OS / architecture support ------------------------------------------------
 if [[ ! -f /etc/os-release ]]; then
@@ -189,11 +190,6 @@ fi
 
 # CEC (cec-utils) reads /dev/cec0, usually 660 root:video.
 usermod -aG video "$CONTROL_USER" 2>/dev/null || true
-
-# Persist the install choices so update.sh can reinstall faithfully.
-printf 'KIOSK_BROWSER_USER=%s\nKIOSK_CONTROL_USER=%s\n' "$BROWSER_USER" "$CONTROL_USER" \
-  > "$CONFIG_DIR/.install-env"
-chown "$CONTROL_USER":"$CONTROL_USER" "$CONFIG_DIR/.install-env" 2>/dev/null || true
 
 # Narrow sudo grants: reboot for the scheduler, and the update script so the
 # panel can apply software updates. Nothing else.
