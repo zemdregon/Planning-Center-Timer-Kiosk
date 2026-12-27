@@ -41,7 +41,9 @@ EOF
 
 # --- Run the real installer on the fresh image ------------------------------
 echo "==> Running kiosk/install.sh"
-KIOSK_TAILSCALE=no bash ./kiosk/install.sh
+# Hosted runners may already use the installer's default HTTPS port.
+panel_port=18443
+KIOSK_TAILSCALE=no KIOSK_PANEL_PORT="$panel_port" bash ./kiosk/install.sh
 
 # --- Let the graphical session come up --------------------------------------
 sleep 20
@@ -49,8 +51,19 @@ sleep 20
 # --- Assertions -------------------------------------------------------------
 echo "==> Verifying services"
 for svc in kiosk-control kiosk-browser lightdm caddy; do
-  systemctl is-active --quiet "$svc" || { echo "FAIL: $svc not active"; exit 1; }
+  if ! systemctl is-active --quiet "$svc"; then
+    echo "FAIL: $svc not active"
+    journalctl -b -u "$svc" --no-pager -n 50
+    exit 1
+  fi
 done
+
+echo "==> Verifying the panel through Caddy"
+curl -fsS --max-time 5 --cacert /etc/caddy/kiosk-cert.pem \
+  "https://127.0.0.1:$panel_port/api/auth/status" | node -e '
+    const status = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+    if (!status.setupRequired) process.exit(1);
+  '
 
 echo "==> Verifying autologin reached an X session (got past the login screen)"
 if ! who | grep -qE '\(:0\)'; then
