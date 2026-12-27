@@ -63,9 +63,29 @@ esac
 echo "==> Installing on ${PRETTY_NAME:-$ID} ($ARCH)"
 
 # --- System packages ----------------------------------------------------------
+CADDY_KEYRING=/usr/share/keyrings/caddy-stable-archive-keyring.gpg
+CADDY_SOURCE=/etc/apt/sources.list.d/caddy-stable.list
+
+install_caddy_keyring() {
+  local keyring_tmp
+  keyring_tmp="$(mktemp "$CADDY_KEYRING.XXXXXX")"
+  if curl -fsSL https://dl.cloudsmith.io/public/caddy/stable/gpg.key \
+      | gpg --batch --yes --dearmor -o "$keyring_tmp"; then
+    chmod 0644 "$keyring_tmp"
+    mv -f "$keyring_tmp" "$CADDY_KEYRING"
+  else
+    rm -f "$keyring_tmp"
+    return 1
+  fi
+}
+
 if [[ "${KIOSK_SKIP_PACKAGES:-}" != "1" ]]; then
   echo "==> Installing system packages (this can take a while)"
   export DEBIAN_FRONTEND=noninteractive
+  # Repair the key left by an older install before APT reads the Caddy source.
+  if [[ -f "$CADDY_SOURCE" ]] && grep -qs '^-----BEGIN PGP PUBLIC KEY BLOCK-----$' "$CADDY_KEYRING"; then
+    install_caddy_keyring
+  fi
   apt-get update -qq
   apt-get install -y -qq curl ca-certificates git gnupg \
     xorg lightdm xinit x11-xserver-utils unclutter \
@@ -242,10 +262,11 @@ systemctl restart kiosk-browser.service
 
 if ! command -v caddy >/dev/null 2>&1; then
   echo "==> Installing Caddy"
-  curl -fsSL -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg \
-    https://dl.cloudsmith.io/public/caddy/stable/gpg.key
-  curl -fsSL https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt \
-    > /etc/apt/sources.list.d/caddy-stable.list
+  # Use Caddy's official stable source with its dearmored Signed-By keyring.
+  # https://caddyserver.com/docs/install#debian-ubuntu-raspbian
+  install_caddy_keyring
+  curl -fsSL https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt > "$CADDY_SOURCE"
+  chmod 0644 "$CADDY_SOURCE"
   apt-get update -qq
   apt-get install -y -qq caddy
 fi
